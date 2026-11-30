@@ -19,6 +19,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** A failed Subtitle 2 request is tried again after this long, or at the next seek; the other two lines never wait for it. */
+internal const val THIRD_LINE_RETRY_MS = 10_000L
+
+/** What one Subtitle 2 run has translated so far, by row id, with who wrote each line. Used by that run's loop only. */
+internal class KeptTranslations {
+    private val rows = HashMap<Long, Translated>()
+
+    fun remember(
+        lines: Map<Long, String>,
+        origins: Map<Long, TranslationOrigin>,
+    ) {
+        lines.forEach { (id, text) -> if (text.isNotBlank()) rows[id] = Translated(text, origins[id]) }
+    }
+
+    fun get(id: Long): Translated? = rows[id]
+}
+
 /**
  * Fork-owned (docs/development/fork-customizations.md, FC-01 and FC-05): the Subtitle 2 (third) line's translation
  * loop. [AppViewModel] keeps the load's lifecycle and calls [start] once per translation run; nothing here
@@ -89,6 +106,9 @@ internal class ThirdLineTranslation(
             (ai ?: manualAi)?.let { model ->
                 aiTranslationUpgrades(aiTranslator, diagnostics, model, source, third, window.takeUnless { aiOnly })
             }
+        // Rows translated so far in this run, with who wrote them: moving back or forward finds them again instead of asking.
+        // The run is made again for every other video, language, tab, service, model or effort, so nothing carries over.
+        val kept = KeptTranslations()
         return scope.launch {
             runThirdLanguageTracked(
                 store,
@@ -96,7 +116,12 @@ internal class ThirdLineTranslation(
                 ::translate,
                 if (window != null) ::prefetch else null,
                 upgrades,
-            ) { lines, origins -> publish(videoId, generation, lines, third, origins) }
+                known = kept::get,
+                retryAfterFailureMs = THIRD_LINE_RETRY_MS,
+            ) { lines, origins ->
+                kept.remember(lines, origins)
+                publish(videoId, generation, lines, third, origins)
+            }
         }
     }
 

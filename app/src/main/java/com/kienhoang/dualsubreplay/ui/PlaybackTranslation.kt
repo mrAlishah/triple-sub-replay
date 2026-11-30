@@ -165,7 +165,7 @@ internal suspend fun translatePlaybackWindow(
     onTranslationFailure,
     prefetch,
     upgrades,
-    known,
+    known?.let { text -> { id -> text(id)?.let { Translated(it, null) } } },
     retryAfterFailureMs,
     onWindow,
 )
@@ -181,7 +181,8 @@ internal suspend fun translatePlaybackWindowTracked(
     onTranslationFailure: (Exception) -> Unit = {},
     prefetch: (suspend (List<String>) -> Unit)? = null,
     upgrades: TranslationUpgrades? = null,
-    known: ((Long) -> String?)? = null,
+    /** A translation kept from an earlier window, with who wrote it, so moving back never asks for it again. */
+    known: ((Long) -> Translated?)? = null,
     retryAfterFailureMs: Long? = null,
     onWindow: (List<SubtitleSegment>, Boolean) -> Unit,
 ) {
@@ -202,9 +203,10 @@ internal suspend fun translatePlaybackWindowTracked(
             rows =
                 withContext(Dispatchers.IO) { store.read(nextIndices) }.map { row ->
                     previous[row.id].let { shown ->
+                        val kept = if (shown?.translatedText == null) known?.invoke(row.id) else null
                         row.copy(
-                            translatedText = shown?.translatedText ?: known?.invoke(row.id),
-                            translationOrigin = shown?.translationOrigin,
+                            translatedText = shown?.translatedText ?: kept?.text,
+                            translationOrigin = shown?.translationOrigin ?: kept?.origin,
                         )
                     }
                 }

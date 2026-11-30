@@ -5,8 +5,10 @@ import com.kienhoang.dualsubreplay.data.AiSubtitleStore
 import com.kienhoang.dualsubreplay.translation.AiSubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.AiTranslationModel
 import com.kienhoang.dualsubreplay.ui.AiSubtitleRunner
+import com.kienhoang.dualsubreplay.ui.AiWindowTranslation
 import com.kienhoang.dualsubreplay.ui.LineMeanings
 import com.kienhoang.dualsubreplay.ui.MeaningContext
+import com.kienhoang.dualsubreplay.ui.THIRD_LINE_RETRY_MS
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -137,6 +139,27 @@ class AiRequestBudgetTest {
             delay(3_000)
         }
     }
+
+    /**
+     * Subtitle 2's loop tries a failed row again every 10 s (`THIRD_LINE_RETRY_MS`), and each try asks the AI window for the rows
+     * again. With a service that keeps failing for five minutes, the window's one request in flight, the translator's failure
+     * rest and the key pacer must hold it to the per-key budget.
+     */
+    @Test
+    fun aSubtitle2RetryEveryTenSecondsWhileTheAiKeepsFailingStaysWithinTheBudget() =
+        runTest {
+            val (translator, model, service) = translation(keyCount = 1) { _, _ -> AiErrorKind.SERVER }
+            val window = AiWindowTranslation(backgroundScope, translator, model, "en" to "fa", clock = { currentTime }) { emptyList() }
+            val texts = List(20) { "Sentence $it is spoken here." }
+            val end = currentTime + 5 * MINUTE_MS
+            while (currentTime < end) {
+                window.ask(texts)
+                // The request runs on a real IO thread: let it finish before virtual time moves on, as the loop's own wait does.
+                window.await(texts.first())
+                delay(THIRD_LINE_RETRY_MS)
+            }
+            assertWithinBudget(service.sent)
+        }
 
     @Test
     fun aTappedWordsModelSendsAtOnceWhileABackgroundOneWaitsItsTurn() =

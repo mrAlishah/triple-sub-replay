@@ -256,10 +256,20 @@ internal suspend fun runThirdLanguageTracked(
     translate: suspend (String) -> Translated,
     prefetch: (suspend (List<String>) -> Unit)? = null,
     upgrades: TranslationUpgrades? = null,
+    known: ((Long) -> Translated?)? = null,
+    retryAfterFailureMs: Long? = null,
     publish: (Map<Long, String>, Map<Long, TranslationOrigin>) -> Unit,
 ) {
     try {
-        translatePlaybackWindowTracked(store, requests, translate, prefetch = prefetch, upgrades = upgrades) { rows, _ ->
+        translatePlaybackWindowTracked(
+            store,
+            requests,
+            translate,
+            prefetch = prefetch,
+            upgrades = upgrades,
+            known = known,
+            retryAfterFailureMs = retryAfterFailureMs,
+        ) { rows, _ ->
             val shown = rows.filter { !it.translatedText.isNullOrBlank() }
             publish(
                 shown.associate { it.id to it.translatedText.orEmpty() },

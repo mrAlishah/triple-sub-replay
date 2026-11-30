@@ -97,7 +97,7 @@ internal val TRIPLE_SETTING_KEYS =
 
 /** The saved third language, or Persian when nothing valid is saved. */
 internal fun storedThirdLanguage(raw: String?): String =
-    raw?.let(TranslationLanguages::normalize)?.takeIf(TranslationLanguages::isSupported) ?: DEFAULT_THIRD_LANGUAGE
+    raw?.let(TranslationLanguages::targetCode)?.takeIf(TranslationLanguages::isSupported) ?: DEFAULT_THIRD_LANGUAGE
 
 /**
  * The language to translate the third line into, or null when no request is needed: the slot is off, or

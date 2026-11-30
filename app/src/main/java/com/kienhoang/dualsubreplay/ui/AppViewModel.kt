@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import android.os.SystemClock
 import android.util.LruCache
+import android.webkit.CookieManager
 import androidx.annotation.StringRes
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +29,7 @@ import com.kienhoang.dualsubreplay.data.AiSubtitleStore
 import com.kienhoang.dualsubreplay.data.AiSubtitleTrack
 import com.kienhoang.dualsubreplay.data.AnalyzedToken
 import com.kienhoang.dualsubreplay.data.CHAPTER_LENGTH_SLACK_MS
+import com.kienhoang.dualsubreplay.data.BilibiliCaptionProvider
 import com.kienhoang.dualsubreplay.data.CaptionLanguage
 import com.kienhoang.dualsubreplay.data.CaptionProvider
 import com.kienhoang.dualsubreplay.data.CaptionTrackResult
@@ -50,14 +52,18 @@ import com.kienhoang.dualsubreplay.data.ProblemArea
 import com.kienhoang.dualsubreplay.data.ProblemLog
 import com.kienhoang.dualsubreplay.data.RecentCaptionTracks
 import com.kienhoang.dualsubreplay.data.RemoteSwitchState
+import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
+import com.kienhoang.dualsubreplay.data.SavedTranscripts
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.SongChapter
+import com.kienhoang.dualsubreplay.data.SiteCaptionProvider
 import com.kienhoang.dualsubreplay.data.SoundCues
 import com.kienhoang.dualsubreplay.data.SubtitleMerger
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleStore
 import com.kienhoang.dualsubreplay.data.SyncedLyricsSource
 import com.kienhoang.dualsubreplay.data.VideoDescriptions
+import com.kienhoang.dualsubreplay.data.VideoKeys
 import com.kienhoang.dualsubreplay.data.VocabularyRepository
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.data.YouTubeCaptionProvider
@@ -68,6 +74,7 @@ import com.kienhoang.dualsubreplay.data.immersionLanguage
 import com.kienhoang.dualsubreplay.data.initialDailyGoalPromptCompleted
 import com.kienhoang.dualsubreplay.data.learningSourceLanguage
 import com.kienhoang.dualsubreplay.data.lyricChapter
+import com.kienhoang.dualsubreplay.data.meansBilibiliSignInNeeded
 import com.kienhoang.dualsubreplay.data.meansNoCaptionsAtAll
 import com.kienhoang.dualsubreplay.data.normalizeSourceTitle
 import com.kienhoang.dualsubreplay.data.retireLegacyDownloadJobs
@@ -75,6 +82,7 @@ import com.kienhoang.dualsubreplay.data.savedWordFrom
 import com.kienhoang.dualsubreplay.data.storedDailyGoalMinutes
 import com.kienhoang.dualsubreplay.data.storedPageTokenMode
 import com.kienhoang.dualsubreplay.data.validClipRange
+import com.kienhoang.dualsubreplay.playback.VideoPositionStore
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoPlayback
 import com.kienhoang.dualsubreplay.translation.AiSubtitleTranslator
@@ -150,6 +158,9 @@ private const val CONTEXT_MEANING_TIMEOUT_MS = 20_000L
 /** A whole line's words take longer to answer than one word; it runs in the background. */
 private const val LINE_MEANINGS_TIMEOUT_MS = 45_000L
 
+/** How long a tapped word waits for the line's running request before it is asked on its own. */
+private const val LINE_MEANING_WAIT_MS = 2_000L
+
 class AppViewModel internal constructor(
     application: Application,
     private val captionProvider: CaptionProvider,
@@ -161,7 +172,11 @@ class AppViewModel internal constructor(
         // Survives Android closing the app in the background, so returning skips the caption download.
         // The YouTube page fetches the track first; the app's own lookup runs alongside as the fallback.
         RecentCaptionTracks(
-            PageFirstCaptionProvider(PageTranscriptSource.Shared, YouTubeCaptionProvider()),
+            SiteCaptionProvider(
+                youtube = PageFirstCaptionProvider(PageTranscriptSource.Shared, YouTubeCaptionProvider()),
+                // Bilibili beta: asked with the web view's cookies, so a sign-in on Bilibili's page counts.
+                bilibili = BilibiliCaptionProvider.withCookies { url -> CookieManager.getInstance().getCookie(url) },
+            ),
             File(application.cacheDir, "recent-caption-tracks"),
         ),
     )
@@ -178,6 +193,8 @@ class AppViewModel internal constructor(
         )
     internal val translationDiagnostics = TranslationDiagnostics()
     private val aiTranslator = AiSubtitleTranslator(File(application.cacheDir, "ai-translations"), translationDiagnostics)
+
+    private val lineCorrections = LineCorrections(File(application.filesDir, "line-corrections.tsv"))
 
     /** Settings → Translation → AI access → ChatGPT Subscription (off unless chosen). */
     internal val chatGpt =
@@ -216,6 +233,10 @@ class AppViewModel internal constructor(
     /** Subtitles Gemini made for videos without captions (owner pick 2026-11-08). */
     private val aiSubtitleStore = AiSubtitleStore(File(application.cacheDir, "ai-subtitles"))
 
+    /** Songs' free synced lyrics, saved apart from the AI transcripts so each can be picked (owner pick 2026-11-25). */
+    private val songLyricsStore = AiSubtitleStore(File(application.cacheDir, "song-lyrics"))
+    private val savedTranscripts = SavedTranscripts(aiSubtitleStore, songLyricsStore)
+
     /** Free synced lyrics for songs, asked before Gemini (owner pick 2026-11-17). */
     private val syncedLyrics = SyncedLyricsSource()
     private val geminiSubtitles by lazy {
@@ -241,6 +262,7 @@ class AppViewModel internal constructor(
             },
             onStatus = { status -> _state.update { it.copy(aiSubtitles = status) } },
             onReady = { videoId -> if (_state.value.activeVideoId == videoId) loadVideo(videoId, showPanel = true) },
+            playbackMs = { latestPlaybackSecondMs },
         )
 
     /** Google failed or was too slow on mobile data and has not answered since. */
@@ -256,6 +278,8 @@ class AppViewModel internal constructor(
     internal val immersion = ImmersionRepository.get(application)
 
     init {
+        // Before the saved tabs are read: a Bilibili tab stays only while its Beta switch is on.
+        BetaSites.read(preferences)
         // Japanese word analysis downloads its dictionary here the first time Japanese is shown.
         JapaneseMorphology.useStore(JapaneseDictionaryStore(File(application.filesDir, "japanese-dictionary")))
         // Chinese word analysis reads data packaged in the APK.
@@ -326,11 +350,12 @@ class AppViewModel internal constructor(
         chatGpt.reloadChoice()
         aiConfig.reloadChoice()
     }
+    private val videoPositions = VideoPositionStore.get(application)
 
     private val _state =
         MutableStateFlow(
             DualSubUiState(
-                browserUrl = tabStore.value.active?.url ?: YOUTUBE_HOME_URL,
+                browserUrl = tabStore.value.active?.url?.let(::urlAtSavedPosition) ?: YOUTUBE_HOME_URL,
                 browserTabs = tabStore.value,
                 originalVisibility = storedCaptionVisibility(preferences.getString(ORIGINAL_VISIBILITY, null)),
                 translatedVisibility = storedCaptionVisibility(preferences.getString(TRANSLATED_VISIBILITY, null)),
@@ -472,6 +497,7 @@ class AppViewModel internal constructor(
                 }
             }
             if (key == PAGE_TOKEN_CAPTIONS_PREFERENCE || key == PAGE_TOKEN_NEEDED_PREFERENCE || key == null) readPageTokenMode()
+            if (key in BETA_SETTING_KEYS || key == null) BetaSites.read(preferences)
         }
 
     private fun readPageTokenMode() {
@@ -603,13 +629,41 @@ class AppViewModel internal constructor(
                 }
             }
         }
+        // The page found, after live subtitles took over, that the video has no captions at all.
+        viewModelScope.launch {
+            pageTranscripts.lateNoCaptions.collect(::showLateNoCaptions)
+        }
+    }
+
+    private val betaSiteOfferFlow = MutableStateFlow<BetaSiteOffer?>(null)
+
+    /** A shared link to a Beta site that is off, waiting for "Turn on" or the X; null otherwise. */
+    internal val betaSiteOffer: StateFlow<BetaSiteOffer?> = betaSiteOfferFlow.asStateFlow()
+
+    /** The learner turned the offered Beta site on: the link they shared opens now. */
+    internal fun acceptBetaSiteOffer() {
+        val offer = betaSiteOfferFlow.value ?: return
+        betaSiteOfferFlow.value = null
+        turnOnBetaSite(preferences, offer.site)
+        acceptSharedText(offer.url)
+    }
+
+    internal fun dismissBetaSiteOffer() {
+        betaSiteOfferFlow.value = null
     }
 
     fun acceptSharedText(text: String) {
-        val videoId = YouTubeUrlParser.extractVideoId(text) ?: return
+        val youtubeId = YouTubeUrlParser.extractVideoId(text)
         // A card's "DualSub Replay 1:23" link starts the video at its line.
         val start = YouTubeUrlParser.extractStartSeconds(text)?.let { "&t=${it}s" }.orEmpty()
-        val watchUrl = mobileWatchUrl(videoId) + start
+        val watchUrl = youtubeId?.let { mobileWatchUrl(it) + start } ?: sharedBilibiliUrl(text)
+        if (watchUrl == null) {
+            // A link to a Beta site that is off asks to turn it on instead of doing nothing.
+            offBetaSiteLink(text)?.let { betaSiteOfferFlow.value = it }
+            return
+        }
+        // A b23.tv short link names no video yet: the page reports it once Bilibili has redirected.
+        val videoId = youtubeId ?: VideoKeys.fromUrl(watchUrl)
         ensureOpenTab(watchUrl)
         preferences.edit().putString("last_browser_url", watchUrl).apply()
         _state.update {
@@ -618,11 +672,17 @@ class AppViewModel internal constructor(
                 browserNavigationRequestId = it.browserNavigationRequestId + 1,
             )
         }
-        openVideo(videoId)
+        if (videoId != null) openVideo(videoId)
     }
 
+    /** The first Bilibili address in shared [text] (Bilibili's share text puts a title before it), while its Beta site is on. */
+    private fun sharedBilibiliUrl(text: String): String? =
+        Regex("https://[^\\s]+").findAll(text).map { it.value.trimEnd('.', ',', ')', '】') }.firstOrNull { url ->
+            classifyMainFrameUrl(url) == EmbeddedNavigationDecision.BILIBILI_WEB
+        }
+
     fun onYouTubePageChanged(url: String) {
-        if (classifyMainFrameUrl(url) != EmbeddedNavigationDecision.YOUTUBE_WEB) return
+        if (!isVideoSiteUrl(url)) return
         if (_state.value.browserTabs.active == null) return
         if (isLeftTabReport(url)) return
         changeTabs { it.withActiveUrl(url) }
@@ -631,7 +691,7 @@ class AppViewModel internal constructor(
             _state.update { it.copy(browserUrl = url) }
         }
 
-        val videoId = YouTubeUrlParser.extractVideoId(url)
+        val videoId = browseVideoSelection(url)?.videoId
         if (videoId == null) {
             clearActiveVideo()
         } else {
@@ -776,12 +836,11 @@ class AppViewModel internal constructor(
                 liveTranslated = null,
                 resolvedSourceLanguage = key?.language,
                 statusMessage =
-                    if (key ==
-                        null
-                    ) {
-                        text(R.string.status_waiting_for_captions)
-                    } else {
-                        text(R.string.status_translating_live_captions)
+                    when {
+                        key != null -> text(R.string.status_translating_live_captions)
+                        // A Bilibili video (beta) keeps its own card's words, never "Waiting for YouTube captions" (25kiuo, #81).
+                        VideoKeys.isBilibili(videoId) -> it.statusMessage
+                        else -> text(R.string.status_waiting_for_captions)
                     },
             )
         }
@@ -857,23 +916,25 @@ class AppViewModel internal constructor(
     /** Fetches [videoId]'s captions in the picked track or chosen original language, or Auto's pick when none is chosen. */
     private suspend fun fetchCaptionTrack(videoId: String): CaptionTrackResult {
         val picked = _state.value.pickedTrack
-        val youtubeTrackPicked = picked != null && picked != AI_SUBTITLE_TRACK_ID
-        // A transcript Gemini made for this video earlier (YouTube had none, or the person picked the
-        // AI transcript), unless one of YouTube's own tracks was picked for it.
-        if (!youtubeTrackPicked) {
-            aiSubtitleStore
-                .read(
-                    videoId,
-                )?.takeIf { it.cues().isNotEmpty() }
-                ?.let { return it.asCaptionTrack(aiSubtitleLanguage(it.language)) }
-        }
+        // A transcript Gemini made for this video earlier, or the song's free lyrics, when picked;
+        // with nothing picked, the AI transcript and then the lyrics, as YouTube's captions are often worse.
+        val saved = savedTranscripts.forPick(videoId, picked)
+        if (saved != null) return saved.second.asCaptionTrack(aiSubtitleLanguage(saved.second.language), saved.first)
         return captionProvider.fetch(
             videoId,
             preferredCaptionLanguages(_state.value.sourcePreference),
             learningLanguage(),
-            picked?.takeIf { youtubeTrackPicked },
+            picked?.takeUnless { it == AI_SUBTITLE_TRACK_ID || it == SONG_LYRICS_TRACK_ID },
         )
     }
+
+    /** The video's own YouTube tracks, without the AI transcript or song lyrics. */
+    private fun youtubeTracksOf(state: DualSubUiState): List<CaptionLanguage> =
+        state.availableSourceLanguages.filter { it.trackId != AI_SUBTITLE_TRACK_ID && it.trackId != SONG_LYRICS_TRACK_ID }
+
+    private fun savedAiTranscript(videoId: String): AiSubtitleTrack? = savedTranscripts.aiTranscript(videoId)
+
+    private fun savedSongLyrics(videoId: String): AiSubtitleTrack? = savedTranscripts.songLyrics(videoId)
 
     /** The language Gemini named, or the learning language when it named none the app knows. */
     private fun aiSubtitleLanguage(named: String): String =
@@ -883,152 +944,185 @@ class AppViewModel internal constructor(
 
     /** The no-captions card's button: Gemini makes subtitles for the open video, starting with the playing part. */
     fun makeAiSubtitles() {
-        val videoId = _state.value.activeVideoId ?: return
-        // A song without captions may have free synced lyrics: those come first.
+        // Gemini reads YouTube links only.
+        val videoId = _state.value.activeVideoId?.takeUnless(VideoKeys::isBilibili) ?: return
+        // A song without captions may have free synced lyrics: those come first, unless none matched already.
         if (looksLikeSong(WebVideoBridge.playback.value?.takeIf { it.videoId == videoId })) {
-            useAiTranscript(geminiReady = true)
+            useAiTranscript(geminiReady = true, if (_state.value.noFreeLyrics()) TranscriptAsk.AI_NOW else TranscriptAsk.LYRICS_THEN_AI)
             return
         }
         aiSubtitles.start(videoId, latestPlaybackSecondMs)
     }
 
     /**
-     * "AI transcript (Gemini)" in the Original language list, or the song card's button (owner picks
-     * 2026-11-17): a better transcript for the open video. A saved one loads at once. For a song,
-     * LRCLIB's free synced lyrics come first; otherwise (or when none fit) Gemini writes it from the
-     * playing part while YouTube's captions keep showing, and it replaces them as soon as its first
-     * part is in. YouTube's tracks are kept with it, so the list can go back. Returns false when
-     * there is nothing to try without a Gemini key, so the caller opens Settings → AI assistant.
+     * A better transcript for the open video (owner picks 2026-11-17, 2026-11-24 and 2026-11-25). A
+     * saved one loads at once. [ask] says which: "Get real lyrics" and "Song lyrics (LRCLIB)" in the
+     * Original language list look only for free synced lyrics and never use AI; "Make subtitles with
+     * AI" for a song tries free lyrics first, then Gemini; "AI transcript (Gemini)" in the list and
+     * "Write lyrics with AI" go to Gemini at once (for a playlist with some songs' lyrics, Gemini
+     * writes only the rest). Gemini writes from the playing part while the current lines keep
+     * showing, and replaces them as soon as its first part is in. YouTube's tracks are kept with it,
+     * so the list can go back. Returns false when AI is asked for without a Gemini key and nothing
+     * is saved, so the caller opens Settings → AI assistant.
      */
-    fun useAiTranscript(geminiReady: Boolean): Boolean {
+    internal fun useAiTranscript(
+        geminiReady: Boolean,
+        ask: TranscriptAsk = TranscriptAsk.LYRICS_THEN_AI,
+    ): Boolean {
         val current = _state.value
         val videoId = current.activeVideoId ?: return true
         val playing = WebVideoBridge.playback.value?.takeIf { it.videoId == videoId }
-        val song = looksLikeSong(playing)
-        if (!song && !geminiReady && aiSubtitleStore.read(videoId)?.cues().isNullOrEmpty()) return false
+        if (ask == TranscriptAsk.FREE_LYRICS) {
+            useSongLyrics(videoId, playing, current)
+            return true
+        }
+        val freeLyricsFirst = looksLikeSong(playing) && ask != TranscriptAsk.AI_NOW
+        if (!freeLyricsFirst && !geminiReady && savedAiTranscript(videoId) == null) return false
         _state.update {
             it.copy(pickedTrack = AI_SUBTITLE_TRACK_ID, aiTranscriptSuggestionClosed = it.aiTranscriptSuggestionClosed - videoId)
         }
         if (aiSubtitles.isRunning(videoId)) return true
-        val youtubeTracks = current.availableSourceLanguages.filter { it.trackId != AI_SUBTITLE_TRACK_ID }
-        if (current.loadedTrackId == AI_SUBTITLE_TRACK_ID && current.segments.isNotEmpty() && !current.liveFallback) {
-            // A compilation shown with some songs' lyrics: with a key now, Gemini writes the rest.
-            if (geminiReady) viewModelScope.launch { fillCompilationGaps(videoId, youtubeTracks) }
-            return true
-        }
+        val youtubeTracks = youtubeTracksOf(current)
         viewModelScope.launch {
-            val saved = withContext(Dispatchers.IO) { aiSubtitleStore.read(videoId) }?.takeIf { it.cues().isNotEmpty() }
+            val savedAi = withContext(Dispatchers.IO) { savedAiTranscript(videoId) }
+            val lyrics = if (savedAi == null) withContext(Dispatchers.IO) { savedSongLyrics(videoId) } else null
             if (_state.value.activeVideoId != videoId) return@launch
-            if (saved != null) {
-                loadVideo(videoId, showPanel = true)
-                return@launch
-            }
-            if (song && playing?.durationMs != null && findSongLyrics(videoId, playing, current, youtubeTracks, geminiReady)) return@launch
-            if (_state.value.activeVideoId != videoId) return@launch
-            if (geminiReady) {
-                aiSubtitles.start(videoId, latestPlaybackSecondMs, youtubeTracks)
-            } else {
-                _state.update {
-                    it.copy(
-                        aiSubtitles = AiSubtitleStatus(videoId, working = false, problem = AiSubtitleProblem.NO_LYRICS_NEEDS_KEY),
-                    )
-                }
+            when {
+                savedAi != null -> loadVideo(videoId, showPanel = true)
+                // A playlist with some songs' lyrics: Gemini writes only the rest.
+                lyrics != null && lyrics.lyricChapters.isNotEmpty() && geminiReady ->
+                    fillCompilationGaps(videoId, lyrics, youtubeTracks)
+                freeLyricsFirst && lyrics != null -> showSongLyrics(videoId)
+                freeLyricsFirst && playing?.durationMs != null &&
+                    findFreeLyrics(videoId, playing, current, youtubeTracks, geminiReady) -> Unit
+                _state.value.activeVideoId != videoId -> Unit
+                geminiReady -> aiSubtitles.start(videoId, latestPlaybackSecondMs, youtubeTracks)
+                else ->
+                    _state.update {
+                        it.copy(aiSubtitles = AiSubtitleStatus(videoId, working = false, problem = AiSubtitleProblem.NO_FREE_LYRICS))
+                    }
             }
         }
-        return true
-    }
-
-    /** Asks LRCLIB for the song's synced lyrics; when they fit the video, saves and shows them. */
-    private suspend fun findSongLyrics(
-        videoId: String,
-        playing: WebVideoPlayback,
-        current: DualSubUiState,
-        youtubeTracks: List<CaptionLanguage>,
-        geminiReady: Boolean,
-    ): Boolean {
-        val duration = playing.durationMs ?: return false
-        val chapters = descriptionChapters(VideoDescriptions.of(videoId).orEmpty(), duration)
-        if (chapters.isNotEmpty()) return findCompilationLyrics(videoId, chapters, duration, current, youtubeTracks, geminiReady)
-        _state.update { it.copy(aiSubtitles = AiSubtitleStatus(videoId, working = true, lookingForLyrics = true)) }
-        val found = syncedLyrics.find(playing.title, playing.channel, duration)
-        _state.update { state -> if (state.aiSubtitles?.lookingForLyrics == true) state.copy(aiSubtitles = null) else state }
-        if (found == null || _state.value.activeVideoId != videoId) return false
-        ProblemLog.record(ProblemArea.CAPTIONS, "Synced lyrics found (${found.cues.size} lines)")
-        val language = current.resolvedSourceLanguage ?: learningLanguage() ?: "en"
-        val track =
-            AiSubtitleTrack(
-                videoId = videoId,
-                language = language,
-                parts = mapOf(0L to found.cues),
-                endMs = duration,
-                complete = true,
-                youtubeTracks = youtubeTracks,
-                lyrics = true,
-            )
-        withContext(Dispatchers.IO) { aiSubtitleStore.write(track) }
-        loadVideo(videoId, showPanel = true)
         return true
     }
 
     /**
-     * A compilation (owner pick 2026-11-17): each song listed in the description is looked up on
-     * its own, from the one playing, and its lyrics are moved to where it starts. Gemini (with a
-     * key) writes only the parts no song covers; without a key those parts stay empty and the
-     * panel says how to fill them. False when no song had lyrics.
+     * The song's free synced lyrics, saved or looked up now, never AI. Gemini stops writing (its
+     * parts so far stay saved for "AI transcript"). When none match, the lines shown stay and the
+     * panel says so.
      */
-    @Suppress("LongParameterList")
-    private suspend fun findCompilationLyrics(
+    private fun useSongLyrics(
         videoId: String,
-        chapters: List<SongChapter>,
-        duration: Long,
+        playing: WebVideoPlayback?,
+        current: DualSubUiState,
+    ) {
+        if (aiSubtitles.isRunning(videoId)) aiSubtitles.stop()
+        _state.update { it.copy(aiTranscriptSuggestionClosed = it.aiTranscriptSuggestionClosed - videoId) }
+        val youtubeTracks = youtubeTracksOf(current)
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) { savedSongLyrics(videoId) }
+            if (_state.value.activeVideoId != videoId) return@launch
+            if (saved != null) {
+                showSongLyrics(videoId)
+                return@launch
+            }
+            val found = playing?.durationMs != null && findFreeLyrics(videoId, playing, current, youtubeTracks, aiForGaps = false)
+            if (found) return@launch
+            if (_state.value.activeVideoId != videoId) return@launch
+            _state.update {
+                it.copy(aiSubtitles = AiSubtitleStatus(videoId, working = false, problem = AiSubtitleProblem.NO_FREE_LYRICS))
+            }
+            // Picked over an unfinished AI transcript: Gemini carries on with it.
+            if (_state.value.loadedTrackId == AI_SUBTITLE_TRACK_ID) aiSubtitles.resumeIfUnfinished(videoId, latestPlaybackSecondMs)
+        }
+    }
+
+    private fun showSongLyrics(videoId: String) {
+        _state.update { it.copy(pickedTrack = SONG_LYRICS_TRACK_ID) }
+        loadVideo(videoId, showPanel = true)
+    }
+
+    /**
+     * Free synced lyrics from LRCLIB for the song, or for each song of a playlist (placed by its
+     * description's times, or by matching them against YouTube's auto-generated captions): saves and
+     * shows them as the song lyrics. Parts no song covers get Gemini only when [aiForGaps], as the
+     * AI transcript; otherwise the panel says how many songs were found. False when nothing was found.
+     */
+    private suspend fun findFreeLyrics(
+        videoId: String,
+        playing: WebVideoPlayback,
         current: DualSubUiState,
         youtubeTracks: List<CaptionLanguage>,
-        geminiReady: Boolean,
+        aiForGaps: Boolean,
     ): Boolean {
-        val found = ArrayList<LyricChapter>()
-        for ((index, chapter) in chaptersFromPlaying(chapters, latestPlaybackSecondMs).withIndex()) {
-            if (_state.value.activeVideoId != videoId) return true
-            _state.update {
-                it.copy(
-                    aiSubtitles =
-                        AiSubtitleStatus(videoId, working = true, lookingForLyrics = true, lyricsChecked = index, lyricsTotal = chapters.size),
-                )
-            }
-            syncedLyrics.find(chapter.title, "", chapter.endMs - chapter.startMs, CHAPTER_LENGTH_SLACK_MS)?.let { found += lyricChapter(chapter, it) }
-        }
-        _state.update { state -> if (state.aiSubtitles?.lookingForLyrics == true) state.copy(aiSubtitles = null) else state }
-        ProblemLog.record(ProblemArea.CAPTIONS, "Compilation lyrics: ${found.size} of ${chapters.size} songs")
-        if (found.isEmpty() || _state.value.activeVideoId != videoId) return false
-        val track =
-            AiSubtitleTrack(
-                videoId = videoId,
-                language = current.resolvedSourceLanguage ?: learningLanguage() ?: "en",
-                parts = emptyMap(),
-                endMs = duration,
-                youtubeTracks = youtubeTracks,
-                lyricChapters = found.sortedBy { it.startMs },
+        val duration = playing.durationMs ?: return false
+        _state.update { it.copy(aiSubtitles = AiSubtitleStatus(videoId, working = true, lookingForLyrics = true)) }
+        val ownTrack = current.loadedTrackId == AI_SUBTITLE_TRACK_ID || current.loadedTrackId == SONG_LYRICS_TRACK_ID
+        val captions = openTranscript.value?.takeIf { !ownTrack && !current.liveFallback }?.timedLines()
+        val video =
+            VideoForLyrics(
+                playing.title,
+                playing.channel,
+                duration,
+                VideoDescriptions.of(videoId).orEmpty(),
+                captions,
+                latestPlaybackSecondMs,
             )
-        val gaps = track.hasGaps()
-        // Without a key the gaps stay empty, so the track is complete and nothing resumes by itself.
-        withContext(Dispatchers.IO) { aiSubtitleStore.write(track.copy(complete = !(gaps && geminiReady))) }
-        if (gaps && geminiReady) aiSubtitles.start(videoId, latestPlaybackSecondMs, youtubeTracks)
-        loadVideo(videoId, showPanel = true)
-        if (gaps && !geminiReady) {
-            _state.update { it.copy(aiSubtitles = AiSubtitleStatus(videoId, working = false, problem = AiSubtitleProblem.SOME_LYRICS_NEEDS_KEY)) }
+        val lookup = FreeLyricsLookup(syncedLyrics::search)
+        val found =
+            withContext(Dispatchers.Default) {
+                lookup.find(video) { checked, total ->
+                    _state.update { state ->
+                        if (state.aiSubtitles?.lookingForLyrics != true || state.activeVideoId != videoId) return@update state
+                        state.copy(
+                            aiSubtitles = state.aiSubtitles.copy(lyricsChecked = checked.coerceAtMost(total - 1), lyricsTotal = total),
+                        )
+                    }
+                }
+            }
+        _state.update { state -> if (state.aiSubtitles?.lookingForLyrics == true) state.copy(aiSubtitles = null) else state }
+        if (_state.value.activeVideoId != videoId) return true
+        val language = current.resolvedSourceLanguage ?: learningLanguage() ?: "en"
+        val track = found.track(videoId, language, duration, youtubeTracks, aiForGaps)
+        ProblemLog.record(ProblemArea.CAPTIONS, "Free synced lyrics: ${found.summary()}")
+        if (track == null) return false
+        withContext(Dispatchers.IO) { songLyricsStore.write(track.copy(complete = true)) }
+        // Without Gemini a playlist's gaps stay empty, so the lyrics show as they are.
+        if (!track.complete) {
+            fillCompilationGaps(videoId, track, youtubeTracks)
+            return true
+        }
+        showSongLyrics(videoId)
+        if (found is FreeLyrics.Playlist && found.songs.size < found.total) {
+            val status =
+                AiSubtitleStatus(
+                    videoId,
+                    working = false,
+                    problem = AiSubtitleProblem.SOME_FREE_LYRICS,
+                    lyricsFound = found.songs.size,
+                    lyricsTotal = found.total,
+                )
+            _state.update { it.copy(aiSubtitles = status) }
         }
         return true
     }
 
-    /** A compilation saved with only some songs' lyrics: Gemini writes the parts between them. */
+    /**
+     * A compilation with only some songs' lyrics: saved as the AI transcript, whose parts between
+     * the songs Gemini writes.
+     */
     private suspend fun fillCompilationGaps(
         videoId: String,
+        lyrics: AiSubtitleTrack,
         youtubeTracks: List<CaptionLanguage>,
     ) {
-        val saved = withContext(Dispatchers.IO) { aiSubtitleStore.read(videoId) } ?: return
-        if (!saved.hasGaps() || _state.value.activeVideoId != videoId) return
-        withContext(Dispatchers.IO) { aiSubtitleStore.write(saved.copy(complete = false)) }
-        _state.update { it.copy(aiSubtitles = null) }
-        aiSubtitles.start(videoId, latestPlaybackSecondMs, youtubeTracks.ifEmpty { saved.youtubeTracks })
+        if (_state.value.activeVideoId != videoId) return
+        val tracks = youtubeTracks.ifEmpty { lyrics.youtubeTracks }
+        withContext(Dispatchers.IO) { aiSubtitleStore.write(lyrics.copy(complete = false, youtubeTracks = tracks)) }
+        _state.update { it.copy(pickedTrack = AI_SUBTITLE_TRACK_ID, aiSubtitles = null) }
+        aiSubtitles.start(videoId, latestPlaybackSecondMs, tracks)
+        // Shown song lyrics stay until Gemini's first part is in; otherwise the songs show at once.
+        if (_state.value.loadedTrackId != SONG_LYRICS_TRACK_ID) loadVideo(videoId, showPanel = true)
     }
 
     /** The song card's X: no more AI transcript offers (or problems) for the open video this session. */
@@ -1044,7 +1138,7 @@ class AppViewModel internal constructor(
         )
 
     fun setTargetLanguage(language: String) {
-        val normalized = TranslationLanguages.normalize(language)
+        val normalized = TranslationLanguages.targetCode(language)
         if (!TranslationLanguages.isSupported(normalized) || _state.value.targetLanguage == normalized) return
         val recent = rememberRecentLanguage(_state.value.recentTargetLanguages, _state.value.targetLanguage, normalized)
         preferences
@@ -1299,6 +1393,15 @@ class AppViewModel internal constructor(
         )
     }
 
+    /**
+     * The card the tap bar's Add to Anki sends for [tap] with [meaning]: the one the word card sends
+     * for the same words (lion737, Discussion #81, 2026-11-19: one tap instead of opening the word card).
+     */
+    internal fun ankiCard(
+        tap: WordTap,
+        meaning: String,
+    ): SavedWord = savedWordFrom(learningSelectionOf(tap), meaning, online = false)
+
     /** [meaningInContext] for a selection in the bar above a subtitle line, before any word card opens. */
     internal suspend fun meaningInContext(tap: WordTap): ContextMeaning = meaningInContext(learningSelectionOf(tap))
 
@@ -1333,6 +1436,32 @@ class AppViewModel internal constructor(
         return translateText(language, if (language == source) current.targetLanguage else source, text)
     }
 
+    /**
+     * Translate again (Settings → Word learning → Translate again with AI, off by default): asks the
+     * AI for a new translation of [segment]'s whole sentence, with the lines around it, and keeps it
+     * in place of the translator's from now on. Runs only on the learner's tap.
+     */
+    internal suspend fun translateLineAgain(segment: SubtitleSegment): TranslateAgainResult {
+        val current = _state.value
+        val context = meaningContext(segment, false, current.segments) ?: return TranslateAgainResult.FAILED
+        val model =
+            withContext(Dispatchers.IO) {
+                // The learner is waiting: it goes ahead of background requests.
+                aiConfig.translationModel(true)
+            } ?: return TranslateAgainResult.NO_KEY
+        val source = learningSourceLanguage(current.resolvedSourceLanguage, current.sourcePreference)
+        val (system, user) = translateAgainRequest(context, source, current.targetLanguage)
+        val reply =
+            try {
+                withTimeoutOrNull(TRANSLATE_AGAIN_TIMEOUT_MS) { model.ask(system, user) }
+            } catch (_: IOException) {
+                null
+            }
+        val better = cleanTranslateAgainReply(reply, context.sentence, context.translation) ?: return TranslateAgainResult.FAILED
+        lineCorrections.put(current.targetLanguage, rowTranslationTexts(segment).first(), better)
+        return TranslateAgainResult.DONE
+    }
+
     internal suspend fun translateSelection(
         selection: LearningWordSelection,
         language: String = selection.meaningLanguage,
@@ -1354,11 +1483,13 @@ class AppViewModel internal constructor(
         contextMeanings.get(key)?.let { return ContextMeaning.Found(it) }
         // A word tapped in an original line: once one request has answered every word of that line,
         // its other words show at once (lion737, #81, 2026-11-15). A request already running for the
-        // line (the first tap's, or Prepare meanings ahead) is waited for instead of asking again.
+        // line (the first tap's, or Prepare meanings ahead) is waited for briefly; after that the word
+        // is asked on its own, ahead of background requests (lion737, #81, 2026-11-20: 22 s).
         val wholeLine = !selection.isPhrase && !selection.translated
         if (wholeLine) {
-            lineMeanings.awaitRunning(context, selection.wordLanguage, selection.meaningLanguage)
-            contextMeanings.get(key)?.let { return ContextMeaning.Found(it) }
+            lineMeanings
+                .awaitWord(word, context, selection.wordLanguage, selection.meaningLanguage, LINE_MEANING_WAIT_MS)
+                ?.let { return ContextMeaning.Found(it) }
         }
         // The bar above the line and the word card ask for the same selection: one request serves both,
         // and it finishes even when the bar closes first.
@@ -1387,10 +1518,10 @@ class AppViewModel internal constructor(
             cached = contextMeanings::get,
             store = { key, meaning -> contextMeanings.put(key, meaning) },
             words = { sentence, language -> LanguageAwareTokenizer.tokenize(sentence, language).map { it.text } },
-            ask = { system, user, urgent ->
+            ask = { system, user, urgent, onText ->
                 val model = withContext(Dispatchers.IO) { aiConfig.translationModel(urgent) }
                 try {
-                    model?.let { withTimeoutOrNull(LINE_MEANINGS_TIMEOUT_MS) { it.ask(system, user) }.orEmpty() }
+                    model?.let { withTimeoutOrNull(LINE_MEANINGS_TIMEOUT_MS) { it.ask(system, user, onText) }.orEmpty() }
                 } catch (_: IOException) {
                     ""
                 }
@@ -1729,9 +1860,16 @@ class AppViewModel internal constructor(
     }
 
     /** Menu → Tabs → + New tab: YouTube's home page in a new tab, signed in with [account]. */
-    fun openNewTab(account: Int = MAIN_TAB_ACCOUNT): Boolean {
+    fun openNewTab(account: Int = MAIN_TAB_ACCOUNT): Boolean = openNewTabAt(YOUTUBE_HOME_URL, account)
+
+    /** A new tab at [url] (New tab → Bilibili, or a Beta site's first opening), opened at once. */
+    fun openNewTabAt(
+        url: String,
+        account: Int = MAIN_TAB_ACCOUNT,
+    ): Boolean {
+        if (!isVideoSiteUrl(url)) return false
         val outgoing = _state.value.browserTabs.activeId
-        val opened = rememberActiveTabPosition().opened(YOUTUBE_HOME_URL, account) ?: return false
+        val opened = rememberActiveTabPosition().opened(url, account) ?: return false
         changeTabs { opened }
         showActiveTabWithSettings(outgoing)
         return true
@@ -1739,7 +1877,7 @@ class AppViewModel internal constructor(
 
     /** Long-press a video → Open in new tab: the tab waits in the menu; the open page stays. */
     fun openInNewTab(url: String): Boolean {
-        if (!isYouTubeWebUrl(url)) return false
+        if (!isVideoSiteUrl(url)) return false
         val current = _state.value.browserTabs
         val opened = current.opened(url, current.active?.account ?: MAIN_TAB_ACCOUNT, activate = false) ?: return false
         changeTabs { opened }
@@ -1826,7 +1964,18 @@ class AppViewModel internal constructor(
         val playback = WebVideoBridge.playback.value
         val videoId = YouTubeUrlParser.extractVideoId(active.url)
         if (playback == null || videoId == null || playback.videoId != videoId) return tabs
+        if (!playback.ad) videoPositions.remember(videoId, playback.positionMs, System.currentTimeMillis())
         return tabs.withActiveUrl(watchUrlAt(active.url, playback.positionMs))
+    }
+
+    /**
+     * A tab's video opens where the app last saw it, not at an old `t=` in the tab's address
+     * (YouTube keeps a link's start time in the address, so it stays there after the video moved on).
+     */
+    private fun urlAtSavedPosition(url: String): String {
+        val videoId = YouTubeUrlParser.extractVideoId(url) ?: return url
+        val saved = videoPositions.positionOf(videoId) ?: return url
+        return watchUrlAt(url, saved)
     }
 
     /** Loads the open tab in the YouTube page, or, with every tab closed, stops the video's subtitles. */
@@ -1839,8 +1988,9 @@ class AppViewModel internal constructor(
         leftTabUrl = _state.value.browserUrl.takeIf { it != tab.url }
         leftTabUrlUntil = SystemClock.elapsedRealtime() + LEFT_TAB_REPORT_MS
         preferences.edit().putString("last_browser_url", tab.url).apply()
-        _state.update { it.copy(browserUrl = tab.url, browserNavigationRequestId = it.browserNavigationRequestId + 1) }
-        val videoId = YouTubeUrlParser.extractVideoId(tab.url)
+        val url = urlAtSavedPosition(tab.url)
+        _state.update { it.copy(browserUrl = url, browserNavigationRequestId = it.browserNavigationRequestId + 1) }
+        val videoId = browseVideoSelection(tab.url)?.videoId
         if (videoId == null) clearActiveVideo() else openVideo(videoId)
     }
 
@@ -1950,6 +2100,7 @@ class AppViewModel internal constructor(
                 retryingTranscript = preserveLive,
                 fullTranscriptProblem = if (preserveLive) it.fullTranscriptProblem else null,
                 noCaptions = preserveLive && it.noCaptions,
+                captionsNeedSignIn = preserveLive && it.captionsNeedSignIn,
                 activeVideoId = videoId,
                 playbackPaused = if (playbackKnown) it.playbackPaused else true,
                 subtitlePanelVisible = showPanel && !it.subtitlesClosedByUser,
@@ -1986,6 +2137,7 @@ class AppViewModel internal constructor(
                             retryingTranscript = false,
                             fullTranscriptProblem = null,
                             noCaptions = false,
+                            captionsNeedSignIn = false,
                             resolvedSourceLanguage = track.languageCode,
                             sourcePreference =
                                 resolvedSourcePreference(
@@ -2002,33 +2154,90 @@ class AppViewModel internal constructor(
                         )
                     }
 
-                    if (track.trackId == AI_SUBTITLE_TRACK_ID) aiSubtitles.resumeIfUnfinished(videoId, latestPlaybackSecondMs)
+                    // Another track picked over the AI transcript: Gemini stops; its parts stay saved.
+                    val otherPicked = _state.value.pickedTrack.let { it != null && it != AI_SUBTITLE_TRACK_ID }
+                    if (track.trackId == AI_SUBTITLE_TRACK_ID) {
+                        aiSubtitles.resumeIfUnfinished(videoId, latestPlaybackSecondMs)
+                    } else if (otherPicked && aiSubtitles.isRunning(videoId)) {
+                        aiSubtitles.stop()
+                    }
                     followStoredTranslation(checkNotNull(rawStore), videoId, generation, track.languageCode, track.isGenerated, natural)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    _state.update { current ->
-                        if (!isCurrentLoad(current, videoId, generation)) return@update current
-                        current.copy(
-                            stage = LoadStage.READY,
-                            liveFallback = true,
-                            retryingTranscript = false,
-                            fullTranscriptProblem = fullTranscriptProblem(videoId, error),
-                            noCaptions = meansNoCaptionsAtAll(error, pageTranscripts.problem(videoId)),
-                            statusMessage =
-                                if (current.liveOriginal !=
-                                    null
-                                ) {
-                                    current.statusMessage
-                                } else {
-                                    text(R.string.status_waiting_for_captions)
-                                },
-                            errorMessage = null,
-                        )
-                    }
+                    showLiveFallback(videoId, generation, error)
                 } finally {
                     withContext(NonCancellable + Dispatchers.IO) { rawStore?.close() }
                 }
             }
+    }
+
+    /** Why the open video's track could not load, kept so a later page finding can say it again. */
+    private var liveFallbackError: Pair<String, Exception>? = null
+
+    /**
+     * The page, still watching, found no caption track at all: "waiting for captions" becomes the
+     * no-captions card (and its line on the video), unless the player shows captions meanwhile.
+     */
+    private fun showLateNoCaptions(videoId: String) {
+        val error = liveFallbackError?.takeIf { it.first == videoId }?.second ?: return
+        val shown = _state.value
+        if (shown.activeVideoId != videoId || !shown.liveFallback || shown.retryingTranscript || shown.noCaptions) return
+        val problem = fullTranscriptProblem(videoId, error)
+        _state.update { current ->
+            if (current.activeVideoId != videoId || !current.liveFallback || current.retryingTranscript) return@update current
+            current.copy(noCaptions = true, fullTranscriptProblem = problem)
+        }
+    }
+
+    /** The track could not load: live subtitles from the page take over, or the no-captions card shows. */
+    private fun showLiveFallback(
+        videoId: String,
+        generation: Long,
+        error: Exception,
+    ) {
+        if (VideoKeys.isBilibili(videoId)) {
+            showBilibiliProblem(videoId, generation, error)
+            return
+        }
+        liveFallbackError = videoId to error
+        _state.update { current ->
+            if (!isCurrentLoad(current, videoId, generation)) return@update current
+            current.copy(
+                stage = LoadStage.READY,
+                liveFallback = true,
+                retryingTranscript = false,
+                fullTranscriptProblem = fullTranscriptProblem(videoId, error),
+                noCaptions = meansNoCaptionsAtAll(error, pageTranscripts.problem(videoId)),
+                statusMessage = if (current.liveOriginal != null) current.statusMessage else text(R.string.status_waiting_for_captions),
+                errorMessage = null,
+            )
+        }
+    }
+
+    /**
+     * A Bilibili video (beta) has no live captions to fall back on: its own card shows, in Bilibili's
+     * words, with the error below it unless it only says to sign in.
+     */
+    private fun showBilibiliProblem(
+        videoId: String,
+        generation: Long,
+        error: Exception,
+    ) {
+        val signIn = error.meansBilibiliSignInNeeded()
+        ProblemLog.record(ProblemArea.CAPTIONS, "bilibili ${error.javaClass.simpleName}")
+        _state.update { current ->
+            if (!isCurrentLoad(current, videoId, generation)) return@update current
+            current.copy(
+                stage = LoadStage.READY,
+                liveFallback = true,
+                retryingTranscript = false,
+                fullTranscriptProblem = if (signIn) null else error.message?.takeIf(String::isNotBlank) ?: error.javaClass.simpleName,
+                noCaptions = true,
+                captionsNeedSignIn = signIn,
+                statusMessage = text(if (signIn) R.string.bilibili_sign_in_title else R.string.bilibili_no_subtitles_title),
+                errorMessage = null,
+            )
+        }
     }
 
     private suspend fun persistCaptionTrack(
@@ -2121,15 +2330,19 @@ class AppViewModel internal constructor(
                     thirdTrack,
                     aiInUse,
                 )
-            translatePlaybackWindowTracked(
-                checkNotNull(displayStore),
-                playbackRequests,
-                translate,
-                onTranslationFailure = { error -> showTranslationUnavailable(videoId, generation, error) },
-                prefetch = prefetch,
-                upgrades = upgrades,
-            ) { rows, preparing ->
-                publishSubtitleWindow(videoId, generation, rows, preparing)
+            lineCorrections.load()
+            coroutineScope {
+                translatePlaybackWindowTracked(
+                    checkNotNull(displayStore),
+                    playbackRequests,
+                    translate,
+                    onTranslationFailure = { error -> showTranslationUnavailable(videoId, generation, error) },
+                    prefetch = prefetch,
+                    // Translate again's corrections come first, over the AI's lines when those replace Google's.
+                    upgrades = lineCorrections.over(upgrades, targetLanguage, this),
+                ) { rows, preparing ->
+                    publishSubtitleWindow(videoId, generation, rows, preparing)
+                }
             }
         }
         try {
@@ -2451,7 +2664,8 @@ class AppViewModel internal constructor(
         source: Pair<String, Boolean>,
         targetLanguage: String,
     ): Map<String, String> {
-        val cues = pageTranslations.translation(videoId, source.first, source.second, targetLanguage)
+        val youTubeTarget = TranslationLanguages.youTubeTranslationCode(targetLanguage)
+        val cues = pageTranslations.translation(videoId, source.first, source.second, youTubeTarget)
         val rows =
             try {
                 if (cues == null) emptyList() else withContext(Dispatchers.IO) { store.read(0 until store.size) }
@@ -2624,14 +2838,13 @@ class AppViewModel internal constructor(
                         else -> -1
                     },
                 stage = if (preparing) LoadStage.TRANSLATING else LoadStage.READY,
+                // Nothing to say once the lines are ready (owner, 2026-11-27): no "Subtitles ready" note.
                 statusMessage =
-                    text(
-                        when {
-                            current.translationError != null -> R.string.status_original_captions_only
-                            preparing -> R.string.status_preparing_nearby_translations
-                            else -> R.string.status_subtitles_ready
-                        },
-                    ),
+                    when {
+                        current.translationError != null -> text(R.string.status_original_captions_only)
+                        preparing -> text(R.string.status_preparing_nearby_translations)
+                        else -> null
+                    },
             )
         }
     }

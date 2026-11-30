@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -54,19 +55,24 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.R
-import com.kienhoang.dualsubreplay.data.YouTubeUrlParser
+import com.kienhoang.dualsubreplay.data.VideoKeys
 import com.kienhoang.dualsubreplay.playback.WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT
+import com.kienhoang.dualsubreplay.playback.OffScreenAdResume
+import com.kienhoang.dualsubreplay.playback.VideoPositionStore
+import com.kienhoang.dualsubreplay.playback.VideoResumeKeeper
 import com.kienhoang.dualsubreplay.playback.WEB_VIDEO_STATE_SCRIPT
-import com.kienhoang.dualsubreplay.playback.YOUTUBE_DOCUMENT_START_ORIGINS
+import com.kienhoang.dualsubreplay.playback.VIDEO_SITE_DOCUMENT_START_ORIGINS
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoCommand
 import com.kienhoang.dualsubreplay.playback.WebVideoPlaybackService
 import com.kienhoang.dualsubreplay.playback.isPlaying
 import com.kienhoang.dualsubreplay.playback.parseWebVideoPlayback
+import com.kienhoang.dualsubreplay.playback.watchEarphonesUnplugged
 import com.kienhoang.dualsubreplay.playback.webVideoCommandScript
 import java.net.URI
 import java.util.Collections
@@ -117,19 +123,37 @@ internal data class BrowseVideoSelection(val videoId: String, val canonicalUrl: 
 
 internal enum class EmbeddedNavigationDecision {
     YOUTUBE_WEB,
+
+    /** A Bilibili page (and its sign-in pages) while that Beta site is on. */
+    BILIBILI_WEB,
     GOOGLE_SIGN_IN,
     OPEN_EXTERNAL,
     BLOCK,
 }
 
+/** The video a page [url] plays: a YouTube id, or a Bilibili key on a Beta Bilibili page. */
 internal fun browseVideoSelection(url: String): BrowseVideoSelection? {
-    val videoId = YouTubeUrlParser.extractVideoId(url) ?: return null
-    return BrowseVideoSelection(videoId, "https://www.youtube.com/watch?v=$videoId")
+    val videoId = VideoKeys.fromUrl(url) ?: return null
+    if (VideoKeys.isBilibili(videoId) && !isVideoSiteUrl(url)) return null
+    return BrowseVideoSelection(videoId, VideoKeys.watchUrl(videoId))
 }
 
 internal fun isYouTubeWebUrl(url: String): Boolean {
     return classifyMainFrameUrl(url) == EmbeddedNavigationDecision.YOUTUBE_WEB
 }
+
+/** A page the app shows and reads: YouTube, or a Bilibili site whose Beta switch is on. */
+internal fun isVideoSiteUrl(url: String): Boolean = classifyMainFrameUrl(url).isVideoSite()
+
+/**
+ * A watch page whose video gets the notification, earphone buttons and off-screen playback: a YouTube
+ * video, or a Bilibili one while its Beta switch is on (25kiuo, Discussion #81, 2026-11-29: Bilibili still
+ * paused with the screen off, because the app published no video for its page and paused it).
+ */
+internal fun isPlayableVideoPage(url: String): Boolean = isVideoSiteUrl(url) && browseVideoSelection(url) != null
+
+internal fun EmbeddedNavigationDecision.isVideoSite(): Boolean =
+    this == EmbeddedNavigationDecision.YOUTUBE_WEB || this == EmbeddedNavigationDecision.BILIBILI_WEB
 
 internal fun classifyMainFrameUrl(url: String): EmbeddedNavigationDecision {
     val uri = runCatching { URI(url) }.getOrNull() ?: return EmbeddedNavigationDecision.BLOCK
@@ -144,9 +168,36 @@ internal fun classifyMainFrameUrl(url: String): EmbeddedNavigationDecision {
         host == "youtube.com" || host.endsWith(".youtube.com") -> {
             EmbeddedNavigationDecision.YOUTUBE_WEB
         }
+        isBilibiliAppDownload(host, uri.rawQuery) -> EmbeddedNavigationDecision.BLOCK
+        VideoKeys.bilibiliSiteOfHost(host)?.let(BetaSites::isOn) == true -> EmbeddedNavigationDecision.BILIBILI_WEB
         else -> EmbeddedNavigationDecision.OPEN_EXTERNAL
     }
 }
+
+/** Bilibili's own app pages: its download pages, and Google Play's pages for its apps (Bilibili beta). */
+private val BILIBILI_APP_PACKAGES = setOf("tv.danmaku.bili", "com.bilibili.app.in", "com.bstar.intl")
+
+private fun isBilibiliAppDownload(
+    host: String,
+    rawQuery: String?,
+): Boolean =
+    host == "d.bilibili.com" || host == "d.biliintl.com" ||
+        (host == "play.google.com" && rawQuery.orEmpty().split('&').any { it.removePrefix("id=") in BILIBILI_APP_PACKAGES })
+
+/**
+ * A Bilibili page that sends itself to another site with no tap (its app fallback, seen on the laptop
+ * emulator 2026-11-20) must not open the browser or another app; a link the user taps still does.
+ */
+internal fun blocksUntappedExit(
+    currentUrl: String?,
+    destination: EmbeddedNavigationDecision,
+    hasGesture: Boolean,
+): Boolean =
+    !hasGesture && destination == EmbeddedNavigationDecision.OPEN_EXTERNAL &&
+        currentUrl?.let(::classifyMainFrameUrl) == EmbeddedNavigationDecision.BILIBILI_WEB
+
+/** The open tab's id, so a tab switch can drop the shared web view's Back history. */
+internal val LocalBrowserTabId = compositionLocalOf<Long?> { null }
 
 internal fun isSignOutNavigation(url: String): Boolean {
     val uri = runCatching { URI(url) }.getOrNull() ?: return false
@@ -159,8 +210,7 @@ internal fun isSignOutNavigation(url: String): Boolean {
 }
 
 internal fun shouldOpenInsideApp(destination: EmbeddedNavigationDecision): Boolean =
-    destination == EmbeddedNavigationDecision.YOUTUBE_WEB ||
-        destination == EmbeddedNavigationDecision.GOOGLE_SIGN_IN
+    destination.isVideoSite() || destination == EmbeddedNavigationDecision.GOOGLE_SIGN_IN
 
 /**
  * While Google sign-in runs, its steps pass through Google's other hosts (country domains such as
@@ -326,6 +376,14 @@ internal class YouTubeWebController {
         scriptAction?.invoke(webSeekPausedScript(second))
     }
 
+    /** Slow replay on a second tap: plays at [rate] for [safetyMs], or brings the user's speed back when null. */
+    fun setSlowReplay(
+        rate: Float?,
+        safetyMs: Long,
+    ) {
+        scriptAction?.invoke(webSlowReplayScript(rate, safetyMs))
+    }
+
     /** Skip silence: plays at [rate] for at most [safetyMs], or brings the user's speed back when null. */
     fun setGapSpeed(
         rate: Float?,
@@ -387,12 +445,18 @@ internal fun SingleYouTubePage(
     var signInReturnUrl by remember { mutableStateOf<String?>(null) }
     var lastKnownUrl by remember { mutableStateOf(trustedEmbeddedUrlOrHome(initialUrl)) }
     var handledNavigationRequestId by remember { mutableLongStateOf(navigationRequestId) }
+    // Where each video was left, so it reopens there (VideoResume.kt).
+    val resumeKeeper = remember { VideoResumeKeeper(VideoPositionStore.get(context)) }
+    // Every tab shows in this one web view: after a switch, Back must not lead into the last tab's pages.
+    val tabId = LocalBrowserTabId.current
+    var shownTabId by remember { mutableStateOf(tabId) }
+    var forgetHistoryOnLoad by remember { mutableStateOf(false) }
 
     fun reportNavigation(view: WebView, url: String?) {
         val currentUrl = url?.takeIf(String::isNotBlank) ?: return
         controller.pageChanged(currentUrl)
         canGoBack = view.canGoBack()
-        if (classifyMainFrameUrl(currentUrl) != EmbeddedNavigationDecision.YOUTUBE_WEB) return
+        if (!isVideoSiteUrl(currentUrl)) return
         lastKnownUrl = currentUrl
         currentOnPageChanged(currentUrl)
         if (googleSignInInProgress || signInEmbedUntilYouTubeLands) {
@@ -447,7 +511,7 @@ internal fun SingleYouTubePage(
                     title: String?,
                 ) {
                     val url = view.url.orEmpty()
-                    if (isYouTubeWebUrl(url)) tabActions?.pageTitle?.invoke(url, title)
+                    if (isVideoSiteUrl(url)) tabActions?.pageTitle?.invoke(url, title)
                 }
 
                 override fun onHideCustomView() {
@@ -462,14 +526,16 @@ internal fun SingleYouTubePage(
             cookies.setAcceptThirdPartyCookies(this, true)
             if (tabActions != null) listenForVideoLongPress { longPressedLink = it }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-                WebViewCompat.addDocumentStartJavaScript(
-                    this,
-                    WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT,
-                    YOUTUBE_DOCUMENT_START_ORIGINS,
-                )
+                if (playsOffScreen()) {
+                    WebViewCompat.addDocumentStartJavaScript(
+                        this,
+                        WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT,
+                        VIDEO_SITE_DOCUMENT_START_ORIGINS,
+                    )
+                }
                 // Before the page player loads, so its caption downloads are kept for the full transcript.
-                WebViewCompat.addDocumentStartJavaScript(this, WEB_CAPTION_CAPTURE_SCRIPT, YOUTUBE_DOCUMENT_START_ORIGINS)
-                WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_OPEN_APP_SCRIPT, YOUTUBE_DOCUMENT_START_ORIGINS)
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_CAPTION_CAPTURE_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_OPEN_APP_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
             }
 
             webViewClient = object : WebViewClient() {
@@ -483,7 +549,7 @@ internal fun SingleYouTubePage(
                     }
                     val signInEmbeddingActive = googleSignInInProgress || signInEmbedUntilYouTubeLands
                     if (shouldOpenInsideApp(url, destination, signInEmbeddingActive)) {
-                        if (destination == EmbeddedNavigationDecision.YOUTUBE_WEB) {
+                        if (destination.isVideoSite()) {
                             reportNavigation(view, url)
                         } else if (!googleSignInInProgress && !isSignOutNavigation(url)) {
                             signInReturnUrl = lastKnownUrl
@@ -504,6 +570,7 @@ internal fun SingleYouTubePage(
                             true
                         }
                         EmbeddedNavigationDecision.YOUTUBE_WEB,
+                        EmbeddedNavigationDecision.BILIBILI_WEB,
                         EmbeddedNavigationDecision.GOOGLE_SIGN_IN -> false
                     }
                 }
@@ -513,7 +580,9 @@ internal fun SingleYouTubePage(
                     request: WebResourceRequest,
                 ): Boolean {
                     if (!request.isForMainFrame) return false
-                    return handleMainFrameUrl(view, request.url.toString())
+                    val url = request.url.toString()
+                    if (blocksUntappedExit(view.url, classifyMainFrameUrl(url), request.hasGesture())) return true
+                    return handleMainFrameUrl(view, url)
                 }
 
                 @Suppress("DEPRECATION")
@@ -543,10 +612,22 @@ internal fun SingleYouTubePage(
                     if (url != null && handleMainFrameUrl(view, url)) return
                     rendererRecoveryUsed = false
                     webViewUnavailable = false
+                    if (forgetHistoryOnLoad) {
+                        forgetHistoryOnLoad = false
+                        view.clearHistory()
+                    }
                     reportNavigation(view, url)
+                    if (url != null && classifyMainFrameUrl(url) == EmbeddedNavigationDecision.BILIBILI_WEB) {
+                        // Keeps a Bilibili sign-in, whose cookies the subtitle requests send.
+                        cookies.flush()
+                        view.evaluateJavascript(WEB_HIDE_BILIBILI_APP_SCRIPT, null)
+                        view.evaluateJavascript(webCaptionVisibilityScript(currentSuppressPageCaptions), null)
+                    }
+                    if (url?.let(::isVideoSiteUrl) == true && playsOffScreen()) {
+                        view.evaluateJavascript(WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT, null)
+                    }
                     if (url?.let(::isYouTubeWebUrl) == true) {
                         cookies.flush()
-                        view.evaluateJavascript(WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT, null)
                         view.evaluateJavascript(WEB_HIDE_OPEN_APP_SCRIPT, null)
                         view.evaluateJavascript(webCaptionTrackSyncScript(currentCaptionTrackTarget), null)
                         view.evaluateJavascript(
@@ -609,18 +690,26 @@ internal fun SingleYouTubePage(
                     return true
                 }
             }
-            loadUrl(trustedEmbeddedUrlOrHome(lastKnownUrl))
+            val firstUrl = trustedEmbeddedUrlOrHome(lastKnownUrl)
+            resumeKeeper.expectLoad(firstUrl)
+            loadUrl(firstUrl)
         }
     }
 
     LaunchedEffect(navigationRequestId, initialUrl, webView) {
         if (navigationRequestId == handledNavigationRequestId) return@LaunchedEffect
         handledNavigationRequestId = navigationRequestId
-        if (isYouTubeWebUrl(initialUrl)) webView.loadUrl(initialUrl)
+        if (!isVideoSiteUrl(initialUrl)) return@LaunchedEffect
+        if (tabId != shownTabId) {
+            shownTabId = tabId
+            forgetHistoryOnLoad = true
+        }
+        resumeKeeper.expectLoad(initialUrl)
+        webView.loadUrl(initialUrl)
     }
 
     LaunchedEffect(webView, suppressPageCaptions) {
-        if (webView.url.orEmpty().let(::isYouTubeWebUrl)) {
+        if (webView.url.orEmpty().let(::isVideoSiteUrl)) {
             webView.evaluateJavascript(webCaptionVisibilityScript(suppressPageCaptions), null)
         }
     }
@@ -696,7 +785,7 @@ internal fun SingleYouTubePage(
                 val due =
                     woken || url != lastUrl ||
                         now - lastRequest >= playbackPollIntervalMs(browseVideoSelection(url) != null, latest)
-                if (due && polling() && isYouTubeWebUrl(url) && (!pending || now - lastRequest > 500)) {
+                if (due && polling() && isVideoSiteUrl(url) && (!pending || now - lastRequest > 500)) {
                     lastUrl = url
                     pending = true
                     val requestedUrl = webView.url
@@ -756,6 +845,7 @@ internal fun SingleYouTubePage(
     // WebView pauses a hidden page's video and resumes it once the page is shown again. Off
     // screen, tell WebView (and the full-screen view, which has its own window) it is visible.
     fun keepPageShownOffScreen() {
+        if (!playsOffScreen()) return
         webView.onResume()
         webView.dispatchWindowVisibilityChanged(View.VISIBLE)
         fullscreenSession?.view?.dispatchWindowVisibilityChanged(View.VISIBLE)
@@ -767,7 +857,7 @@ internal fun SingleYouTubePage(
             pollNow.trySend(Unit)
         }
         val token = controller.bind { second ->
-            if (webView.url.orEmpty().let(::isYouTubeWebUrl)) {
+            if (webView.url.orEmpty().let(::isVideoSiteUrl)) {
                 // A play mode or the loop replays a line off screen: the hidden page may play again.
                 if (!lifecycleStarted) keepPageShownOffScreen()
                 webView.evaluateJavascript(webReplayScript(second), null)
@@ -777,11 +867,14 @@ internal fun SingleYouTubePage(
         onDispose { controller.unbind(token) }
     }
 
+    val adResume = remember(webView) { OffScreenAdResume() }
+
     fun refreshMediaState() {
         // Only a watch page's video is published, so other pages need no script run.
         val url = webView.url.orEmpty()
-        if (!isYouTubeWebUrl(url) || browseVideoSelection(url) == null) {
+        if (!isPlayableVideoPage(url)) {
             WebVideoBridge.publish(null)
+            resumeKeeper.onPlayback(null, System.currentTimeMillis())
             return
         }
         webView.evaluateJavascript(WEB_VIDEO_STATE_SCRIPT) { rawValue ->
@@ -790,7 +883,14 @@ internal fun SingleYouTubePage(
             val currentVideoId = browseVideoSelection(webView.url.orEmpty())?.videoId
             val playback = parseWebVideoPlayback(rawValue)?.takeIf { it.videoId == currentVideoId }
             WebVideoBridge.publish(playback)
-            if (playback.isPlaying()) WebVideoPlaybackService.startIfNeeded(context)
+            resumeKeeper.onPlayback(playback, System.currentTimeMillis())?.let { positionMs ->
+                webView.evaluateJavascript(webVideoCommandScript(WebVideoCommand.SeekTo(positionMs)), null)
+            }
+            if (playsOffScreen() && adResume.shouldPlay(playback, !lifecycleStarted, android.os.SystemClock.elapsedRealtime())) {
+                keepPageShownOffScreen()
+                webView.evaluateJavascript(webVideoCommandScript(WebVideoCommand.Play), null)
+            }
+            if (playback.isPlaying() && playsOffScreen()) WebVideoPlaybackService.startIfNeeded(context)
         }
     }
 
@@ -803,24 +903,32 @@ internal fun SingleYouTubePage(
 
     DisposableEffect(webView) {
         fun runCommand(command: WebVideoCommand) {
+            adResume.learnerCommand(command)
             if (command == WebVideoCommand.Pause) controller.pause()
             if (command == WebVideoCommand.Play && !lifecycleStarted) keepPageShownOffScreen()
-            if (webView.url.orEmpty().let(::isYouTubeWebUrl)) {
+            if (webView.url.orEmpty().let(::isVideoSiteUrl)) {
                 webView.evaluateJavascript(webVideoCommandScript(command)) { refreshMediaState() }
             }
         }
         val token = WebVideoBridge.bindCommands(::runCommand)
-        onDispose { WebVideoBridge.unbindCommands(token) }
+        // Each tab pauses its own video, so no tab keeps playing out of the speaker.
+        val stopEarphonesWatch = watchEarphonesUnplugged(context) { runCommand(WebVideoCommand.Pause) }
+        onDispose {
+            stopEarphonesWatch()
+            WebVideoBridge.unbindCommands(token)
+        }
     }
 
     DisposableEffect(lifecycleOwner, webView) {
         val observer = LifecycleEventObserver { _, _ ->
             lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            // Leaving the screen saves the video's time now, in case Android stops the app next.
+            if (!lifecycleStarted) resumeKeeper.flush()
             when {
                 lifecycleStarted -> webView.onResume()
                 // A playing video keeps playing with the screen off. Android may hide the window
                 // just after this, so say it again once that has happened.
-                WebVideoBridge.playback.value.isPlaying() -> {
+                WebVideoBridge.playback.value.isPlaying() && playsOffScreen() -> {
                     keepPageShownOffScreen()
                     OFF_SCREEN_REPEAT_DELAYS_MS.forEach { delayMs ->
                         webView.postDelayed({ if (!lifecycleStarted) keepPageShownOffScreen() }, delayMs)
@@ -839,6 +947,7 @@ internal fun SingleYouTubePage(
 
     DisposableEffect(webView) {
         onDispose {
+            resumeKeeper.flush()
             youtubePlayerControlsVisible.value = false
             youtubeNativeDialogVisible.value = false
             youtubeFullscreenActive.value = false
@@ -851,7 +960,9 @@ internal fun SingleYouTubePage(
         }
     }
 
-    BackHandler {
+    // The open menu closes first (AppNavigation's own Back).
+    val menuOpen by navigationMenuOpen.collectAsStateWithLifecycle()
+    BackHandler(enabled = !menuOpen) {
         if (canGoBack) webView.goBack() else (context as? Activity)?.leaveKeepingState()
     }
 
@@ -879,7 +990,7 @@ internal fun SingleYouTubePage(
         OpenInNewTabMenu(
             link = longPressedLink,
             onOpenInNewTab = { url -> tabActions?.openInNew?.invoke(url) },
-            onOpenHere = { url -> if (isYouTubeWebUrl(url)) webView.loadUrl(url) },
+            onOpenHere = { url -> if (isVideoSiteUrl(url)) webView.loadUrl(url) },
             onDismiss = { longPressedLink = null },
         )
     }

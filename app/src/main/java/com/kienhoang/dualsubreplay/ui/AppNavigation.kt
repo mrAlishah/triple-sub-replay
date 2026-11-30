@@ -20,13 +20,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.R
+import com.kienhoang.dualsubreplay.ui.theme.brandBackground
+import com.kienhoang.dualsubreplay.ui.theme.brandColors
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+/** True while the side menu is open: the page's own Back waits, so Back closes the menu. */
+internal val navigationMenuOpen = MutableStateFlow(false)
 
 @Composable
 internal fun AppNavigation(
@@ -46,7 +53,14 @@ internal fun AppNavigation(
     val menuFocus = remember { FocusRequester() }
     val drawerFocus = remember { FocusRequester() }
     LaunchedEffect(drawerActive) {
+        navigationMenuOpen.value = drawerActive
         onVisibilityChange(drawerActive)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            navigationMenuOpen.value = false
+            onVisibilityChange(false)
+        }
     }
     // A remote enters the drawer when it opens and returns to the menu button when it closes.
     var wasOpen by remember { mutableStateOf(false) }
@@ -60,7 +74,6 @@ internal fun AppNavigation(
             runCatching { menuFocus.requestFocus() }
         }
     }
-    DisposableEffect(Unit) { onDispose { onVisibilityChange(false) } }
     BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
     ModalNavigationDrawer(
         drawerState = drawer,
@@ -137,7 +150,7 @@ private fun NavigationMenuButton(
     onOpen: () -> Unit,
 ) {
     Box(
-        modifier = Modifier.size(width = 72.dp, height = 48.dp)
+        modifier = Modifier.size(width = TOP_BAR_BUTTON_WIDTH, height = TOP_BAR_BUTTON_HEIGHT)
             .focusRequester(focus)
             .tvFocusRing(RoundedCornerShape(24.dp))
             .testTag("navigation_menu_button")
@@ -166,11 +179,12 @@ private fun DrawerHeader(onClose: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The app logo, as on the launcher and in the README: a rounded square in the accent color.
+        // The app logo, as on the launcher and in the README: a rounded square in the logo's gradient
+        // (owner pick 2026-11-21: only the logo changes, the header stays as it was).
         Surface(
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(40.dp).brandBackground(brandColors(), RoundedCornerShape(10.dp)),
             shape = RoundedCornerShape(10.dp),
-            color = MaterialTheme.colorScheme.primary,
+            color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
             Box(contentAlignment = Alignment.Center) {

@@ -1,6 +1,7 @@
 package com.kienhoang.dualsubreplay.ui
 
 import android.content.res.Configuration
+import android.os.SystemClock
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.animation.core.animate
@@ -46,8 +47,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import com.kienhoang.dualsubreplay.data.VideoKeys
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_TRACK_ID
+import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -98,6 +101,8 @@ import com.kienhoang.dualsubreplay.data.DictationCheck
 import com.kienhoang.dualsubreplay.data.soundReplayClip
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
+import com.kienhoang.dualsubreplay.ui.theme.brandColors
+import com.kienhoang.dualsubreplay.ui.theme.brandTint
 import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -113,6 +118,8 @@ fun DualSubApp(
     effectivePlayerMode: PlayerExperienceMode = playerMode,
     onPlayerModeChange: (PlayerExperienceMode) -> Unit = {},
     externalSettingsRequestId: Long = 0L,
+    /** The no-captions button on the box over the video: opens Settings → AI assistant to add a Gemini key. */
+    externalAiSettingsRequestId: Long = 0L,
     fullscreenLearningOverlay: (@Composable BoxScope.() -> Unit)? = null,
     onNavigationVisibilityChange: (Boolean) -> Unit = {},
 ) {
@@ -124,10 +131,21 @@ fun DualSubApp(
     val savedWords by viewModel.vocabulary.words.collectAsStateWithLifecycle()
     val webController = rememberYouTubeWebController()
     val pronouncer = rememberWordPronouncer()
-    BindPhraseActions(state, webController, pronouncer, viewModel::translateSubtitleText, viewModel::translateThirdLine) { tap ->
-        viewModel.meaningInContext(tap)
-    }
+    BindPhraseActions(
+        state,
+        webController,
+        pronouncer,
+        viewModel::translateSubtitleText,
+        translateFrom = viewModel::translateThirdLine,
+        meaningInSentence = { tap -> viewModel.meaningInContext(tap) },
+        ankiCard = viewModel::ankiCard,
+        translateAgain = viewModel::translateLineAgain,
+    )
     BindLineSoundReplay(webController, state.activeVideoId.takeUnless { state.liveFallback })
+    val betaSiteOffer by viewModel.betaSiteOffer.collectAsStateWithLifecycle()
+    betaSiteOffer?.let { offer ->
+        BetaSiteOfferDialog(offer, onTurnOn = viewModel::acceptBetaSiteOffer, onDismiss = viewModel::dismissBetaSiteOffer)
+    }
     val studyRunner = rememberStudyPlaybackRunner(webController, state)
     DisposableEffect(studyRunner, viewModel) {
         studyRunner.liveState = { viewModel.state.value }
@@ -147,14 +165,14 @@ fun DualSubApp(
     val aiAssistantHost = LocalAiAssistant.current
     val aiSubtitleActions =
         remember(viewModel, aiAssistantHost) {
+            val keyReady = { aiAssistantHost?.controller?.state?.value?.let(::geminiReady) == true }
             AiSubtitleActions(
                 make = viewModel::makeAiSubtitles,
                 openAiSettings = { aiSettingsRequestId++ },
                 // Without a Gemini key and nothing free to try, it opens Settings → AI assistant.
-                useTranscript = {
-                    val keyReady = aiAssistantHost?.controller?.state?.value?.let(::geminiReady) == true
-                    if (!viewModel.useAiTranscript(keyReady)) aiSettingsRequestId++
-                },
+                useTranscript = { if (!viewModel.useAiTranscript(keyReady())) aiSettingsRequestId++ },
+                findLyrics = { viewModel.useAiTranscript(keyReady(), TranscriptAsk.FREE_LYRICS) },
+                writeWithAi = { if (!viewModel.useAiTranscript(keyReady(), TranscriptAsk.AI_NOW)) aiSettingsRequestId++ },
                 closeSuggestion = viewModel::closeAiTranscriptSuggestion,
                 videoOpen = { viewModel.state.value.activeVideoId != null },
             )
@@ -177,6 +195,8 @@ fun DualSubApp(
                 LocalVideoTitleEditor provides titleEditor,
                 LocalLineLoop provides studyRunner.lineLoop,
                 LocalDictation provides studyRunner.dictation,
+                LocalListeningPractice provides studyRunner.listening,
+                LocalLinePractice provides studyRunner.linePractice,
                 LocalAiSubtitleActions provides aiSubtitleActions,
                 LocalWholeTranscript provides wholeTranscript,
             ) {
@@ -194,7 +214,7 @@ fun DualSubApp(
                     effectivePlayerMode = effectivePlayerMode,
                     onPlayerModeChange = onPlayerModeChange,
                     externalSettingsRequestId = externalSettingsRequestId,
-                    aiSettingsRequestId = aiSettingsRequestId,
+                    aiSettingsRequestId = aiSettingsRequestId + externalAiSettingsRequestId,
                     wordSettingsRequestId = wordSettingsRequestId,
                     fullscreenLearningOverlay = fullscreenLearningOverlay,
                     onNavigationVisibilityChange = onNavigationVisibilityChange,
@@ -205,7 +225,11 @@ fun DualSubApp(
                     onHideSubtitles = viewModel::closeSubtitles,
                     onRetry = viewModel::retryCaptions,
                     onSourceChange = { choice ->
-                        if (choice == AI_TRANSCRIPT_CHOICE) aiSubtitleActions.useTranscript() else viewModel.setSourcePreference(choice)
+                        when (choice) {
+                            AI_TRANSCRIPT_CHOICE -> aiSubtitleActions.writeWithAi()
+                            SONG_LYRICS_CHOICE -> aiSubtitleActions.findLyrics()
+                            else -> viewModel.setSourcePreference(choice)
+                        }
                     },
                     onTargetChange = viewModel::setTargetLanguage,
                     onCaptionVisibilityChange = viewModel::setCaptionVisibility,
@@ -256,7 +280,7 @@ fun DualSubApp(
             onOnline = { word ->
                 pronouncer.stop()
                 if (state.activeVideoId != word.videoId) {
-                    viewModel.acceptSharedText("https://www.youtube.com/watch?v=${word.videoId}")
+                    word.videoId?.let { viewModel.acceptSharedText(VideoKeys.watchUrl(it)) }
                 }
                 webController.replayClip(word)
             },
@@ -388,6 +412,19 @@ private fun DualSubExperience(
     tabActions: BrowserTabActions = BrowserTabActions(),
     onOpenVideo: (videoId: String) -> Unit = {},
 ) {
+    // Slow replay on a second tap (Settings → Study tools): a tapped line again while it replays plays slower once.
+    val slowReplayTaps = remember { SlowReplayTaps() }
+    val studySettings by rememberStudySettings()
+    val replayTappedLine: (SubtitleSegment) -> Unit = { segment ->
+        replayLine(
+            segment,
+            webController,
+            slowReplayTaps,
+            studySettings.slowReplay,
+            studySettings.slowReplaySpeed,
+            SystemClock.elapsedRealtime(),
+        )
+    }
     // The assistant panel beside the app may pause, replay and change the speed of the page video.
     BindAiPlayerControls(webController)
     BindTabPlaybackSpeed(webController)
@@ -399,7 +436,7 @@ private fun DualSubExperience(
         settingsJumpSection = MoreSettingsSection.LAYOUT
         showSettings = true
     }
-    // Gear icons on the player open a small Subtitles popup (languages, Hide while playing); the sidebar opens the full page.
+    // Gear icons on the player open a small Subtitles popup (languages, Show while playing); the sidebar opens the full page.
     var showQuickSettings by remember { mutableStateOf(false) }
     // Opened from the gear popup: every line of the video, search and export (25kiuo, #81, 2026-11-17).
     var showWholeTranscript by remember { mutableStateOf(false) }
@@ -481,6 +518,8 @@ private fun DualSubExperience(
         settingsJumpSection = MoreSettingsSection.WORD_LEARNING
         showSettings = true
     }
+    // Settings → Beta → Bilibili, first time on: Bilibili opens in a new tab at once (owner pick 2026-11-17).
+    OpenBetaSiteWhenFirstOn(tabActions.openSite) { showSettings = false }
     val differentTabAccounts by rememberDifferentTabAccounts()
     val snackbars = remember { SnackbarHostState() }
     val pageTabActions = rememberPageTabActions(tabActions, state.browserTabs, snackbars)
@@ -499,13 +538,16 @@ private fun DualSubExperience(
     ) { menuButton ->
         Scaffold(contentWindowInsets = contentInsets, snackbarHost = { SnackbarHost(snackbars) }, topBar = {
             Surface {
-                Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
-                    menuButton()
+                // Top-aligned: a button moved below a corner camera hole leaves the other one where it was.
+                Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.Top) {
+                    Box(Modifier.clearOfCornerCutout(start = true, TOP_BAR_BUTTON_WIDTH, TOP_BAR_BUTTON_HEIGHT)) { menuButton() }
                     Spacer(Modifier.weight(1f))
                     // Translation problems show here instead of interrupting the video: in the
                     // assistant panel when the assistant is on, otherwise in their own icon.
                     val tryGoogleAgain = LocalTranslationEngineActions.current?.tryGoogleAgain ?: {}
-                    TopBarAssistantOrIssueButton(state, appProblems(state, tryGoogleAgain, onRetry), tryGoogleAgain, onRetry)
+                    Box(Modifier.clearOfCornerCutout(start = false, TOP_BAR_BUTTON_WIDTH, TOP_BAR_BUTTON_HEIGHT)) {
+                        TopBarAssistantOrIssueButton(state, appProblems(state, tryGoogleAgain, onRetry), tryGoogleAgain, onRetry)
+                    }
                 }
             }
         }) { innerPadding ->
@@ -531,28 +573,36 @@ private fun DualSubExperience(
                         EmptyTabsPage(
                             onOpenNewTab = { tabActions.openNew(MAIN_TAB_ACCOUNT) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onOpenSite = { url -> tabActions.openSite(url) },
                         )
                     } else {
                         key(account) {
-                            SingleYouTubePage(
-                                initialUrl = state.browserUrl,
-                                navigationRequestId = state.browserNavigationRequestId,
-                                controller = webController,
-                                onPageChanged = onPageChanged,
-                                onPlaybackSecond = onPlaybackSecond,
-                                onPlaybackPaused = onPlaybackPaused,
-                                liveCaptionCaptureEnabled = liveCaptionCaptureEnabled,
-                                suppressPageCaptions = shouldSuppressNativeCaptions(state, liveCaptionCaptureEnabled, effectivePlayerMode),
-                                captionTrackTarget = captionTrackTarget(state),
-                                fullscreenOverlay = fullscreenLearningOverlay,
-                                modifier =
-                                    Modifier
-                                        .weight(if (sideBySide) landscapeVideoFraction else 1f)
-                                        .fillMaxHeight()
-                                        .testTag("youtube_web_app"),
-                                account = account,
-                                tabActions = pageTabActions,
-                            )
+                            CompositionLocalProvider(LocalBrowserTabId provides activeTab.id) {
+                                SingleYouTubePage(
+                                    initialUrl = state.browserUrl,
+                                    navigationRequestId = state.browserNavigationRequestId,
+                                    controller = webController,
+                                    onPageChanged = onPageChanged,
+                                    onPlaybackSecond = onPlaybackSecond,
+                                    onPlaybackPaused = onPlaybackPaused,
+                                    liveCaptionCaptureEnabled = liveCaptionCaptureEnabled,
+                                    suppressPageCaptions =
+                                        shouldSuppressNativeCaptions(
+                                            state,
+                                            liveCaptionCaptureEnabled,
+                                            effectivePlayerMode,
+                                        ),
+                                    captionTrackTarget = captionTrackTarget(state),
+                                    fullscreenOverlay = fullscreenLearningOverlay,
+                                    modifier =
+                                        Modifier
+                                            .weight(if (sideBySide) landscapeVideoFraction else 1f)
+                                            .fillMaxHeight()
+                                            .testTag("youtube_web_app"),
+                                    account = account,
+                                    tabActions = pageTabActions,
+                                )
+                            }
                         }
                     }
 
@@ -581,7 +631,7 @@ private fun DualSubExperience(
                             onLongPressSettings = openLayoutSettings,
                             onRetry = onRetry,
                             onWordClick = onWordClick,
-                            onReplay = { segment -> webController.replayOrPause(state, segment) },
+                            onReplay = { segment -> webController.replayOrPause(state, segment, replayTappedLine) },
                         )
                     }
                 }
@@ -596,7 +646,7 @@ private fun DualSubExperience(
                             onLongPressSettings = openLayoutSettings,
                             onRetry = onRetry,
                             onWordClick = onWordClick,
-                            onReplay = { segment -> webController.replayOrPause(state, segment) },
+                            onReplay = { segment -> webController.replayOrPause(state, segment, replayTappedLine) },
                         )
                     }
                     if (configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
@@ -640,6 +690,7 @@ private fun DualSubExperience(
             availableSourceLanguages = state.availableSourceLanguages,
             onSourceChange = onSourceChange,
             onTargetChange = onTargetChange,
+            originalVisibility = state.originalVisibility,
             translatedVisibility = state.translatedVisibility,
             onCaptionVisibilityChange = onCaptionVisibilityChange,
             onOpenAllSettings = {
@@ -819,26 +870,22 @@ private fun SubtitlePanel(
                         Icons.Default.ClosedCaption,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        // The logo's gradient (owner pick 2026-11-21); the plain accent for other accents.
+                        modifier = Modifier.size(20.dp).brandTint(brandColors()),
                     )
                     Spacer(Modifier.size(10.dp))
                     Column(Modifier.weight(1f)) {
-                        // The source/target language line is replaced by the video title; kept for later reuse.
-                        // Text(
-                        //     text = sourceDescription(state),
-                        //     style = MaterialTheme.typography.labelLarge,
-                        //     color = MaterialTheme.colorScheme.onBackground,
-                        //     maxLines = 1,
-                        //     overflow = TextOverflow.Ellipsis,
-                        // )
                         SourceTitleLine(state, MaterialTheme.typography.labelLarge)
-                        Text(
-                            text = state.statusMessage ?: stringResource(R.string.player_tap_paragraph_to_replay),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Only while something is happening (loading, a problem): no note once the lines are ready.
+                        state.statusMessage?.let { status ->
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     ComprehensionChip()
                     PanelHeaderActions(onSettings, onLongPressSettings, onHide, compact = false)
@@ -939,6 +986,10 @@ private fun LandscapeSplitDivider(
 
 internal const val SIDE_PANEL_SWIPE_VELOCITY_THRESHOLD = 1_500f
 
+/** The top bar's corner buttons (menu, AI assistant): wide, so a tap near the corner reaches them. */
+internal val TOP_BAR_BUTTON_WIDTH = 72.dp
+internal val TOP_BAR_BUTTON_HEIGHT = 48.dp
+
 internal fun shouldCollapseSidePanel(
     dragOffsetPx: Float,
     velocityPxPerSecond: Float,
@@ -1006,26 +1057,22 @@ private fun SideSubtitlePanel(
                         Icons.Default.ClosedCaption,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
+                        // The logo's gradient (owner pick 2026-11-21); the plain accent for other accents.
+                        modifier = Modifier.size(20.dp).brandTint(brandColors()),
                     )
                     Spacer(Modifier.size(8.dp))
                     Column(Modifier.weight(1f)) {
-                        // The source/target language line is replaced by the video title; kept for later reuse.
-                        // Text(
-                        //     text = sourceDescription(state),
-                        //     style = MaterialTheme.typography.labelMedium,
-                        //     color = MaterialTheme.colorScheme.onBackground,
-                        //     maxLines = 1,
-                        //     overflow = TextOverflow.Ellipsis,
-                        // )
                         SourceTitleLine(state, MaterialTheme.typography.labelMedium)
-                        Text(
-                            text = state.statusMessage ?: stringResource(R.string.player_tap_paragraph_to_replay),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        // Only while something is happening (loading, a problem): no note once the lines are ready.
+                        state.statusMessage?.let { status ->
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                     ComprehensionChip()
                     PanelHeaderActions(onSettings, onLongPressSettings, onHide, compact = true)
@@ -1071,10 +1118,9 @@ internal fun SubtitleTimeline(
 
     // TV layout: OK on a line opens its words (no touch to select them), and text is larger.
     val tvLayout = LocalTvLayout.current
-    // Dictation hides each line until it is revealed; on TV (no box to type in) it acts like Listen first.
-    val hiding = dictation?.takeIf { !tvLayout && state.dictationInPanel() }
-    val showOriginal = if (hiding != null) state.originalVisibility != CaptionVisibility.NEVER else state.showOriginal()
-    val showTranslation = if (hiding != null) state.translatedVisibility != CaptionVisibility.NEVER else state.showTranslation()
+    val hiding = rememberPanelLineHiding(state, dictation, tvLayout)
+    val showOriginal = if (hiding.active) state.originalVisibility != CaptionVisibility.NEVER else state.showOriginal()
+    val showTranslation = if (hiding.active) state.translatedVisibility != CaptionVisibility.NEVER else state.showTranslation()
     val sourceLanguage = state.resolvedSourceLanguage ?: state.sourcePreference
     val activeWordIndex = if (state.wordHighlightEnabled) state.activeWordIndex else -1
     var tvLine by remember { mutableStateOf<SubtitleSegment?>(null) }
@@ -1096,9 +1142,12 @@ internal fun SubtitleTimeline(
         ) {
             itemsIndexed(state.segments, key = { _, segment -> segment.id }) { index, segment ->
                 val active = index == state.currentIndex
-                val hidden = hiding != null && !hiding.isRevealed(DictationKey(state.activeVideoId, segment.id))
+                val hidden = hiding.hidden(segment.id)
+                val reveal = hiding.revealAction(segment.id)
                 CompactSubtitleCard(
                     hiddenHint = if (hidden) DictationCheck.hiddenDots(segment.originalText, sourceLanguage) else null,
+                    onRevealHidden = reveal.takeIf { !tvLayout },
+                    onHideLine = hiding.hideAction(segment.id).takeIf { !tvLayout },
                     segment = segment,
                     playing = !state.playbackPaused,
                     showOriginal = showOriginal,
@@ -1106,7 +1155,7 @@ internal fun SubtitleTimeline(
                     translationPosition = state.translationPosition,
                     active = active,
                     fontScale = fontScale,
-                    onReplay = { if (tvLayout) tvLine = segment else onReplay(segment) },
+                    onReplay = panelRowTap(tvLayout, reveal, openTvWords = { tvLine = segment }, replay = { onReplay(segment) }),
                     focusModifier = if (active) Modifier.focusRequester(activeRowFocus) else Modifier,
                     // Only the active row draws the spoken word. Giving the others a constant lets them
                     // skip recomposition each time the highlighted word moves.
@@ -1144,6 +1193,60 @@ internal fun SubtitleTimeline(
     }
     tvLine?.let { TvLineWords(it, state.resolvedSourceLanguage ?: state.sourcePreference, onReplay, onWordClick) { tvLine = null } }
 }
+
+/**
+ * Which panel rows are hidden: Dictation hides each line until Check or Show (on TV, with no box to
+ * type in, it acts like Listen first); Listening practice until a tap on its dots (on TV, OK on the row).
+ */
+private class PanelLineHiding(
+    private val videoId: String?,
+    private val dictation: DictationState?,
+    private val listening: ListeningPracticeState?,
+) {
+    val active: Boolean get() = dictation != null || listening != null
+
+    fun hidden(lineId: Long): Boolean {
+        val key = DictationKey(videoId, lineId)
+        return dictation?.isRevealed(key) == false || listening?.isRevealed(key) == false
+    }
+
+    /** What shows a hidden line, or null when a tap can't (Dictation, or the line already shows). */
+    fun revealAction(lineId: Long): (() -> Unit)? {
+        val key = DictationKey(videoId, lineId)
+        return listening?.takeIf { !it.isRevealed(key) }?.let { practice -> { practice.reveal(key) } }
+    }
+
+    /** What turns a line the learner showed back into dots, or null when it is hidden (or not Listening practice). */
+    fun hideAction(lineId: Long): (() -> Unit)? {
+        val key = DictationKey(videoId, lineId)
+        return listening?.takeIf { it.isRevealed(key) }?.let { practice -> { practice.hide(key) } }
+    }
+}
+
+@Composable
+private fun rememberPanelLineHiding(
+    state: DualSubUiState,
+    dictation: DictationState?,
+    tvLayout: Boolean,
+): PanelLineHiding {
+    val listeningState = LocalListeningPractice.current ?: remember { ListeningPracticeState() }
+    val dictating = dictation?.takeIf { !tvLayout && state.dictationInPanel() }
+    val listening = listeningState.takeIf { dictating == null && state.listeningInPanel() }
+    return PanelLineHiding(state.activeVideoId, dictating, listening)
+}
+
+/** A tap on a panel row: on TV, OK shows a hidden line or opens a shown line's words; on a phone it replays the line. */
+private fun panelRowTap(
+    tvLayout: Boolean,
+    reveal: (() -> Unit)?,
+    openTvWords: () -> Unit,
+    replay: () -> Unit,
+): () -> Unit =
+    when {
+        tvLayout && reveal != null -> reveal
+        tvLayout -> openTvWords
+        else -> replay
+    }
 
 /**
  * Scrolls the transcript with playback: in the middle ([TranscriptFollow.CENTER]) every line
@@ -1430,7 +1533,7 @@ internal fun LanguagePickerDialog(
     val recentChoices =
         if (searchQuery.isBlank()) {
             recentCodes.mapNotNull { code ->
-                shownChoices.firstOrNull { TranslationLanguages.normalize(it.first.code) == TranslationLanguages.normalize(code) }
+                shownChoices.firstOrNull { TranslationLanguages.targetCode(it.first.code) == TranslationLanguages.targetCode(code) }
             }
         } else {
             emptyList()
@@ -1459,7 +1562,7 @@ internal fun LanguagePickerDialog(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(shown, modifier = Modifier.weight(1f))
-            if (TranslationLanguages.normalize(choice.code) == TranslationLanguages.normalize(selectedCode)) {
+            if (TranslationLanguages.targetCode(choice.code) == TranslationLanguages.targetCode(selectedCode)) {
                 Text(selectedLabel, style = MaterialTheme.typography.labelSmall)
             }
         }
@@ -1533,7 +1636,7 @@ private fun sourceDescription(state: DualSubUiState): String {
     val resources = LocalResources.current
     val interfaceLocale = currentInterfaceLocale()
     val source = state.resolvedSourceLanguage?.let { resolved ->
-        if (state.loadedTrackId == AI_SUBTITLE_TRACK_ID) {
+        if (state.loadedTrackId == AI_SUBTITLE_TRACK_ID || state.loadedTrackId == SONG_LYRICS_TRACK_ID) {
             val label = if (state.loadedLyrics) R.string.ai_transcript_lyrics_track_label else R.string.ai_subtitles_track_label
             return@let stringResource(label, languageDisplayName(resolved, interfaceLocale))
         }

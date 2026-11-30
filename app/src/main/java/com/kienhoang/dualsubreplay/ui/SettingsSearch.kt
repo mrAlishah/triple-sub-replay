@@ -59,6 +59,7 @@ import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.assistant.AiProvider
 import com.kienhoang.dualsubreplay.data.CardFront
 import com.kienhoang.dualsubreplay.data.CardSoundFirst
+import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 import com.kienhoang.dualsubreplay.translation.AI_TRANSLATION_ONLY_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.AI_TRANSLATION_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.GOOGLE_WAIT_PREFERENCE
@@ -97,6 +98,7 @@ internal enum class SearchableSetting(
         MoreSettingsSection.READING,
         ORIGINAL_VISIBILITY,
         setOf(ORIGINAL_VISIBILITY),
+        alsoFinds = listOf(R.string.listening_practice_title),
     ),
     TRANSLATED_CAPTIONS(
         R.string.settings_translated_captions_name,
@@ -209,11 +211,24 @@ internal enum class SearchableSetting(
         "prepare_meanings_switch",
         setOf(PREPARE_MEANINGS_PREFERENCE),
     ),
+    TRANSLATE_AGAIN(
+        R.string.settings_translate_again_title,
+        MoreSettingsSection.WORD_LEARNING,
+        "translate_again_switch",
+        setOf(TRANSLATE_AGAIN_PREFERENCE),
+    ),
     TAP_BAR_READING(
         R.string.settings_tap_bar_reading_title,
         MoreSettingsSection.WORD_LEARNING,
         "tap_bar_reading_switch",
         setOf(TAP_BAR_READING_PREFERENCE),
+    ),
+    TAP_BAR_BUTTONS(
+        R.string.settings_tap_bar_buttons_title,
+        MoreSettingsSection.WORD_LEARNING,
+        TAP_BAR_BUTTONS_ANCHOR,
+        TAP_BAR_BUTTON_PREFERENCES.toSet(),
+        TapBarButton.entries.map { it.label },
     ),
     WORD_LEARNING_MODE(
         R.string.settings_word_learning_mode_title,
@@ -246,7 +261,20 @@ internal enum class SearchableSetting(
         setOf(STUDY_PLAY_MODE_PREFERENCE, STUDY_REPEAT_COUNT_PREFERENCE),
         StudyPlayMode.entries.map { it.titleRes },
     ),
+    REPEAT_PAUSE(
+        R.string.study_repeat_pause_title,
+        MoreSettingsSection.STUDY,
+        "study_repeat_pause",
+        setOf(STUDY_REPEAT_PAUSE_PREFERENCE),
+        listOf(R.string.study_repeat_pause_search),
+    ),
     LOOP_BUTTON(R.string.study_loop_button_title, MoreSettingsSection.STUDY, "loop_button_switch", setOf(LOOP_BUTTON_PREFERENCE)),
+    SLOW_REPLAY(
+        R.string.study_slow_replay_title,
+        MoreSettingsSection.STUDY,
+        "slow_replay_switch",
+        setOf(SLOW_REPLAY_PREFERENCE, SLOW_REPLAY_SPEED_PREFERENCE),
+    ),
     SKIP_SILENCE(R.string.study_skip_silence_title, MoreSettingsSection.STUDY, "skip_silence", setOf(SKIP_SILENCE_PREFERENCE)),
     KNOWN_WORDS(
         R.string.study_known_words_title,
@@ -318,6 +346,13 @@ internal enum class SearchableSetting(
         MoreSettingsSection.FLASHCARDS,
         "card_reading",
         setOf(CARD_READING_PLACE_PREFERENCE),
+        CARD_PLACE_LABELS,
+    ),
+    CARD_TRANSLATION(
+        R.string.study_card_translation_title,
+        MoreSettingsSection.FLASHCARDS,
+        "card_translation",
+        setOf(CARD_TRANSLATION_PLACE_PREFERENCE),
         CARD_PLACE_LABELS,
     ),
     CARD_READ_ALOUD(
@@ -428,10 +463,12 @@ internal enum class SearchableSetting(
         setOf(UPDATE_REMINDERS_PREFERENCE),
     ),
     AUTO_UPDATE(R.string.updates_auto_title, MoreSettingsSection.UPDATES, "auto_update_switch", setOf(APP_AUTO_UPDATE_PREFERENCE)),
-    TV_LAYOUT(R.string.tv_layout_title, MoreSettingsSection.TV, "tv_layout_switch", setOf(TV_LAYOUT_PREFERENCE)),
+    BILIBILI(R.string.beta_bilibili_title, MoreSettingsSection.BETA, "beta_bilibili_switch", setOf(BETA_BILIBILI_PREFERENCE)),
+    BILIBILI_TV(R.string.beta_bilibili_tv_title, MoreSettingsSection.BETA, "beta_bilibili_tv_switch", setOf(BETA_BILIBILI_TV_PREFERENCE)),
+    TV_LAYOUT(R.string.tv_layout_title, MoreSettingsSection.BETA, "tv_layout_switch", setOf(TV_LAYOUT_PREFERENCE)),
     TV_SEARCH_VISIBLE(
         R.string.tv_search_visible_title,
-        MoreSettingsSection.TV,
+        MoreSettingsSection.BETA,
         "tv_search_visible_switch",
         setOf(TV_SETTINGS_SEARCH_PREFERENCE),
     ),
@@ -515,6 +552,12 @@ internal enum class SearchableSetting(
 
         fun named(name: String): SearchableSetting? = entries.firstOrNull { it.name == name }
     }
+}
+
+/** Whether this build shows the setting: the Play build has no Ads & sponsors, App updates or Bilibili switches. */
+internal fun SearchableSetting.inBuild(playStore: Boolean = IS_PLAY_BUILD): Boolean {
+    val betaSite = this == SearchableSetting.BILIBILI || this == SearchableSetting.BILIBILI_TV
+    return section.inBuild(playStore) && (!betaSite || betaSitesInBuild(playStore).isNotEmpty())
 }
 
 /** One search result: a setting, or a whole settings section when its name matches. */
@@ -650,7 +693,7 @@ internal class SettingsUsage(
     }
 
     fun oftenChanged(nowMs: Long = System.currentTimeMillis()): List<SearchableSetting> =
-        oftenChangedSettings(history(), nowMs).mapNotNull(SearchableSetting::named)
+        oftenChangedSettings(history(), nowMs).mapNotNull(SearchableSetting::named).filter { it.inBuild() }
 
     fun clear() {
         recording = false

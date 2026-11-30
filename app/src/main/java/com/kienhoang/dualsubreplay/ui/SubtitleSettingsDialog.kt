@@ -42,6 +42,7 @@ import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SettingsBackupRestore
 import androidx.compose.material.icons.filled.Style
@@ -49,7 +50,6 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
@@ -109,6 +109,8 @@ import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.assistant.AiConnectionTarget
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_TRACK_ID
 import com.kienhoang.dualsubreplay.data.CaptionLanguage
+import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
+import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
 import com.kienhoang.dualsubreplay.translation.SubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
 import kotlinx.coroutines.delay
@@ -215,7 +217,9 @@ internal enum class MoreSettingsSection(
         R.string.settings_section_updates_title,
         Icons.Default.SystemUpdate,
     ),
-    TV("tv", SettingsGroup.APP, R.string.settings_section_tv_title, Icons.Default.Tv),
+
+    /** Bilibili, Bilibili International and the TV layout (owner picks 2026-11-17): off until turned on. */
+    BETA("beta", SettingsGroup.APP, R.string.settings_section_beta_title, Icons.Default.Science),
 
     /** Back up, restore, and share a setup by link (owner pick 2026-11-10); last, just above Reset. */
     BACKUP(
@@ -227,15 +231,33 @@ internal enum class MoreSettingsSection(
 }
 
 /**
+ * The sections the Google Play build leaves out ([IS_PLAY_BUILD]): it never skips ads, and Play
+ * updates it, so Ads & sponsors and App updates would only hold switches that do nothing.
+ */
+private val SECTIONS_NOT_IN_PLAY_BUILD = setOf(MoreSettingsSection.ADS, MoreSettingsSection.UPDATES)
+
+/** Whether Search settings lists the setting: only in builds with its section. */
+private fun SearchableSetting.inSearch(withAiAssistant: Boolean): Boolean =
+    (withAiAssistant || section != MoreSettingsSection.AI_ASSISTANT) && inBuild()
+
+/** Whether this build shows the section. */
+internal fun MoreSettingsSection.inBuild(playStore: Boolean = IS_PLAY_BUILD): Boolean = !playStore || this !in SECTIONS_NOT_IN_PLAY_BUILD
+
+/**
  * What the settings page lists, top to bottom: each group that has a section to show, with its
  * sections in [MoreSettingsSection] order. The AI assistant section exists only in builds with it.
  */
-internal fun settingsGroupsOnPage(withAiAssistant: Boolean): List<Pair<SettingsGroup, List<MoreSettingsSection>>> =
+internal fun settingsGroupsOnPage(
+    withAiAssistant: Boolean,
+    playStore: Boolean = IS_PLAY_BUILD,
+): List<Pair<SettingsGroup, List<MoreSettingsSection>>> =
     SettingsGroup.entries
         .map { group ->
             group to
-                MoreSettingsSection.entries.filter {
-                    it.group == group && (withAiAssistant || it != MoreSettingsSection.AI_ASSISTANT)
+                MoreSettingsSection.entries.filter { section ->
+                    section.group == group &&
+                        (withAiAssistant || section != MoreSettingsSection.AI_ASSISTANT) &&
+                        section.inBuild(playStore)
                 }
         }.filter { it.second.isNotEmpty() }
 
@@ -314,7 +336,7 @@ private fun settingsSearchEntries(withAiAssistant: Boolean): List<SettingsSearch
     val groupTitles = SettingsGroup.entries.associateWith { stringResource(it.titleRes) }
     val sectionTitles = MoreSettingsSection.entries.associateWith { stringResource(it.titleRes) }
     val settings =
-        SearchableSetting.entries.filter { withAiAssistant || it.section != MoreSettingsSection.AI_ASSISTANT }.map { setting ->
+        SearchableSetting.entries.filter { it.inSearch(withAiAssistant) }.map { setting ->
             SettingsSearchEntry(
                 stringResource(setting.titleRes),
                 sectionTitles.getValue(setting.section),
@@ -379,17 +401,24 @@ internal class LanguagePickerState {
 
 /**
  * [autoLabel] names the "auto" choice; then every caption track of the video, named as YouTube
- * names it, each its own choice ([trackChoiceCode]); last [aiTranscriptLabel]'s AI transcript, when
- * a video is open in a build with the AI assistant.
+ * names it, each its own choice ([trackChoiceCode]); then [songLyricsLabel]'s free song lyrics, when
+ * a song is open; last [aiTranscriptLabel]'s AI transcript, when a video is open in a build with the
+ * AI assistant.
  */
 internal fun sourceLanguageChoices(
     availableSourceLanguages: List<CaptionLanguage>,
     autoLabel: String,
     aiTranscriptLabel: String? = null,
+    songLyricsLabel: String? = null,
 ): List<LanguageChoice> =
     listOf(LanguageChoice("auto", autoLabel)) +
-        availableSourceLanguages.filter { it.trackId != AI_SUBTITLE_TRACK_ID }.map { LanguageChoice(trackChoiceCode(it), it.name) } +
-        listOfNotNull(aiTranscriptLabel?.let { LanguageChoice(AI_TRANSCRIPT_CHOICE, it) })
+        availableSourceLanguages
+            .filter { it.trackId != AI_SUBTITLE_TRACK_ID && it.trackId != SONG_LYRICS_TRACK_ID }
+            .map { LanguageChoice(trackChoiceCode(it), it.name) } +
+        listOfNotNull(
+            songLyricsLabel?.let { LanguageChoice(SONG_LYRICS_CHOICE, it) },
+            aiTranscriptLabel?.let { LanguageChoice(AI_TRANSCRIPT_CHOICE, it) },
+        )
 
 /** [sourcePreference] is "auto", a track choice or a language code (see [sourceChoiceSelection]). */
 internal fun sourceLanguageLabel(
@@ -564,6 +593,7 @@ internal fun QuickLanguageSettingsDialog(
     onTargetChange: (String) -> Unit,
     onOpenAllSettings: () -> Unit,
     recentTargetLanguages: List<String> = emptyList(),
+    originalVisibility: CaptionVisibility = CaptionVisibility.ALWAYS,
     translatedVisibility: CaptionVisibility = CaptionVisibility.ALWAYS,
     onCaptionVisibilityChange: (original: Boolean, visibility: CaptionVisibility) -> Unit = { _, _ -> },
     onOpenWholeTranscript: (() -> Unit)? = null,
@@ -576,7 +606,7 @@ internal fun QuickLanguageSettingsDialog(
     RecordSettingChanges(remember(context) { studyPreferences(context) }, remember(context) { SettingsUsage(context) })
     val autoLabel = stringResource(R.string.settings_source_language_auto)
     val interfaceLocale = currentInterfaceLocale()
-    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel())
+    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel(), songLyricsChoiceLabel())
     val pickerOpen =
         showLanguagePickerIfOpen(
             picker = languagePicker,
@@ -612,7 +642,7 @@ internal fun QuickLanguageSettingsDialog(
                     picker = languagePicker,
                 )
                 Spacer(Modifier.height(16.dp))
-                HideWhilePlayingRow(translatedVisibility, onCaptionVisibilityChange)
+                ShowWhilePlayingRow(originalVisibility, translatedVisibility, onCaptionVisibilityChange)
                 val sleepTimerHere by rememberSleepTimerInQuickSettings()
                 if (sleepTimerHere) SleepTimerRow()
                 HorizontalDivider(
@@ -800,7 +830,7 @@ internal fun SubtitleSettingsDialog(
     DismissWhenOpenTabChanges(onDismiss)
     var tabSettingsOpen by rememberSaveable { mutableStateOf(false) }
     val autoLabel = stringResource(R.string.settings_source_language_auto)
-    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel())
+    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel(), songLyricsChoiceLabel())
     val pickerOpen =
         showLanguagePickerIfOpen(
             picker = languagePicker,
@@ -1234,7 +1264,7 @@ private fun ColumnScope.SectionSettings(
                 AiAssistantSettingsSection(it, nested = true, connectionTarget = page.aiConnectionTarget)
             }
         MoreSettingsSection.UPDATES -> AppUpdateSettingsSection()
-        MoreSettingsSection.TV -> TvLayoutSettingsSection()
+        MoreSettingsSection.BETA -> BetaSettingsSection()
         MoreSettingsSection.BACKUP -> BackupSharingSettingsSection()
     }
 }
@@ -1360,7 +1390,9 @@ internal fun WordLearningSettings(
     PronunciationVolumeSetting()
     PhoneVoiceSetting()
     TapBarReadingSetting()
+    TapBarButtonsSetting()
     MeaningInContextSetting()
+    TranslateAgainSetting()
     SettingsSwitchRow(
         title = stringResource(R.string.settings_word_learning_mode_title),
         description = stringResource(R.string.settings_word_learning_mode_description),

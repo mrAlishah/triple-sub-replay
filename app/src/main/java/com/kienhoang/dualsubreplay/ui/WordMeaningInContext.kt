@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.LearningWordSelection
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
+import com.kienhoang.dualsubreplay.translation.TranslationLanguages
 import java.util.Locale
 
 /**
@@ -104,7 +105,8 @@ internal fun meaningContext(
 ): MeaningContext? {
     val segment = selection.segment ?: return null
     if (selection.token.text.isBlank()) return null
-    return meaningContext(segment, selection.translated, segments)
+    // A third-line word's segment carries the third line; the transcript's rows only know the second.
+    return meaningContext(segment, selection.translated, if (selection.lineLanguage != null) emptyList() else segments)
 }
 
 /** The [MeaningContext] of a word in [segment]'s original line, or in its translation when [translated]. */
@@ -165,7 +167,7 @@ internal fun contextMeaningRequest(
     meaningLanguage: String,
     phrase: Boolean = false,
 ): Pair<String, String> {
-    val meaningName = englishLanguageName(meaningLanguage)
+    val meaningName = TranslationLanguages.englishTargetName(meaningLanguage)
     val selected = if (phrase) "selected words" else "tapped word"
     // "One to four words" cut a selected phrase to its first words (lion737, 2026-11-11).
     val length = if (phrase) "the whole selection, as many words as it needs" else "one to four words"
@@ -345,7 +347,7 @@ internal fun lineMeaningsRequest(
     wordLanguage: String,
     meaningLanguage: String,
 ): Pair<String, String> {
-    val meaningName = englishLanguageName(meaningLanguage)
+    val meaningName = TranslationLanguages.englishTargetName(meaningLanguage)
     val system =
         "You help a language learner who reads a video subtitle. For each numbered word, give its meaning as used " +
             "in this sentence, written in $meaningName: one to four words, in the form that fits the sentence (tense, " +

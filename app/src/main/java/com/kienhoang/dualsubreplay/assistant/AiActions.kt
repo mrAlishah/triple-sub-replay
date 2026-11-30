@@ -1,5 +1,6 @@
 package com.kienhoang.dualsubreplay.assistant
 
+import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.YouTubeUrlParser
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
@@ -65,8 +66,14 @@ internal val AI_KNOWN_WORDS_AFTER = listOf("5", "10", "20")
 /** Where Send to sends words (`FlashcardApp`), which a test keeps equal. */
 internal val AI_SEND_TO_APPS = listOf("ankidroid", "ankiconnect")
 
+/** Repeat each line's pause between plays (`RepeatPause`), which a test keeps equal. */
+internal val AI_REPEAT_PAUSES = listOf("off", "line", "2", "5")
+
+/** Slow replay on a second tap: off, or on at a `SlowReplaySpeed` storage value, which a test keeps equal. */
+internal val AI_SLOW_REPLAY = listOf("off", "0.5", "0.75")
+
 /** The Anki card fronts (`CardFront`), which a test keeps equal. */
-internal val AI_CARD_FRONTS = listOf("word_sentence", "word", "sentence", "listening")
+internal val AI_CARD_FRONTS = listOf("word_sentence", "word", "sentence", "listening", "meaning", "fill_gap")
 
 /** Where a card carries the word's voice, the line's sound or the picture (`CardPlace` storage values). */
 internal val AI_CARD_PLACES = listOf("front", "back", "off")
@@ -118,6 +125,7 @@ internal enum class AiSetting(
     MEANING_IN_CONTEXT("meaning_in_context"),
     MEANING_ORDER("meaning_order", listOf("sentence_first", "dictionary_first")),
     PREPARE_MEANINGS("prepare_meanings_ahead"),
+    TRANSLATE_AGAIN("translate_line_again"),
     TAP_BAR_READING("tap_bar_reading"),
     WORD_LEARNING_MODE("word_learning_mode"),
     COLORED_SUBTITLE_LINES("colored_subtitle_lines", listOf("original", "translation", "both")),
@@ -138,6 +146,7 @@ internal enum class AiSetting(
     DAILY_GOAL("daily_goal", AI_DAILY_GOALS),
     STUDY_PLAY_MODE("study_play_mode", AI_STUDY_PLAY_MODES),
     STUDY_REPEAT_COUNT("study_repeat_count", AI_STUDY_REPEAT_COUNTS),
+    STUDY_REPEAT_PAUSE("study_repeat_pause", AI_REPEAT_PAUSES),
     SKIP_SILENCE("skip_silence", AI_SKIP_SILENCE),
     KNOWN_WORDS("known_words", AI_KNOWN_WORDS_MODES),
     KNOWN_WORDS_AFTER("known_words_after", AI_KNOWN_WORDS_AFTER),
@@ -154,11 +163,13 @@ internal enum class AiSetting(
     CARD_PICTURE("anki_card_picture_place", AI_CARD_PLACES),
     CARD_SOUND_FIRST("anki_card_sound_first", AI_CARD_SOUNDS_FIRST),
     CARD_READING("anki_card_reading_place", AI_CARD_PLACES),
+    CARD_TRANSLATION("anki_card_translation_place", AI_CARD_PLACES),
     CARD_READ_MEANING("anki_card_read_meaning"),
     CARD_READ_DICTIONARY("anki_card_read_dictionary"),
     CARD_READ_TRANSLATION("anki_card_read_translation"),
     BLUR_BOX("blur_box"),
     LOOP_BUTTON("loop_button"),
+    SLOW_REPLAY("slow_replay_second_tap", AI_SLOW_REPLAY),
     KANJI_DETAILS("kanji_details"),
     PAGE_TOKEN_CAPTIONS("page_token_captions", AI_PAGE_TOKEN_MODES, asks = true),
 
@@ -183,12 +194,32 @@ internal enum class AiSetting(
     /** Settings → Android TV (beta, 2026-10-30): changes the whole screen, so it waits for a tap; only a TV uses it. */
     TV_LAYOUT("tv_layout", asks = true),
 
+    /** Settings → Beta (2026-11-17): Bilibili and Bilibili International in the tabs. */
+    BILIBILI("bilibili"),
+    BILIBILI_TV("bilibili_international"),
+
     /** Of the open video only; YouTube may reset it on the next one. */
     PLAYBACK_SPEED("playback_speed", emptyList(), 0.25f..2f),
     ;
 
     val isColor: Boolean get() = choices === AI_SUBTITLE_COLORS
 }
+
+/** What the Google Play build leaves out ([IS_PLAY_BUILD]), so its assistant can't turn them on. */
+private val AI_SETTINGS_NOT_IN_PLAY_BUILD =
+    setOf(
+        AiSetting.SKIP_ADS,
+        AiSetting.SKIP_SPONSORS,
+        AiSetting.ALWAYS_SKIP_SPONSORS,
+        AiSetting.UPDATE_REMINDERS,
+        AiSetting.APP_AUTO_UPDATE,
+        AiSetting.BILIBILI,
+        AiSetting.BILIBILI_TV,
+    )
+
+/** The settings the assistant may change in this build. */
+internal fun aiSettingsInBuild(playStore: Boolean = IS_PLAY_BUILD): List<AiSetting> =
+    if (playStore) AiSetting.entries.filter { it !in AI_SETTINGS_NOT_IN_PLAY_BUILD } else AiSetting.entries
 
 internal enum class AiPlayback(
     val key: String,
@@ -523,7 +554,7 @@ private fun parsePlayback(arguments: JSONObject): AiActionParse {
 private fun parseSetting(arguments: JSONObject): AiActionParse {
     val name = text(arguments, "setting", MAX_WORD_CHARS)?.lowercase(Locale.ROOT)
     val setting =
-        AiSetting.entries.firstOrNull { it.key == name }
+        aiSettingsInBuild().firstOrNull { it.key == name }
             ?: return invalid("The app has no setting \"$name\" that the assistant may change.")
     val value =
         aiSettingValue(setting, argument(arguments, "value")?.toString().orEmpty())
@@ -582,7 +613,7 @@ private fun memoryNumbers(memories: List<AiMemory>): String =
 internal fun aiLanguageCode(value: String): String? {
     val trimmed = value.trim()
     TranslationLanguages.find(trimmed)?.let { return it.code }
-    return TranslationLanguages.all.firstOrNull { it.name.equals(trimmed, ignoreCase = true) }?.code
+    return TranslationLanguages.findByName(trimmed)?.code
 }
 
 internal fun aiSwitch(value: String): String? =
@@ -866,6 +897,11 @@ internal fun aiSettingValues(setting: AiSetting): String =
 /** What the settings [aiSettingValues] doesn't list take. */
 private fun otherSettingValues(setting: AiSetting): String =
     when (setting) {
+        AiSetting.BILIBILI, AiSetting.BILIBILI_TV ->
+            choiceList(setting.choices) +
+                " (Settings → Beta: watch bilibili.com (bilibili) or bilibili.tv (bilibili_international) videos with dual " +
+                "subtitles; Tabs → New tab then offers the site; most bilibili.com subtitles need the user signed in to " +
+                "Bilibili on its own page in the app; the first time it is turned on the site opens in a new tab; off by default)"
         AiSetting.SLEEP_TIMER_QUICK ->
             choiceList(setting.choices) +
                 " (Settings → Playback → Show in quick settings: also shows the Sleep timer row in the small menu the " +
@@ -879,7 +915,9 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (what an Anki card sent with Send to shows before it is turned; the rest is on the back: word_sentence the " +
                 "word with its sentence, word only the word, sentence the sentence with the word in bold, listening only the " +
-                "line's sound; it changes cards sent before too)"
+                "line's sound, meaning the word's meaning and the sentence's translation in the user's language (to say the " +
+                "word in the language being learned), fill_gap the sentence with the word hidden; it changes cards sent " +
+                "before too)"
         AiSetting.CARD_WORD_SOUND ->
             choiceList(setting.choices) +
                 " (where an Anki card sent with Send to plays the word in the word card's voice; front also shows it on the " +
@@ -899,18 +937,34 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (where an Anki card shows the word's reading: kana, pinyin or an English word's IPA; back by default; " +
                 "front only on fronts that show the word)"
+        AiSetting.CARD_TRANSLATION ->
+            choiceList(setting.choices) +
+                " (where an Anki card shows the sentence's translation; back by default; front gives a hint, for example " +
+                "on a fill the gap card; a meaning front always shows it)"
         AiSetting.CARD_READ_MEANING, AiSetting.CARD_READ_DICTIONARY, AiSetting.CARD_READ_TRANSLATION ->
             choiceList(setting.choices) +
-                " (Read aloud on the back: new Anki cards read the meaning in this sentence, the dictionary meaning or the " +
-                "sentence translation aloud on the back, in the meaning's language; anki_card_read_meaning on by default, the other two off)"
+                " (Read aloud: new Anki cards read the meaning in this sentence, the dictionary meaning or the " +
+                "sentence translation aloud where it shows, in the meaning's language; anki_card_read_meaning on by default, the other two off)"
         AiSetting.TAP_BAR_READING ->
             choiceList(setting.choices) +
                 " (Pronunciation in the tap bar: a single tapped word's IPA, kana or pinyin shows above its meaning in the bar " +
                 "that opens on a tap; off by default)"
+        AiSetting.STUDY_REPEAT_PAUSE ->
+            choiceList(setting.choices) +
+                " (Pause between repeats in repeat_line: after each play of a line the video waits so the user can say it " +
+                "aloud, as long as the line took (line), 2 or 5 seconds; off by default)"
+        AiSetting.SLOW_REPLAY ->
+            choiceList(setting.choices) +
+                " (Slow replay on a second tap: tapping a subtitle line again while it replays plays it once at the picked " +
+                "speed, 0.5x or 0.75x, then the user's own speed comes back; off by default, 0.5x when turned on)"
         AiSetting.PREPARE_MEANINGS ->
             choiceList(setting.choices) +
                 " (with meaning_in_context on, asks the AI about every word of each line while it plays, so tapped words show " +
                 "their meaning at once; uses the user's key even for lines they don't tap; off by default)"
+        AiSetting.TRANSLATE_AGAIN ->
+            choiceList(setting.choices) +
+                " (adds Translate again to the tap bar's list: the AI translates the selected line's sentence again with the " +
+                "lines around it, when its translation looks wrong; uses the key only on that tap; off by default)"
         else -> choiceList(setting.choices)
     }
 
@@ -969,13 +1023,13 @@ internal val AI_TOOLS: List<AiTool> by lazy {
         AiTool(
             AI_SETTING_TOOL,
             "Change one app setting the user asked for. Most run at once and the user sees Undo; " +
-                AiSetting.entries.filter { it.asks }.joinToString(", ") { it.key } +
+                aiSettingsInBuild().filter { it.asks }.joinToString(", ") { it.key } +
                 " show an Apply button and change nothing until the user taps it. Only change what the user asked for. " +
                 "The current values are in the system prompt. Values: " +
-                AiSetting.entries.joinToString("; ") { "${it.key}: ${aiSettingValues(it)}" } + ".",
+                aiSettingsInBuild().joinToString("; ") { "${it.key}: ${aiSettingValues(it)}" } + ".",
             schema(
                 JSONObject()
-                    .put("setting", stringProperty("The setting.", AiSetting.entries.map { it.key }))
+                    .put("setting", stringProperty("The setting.", aiSettingsInBuild().map { it.key }))
                     .put("value", stringProperty("The new value, as listed for the setting.")),
                 "setting",
                 "value",

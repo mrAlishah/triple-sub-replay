@@ -143,6 +143,10 @@ private fun alreadyShows(
  * [prefetch], when given, receives the texts of the next row and of the next minute's sentences first,
  * so an online engine can translate them in one request and [translate] then finds them cached.
  * [upgrades], when given, replace shown translations as they arrive, also while paused.
+ *
+ * [known], when given, fills rows entering the window with a translation kept from earlier windows,
+ * so moving back never asks for them again. [retryAfterFailureMs], when given, tries again after
+ * that long or at the next seek instead of waiting for "Retry translation".
  */
 internal suspend fun translatePlaybackWindow(
     store: SubtitleStore,
@@ -151,6 +155,8 @@ internal suspend fun translatePlaybackWindow(
     onTranslationFailure: (Exception) -> Unit = {},
     prefetch: (suspend (List<String>) -> Unit)? = null,
     upgrades: TranslationUpgrades? = null,
+    known: ((Long) -> String?)? = null,
+    retryAfterFailureMs: Long? = null,
     onWindow: (List<SubtitleSegment>, Boolean) -> Unit,
 ) = translatePlaybackWindowTracked(
     store,
@@ -159,6 +165,8 @@ internal suspend fun translatePlaybackWindow(
     onTranslationFailure,
     prefetch,
     upgrades,
+    known,
+    retryAfterFailureMs,
     onWindow,
 )
 
@@ -173,6 +181,8 @@ internal suspend fun translatePlaybackWindowTracked(
     onTranslationFailure: (Exception) -> Unit = {},
     prefetch: (suspend (List<String>) -> Unit)? = null,
     upgrades: TranslationUpgrades? = null,
+    known: ((Long) -> String?)? = null,
+    retryAfterFailureMs: Long? = null,
     onWindow: (List<SubtitleSegment>, Boolean) -> Unit,
 ) {
     var indices = IntRange.EMPTY
@@ -192,7 +202,10 @@ internal suspend fun translatePlaybackWindowTracked(
             rows =
                 withContext(Dispatchers.IO) { store.read(nextIndices) }.map { row ->
                     previous[row.id].let { shown ->
-                        row.copy(translatedText = shown?.translatedText, translationOrigin = shown?.translationOrigin)
+                        row.copy(
+                            translatedText = shown?.translatedText ?: known?.invoke(row.id),
+                            translationOrigin = shown?.translationOrigin,
+                        )
                     }
                 }
             indices = nextIndices
@@ -224,13 +237,31 @@ internal suspend fun translatePlaybackWindowTracked(
             } catch (error: Exception) {
                 // Cancelling this loop still ends it; a translator error only stops translating.
                 currentCoroutineContext().ensureActive()
-                failedAttempt = request.translationAttempt
                 onTranslationFailure(error)
+                if (retryAfterFailureMs == null) {
+                    failedAttempt = request.translationAttempt
+                } else {
+                    onWindow(rows, false)
+                    waitToRetry(requests, request, retryAfterFailureMs)
+                }
                 continue
             }
         // An in-flight task may finish after a seek/pause. Cache it, but never publish at the wrong position.
         if (requests.value.enabled && requests.value.seekGeneration == request.seekGeneration) {
             onWindow(rows, nextWindowTranslation(rows, requests.value) != null)
+        }
+    }
+}
+
+/** Waits [ms], or less when the video seeks, translation is retried or turned off, after a failed row. */
+private suspend fun waitToRetry(
+    requests: StateFlow<CaptionPlaybackRequest>,
+    failed: CaptionPlaybackRequest,
+    ms: Long,
+) {
+    withTimeoutOrNull(ms) {
+        requests.first {
+            !it.enabled || it.seekGeneration != failed.seekGeneration || it.translationAttempt != failed.translationAttempt
         }
     }
 }
@@ -394,6 +425,10 @@ internal fun withTranslation(
  * The next row of the window to translate, also while paused (owner request 2026-10-27): the first
  * request carries the next minute, so a paused video gets that minute at once. Only the background
  * look-ahead of minutes 2 to 5 waits for playback.
+ *
+ * A video whose first line starts more than a minute in (a song's long intro, owner report
+ * 2026-11-24) shows that line alone; it is translated too, or it says "Translating…" until playback
+ * comes within a minute of it.
  */
 internal fun nextWindowTranslation(
     rows: List<SubtitleSegment>,
@@ -408,7 +443,7 @@ internal fun nextWindowTranslation(
         rows[it].translatedText == null && rows[it].startMs <= ahead && rows[it].endMs > request.timeMs
     } ?: (current downTo 0).firstOrNull {
         rows[it].translatedText == null && rows[it].endMs > behind && rows[it].startMs <= request.timeMs
-    }
+    } ?: rows.indices.firstOrNull { rows.first().startMs > ahead && rows[it].translatedText == null }
 }
 
 /**

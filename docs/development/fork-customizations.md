@@ -81,7 +81,7 @@ Ownership: **Fork** = file exists only here. **Shared** = upstream file with for
 - Ownership: Shared + Fork. Status: Implemented.
 - Purpose: note type `TripleSub Replay v5` (fields `Subtitle 1`, `Subtitle 2`, `Text`, `Source Title`, `Word audio`, `Sentence audio`; card sound, picture in `Source` and card front through `tripleCardTemplate`, since 2026-11-12), v4 and v3 kept as AnkiConnect fallbacks; TSV columns `subtitle1`, `subtitle1Language`, `subtitle2`, `text`, old headers still imported.
 - Fork files: `data/AnkiTripleNote.kt`, `data/AnkiDroidProvisioning.kt`, `ui/PracticeSendToAnki.kt`.
-- Integration files (Shared): `data/AnkiDroidNotes.kt` (+135), `data/AnkiConnectNotes.kt`, `data/PracticeTransfer.kt`, `data/AnkiCardLayout.kt` (upstream-owned; `MEANING_HTML` and `SOURCE_HTML` are `internal` for `tripleCardTemplate`). `AnkiDroidNotes.send` only delegates to `AnkiDroidSender` (media, card front and pending sentence audio go through it), and so do the card's meaning and translation sounds and the sentence label. Upstream's per-language AnkiDroid subdecks are not taken (owner decision pending, 2026-11-18).
+- Integration files (Shared): `data/AnkiDroidNotes.kt` (+135), `data/AnkiConnectNotes.kt`, `data/PracticeTransfer.kt`, `data/AnkiCardLayout.kt` (upstream-owned; `MEANING_HTML` and `SOURCE_HTML` are `internal` for `tripleCardTemplate`). `AnkiDroidNotes.send` only delegates to `AnkiDroidSender` (media, card front and pending sentence audio go through it), and so do the card's meaning and translation sounds and the sentence label. Upstream's per-language AnkiDroid subdecks are not taken (owner decision pending, 2026-11-18). Upstream's Meaning and Fill the gap fronts reach v5 through `tripleCardTemplate` (2026-11-30); `MEANING_FRONT_HTML` is also `internal`.
 - Invariants: never change an existing note type's field list; a field change needs a new note type name; export and import keep backward compatibility.
 - Tests: `app/src/androidTest/.../ui/PracticeSendToAnkiUiTest.kt`.
 
@@ -90,6 +90,7 @@ Ownership: **Fork** = file exists only here. **Shared** = upstream file with for
 - Ownership: Shared. Status: Implemented.
 - Integration files: `ui/SubtitleSettingsDialog.kt` (+227; Original, Subtitle 1, Subtitle 2 accordions are `mydevelop`-owned), `ui/DualSubApp.kt`, `ui/StudyTools.kt`, `ui/GoogleWaitSettings.kt`, `ui/GoogleTranslateLink.kt` (Google Translate hand-off is `mydevelop`-owned).
 - Invariants: the merge priorities in `AGENTS.md` ("Merge conflict priorities") apply; the app theme and string-resource rules apply to every added UI.
+- Since 2026-11-30 the TV layout and the fork's `tv_settings_search_visible` switch are in Settings → Beta (upstream moved the section); the fork keeps the TV menu focus handling in `ui/AppNavigation.kt`.
 
 ## FC-09 Per-tab settings profiles
 

@@ -28,6 +28,15 @@ internal fun tripleCardTemplate(
 ): AnkiCardTemplate {
     val template = ankiCardTemplate(front, sides)
     return template.copy(
+        // The Meaning front is the one question that shows the meaning; this note type keeps it in Subtitle 1 and 2.
+        question =
+            template.question
+                .replace(
+                    MEANING_FRONT_HTML,
+                    "<div class=meaning dir=auto style=\"font-size:24px\">{{Subtitle 1}}</div>" +
+                        "{{#Subtitle 2}}<div class=meaning2 dir=auto>{{Subtitle 2}}</div>{{/Subtitle 2}}",
+                ).replace("{{^Meaning}}", "{{^Subtitle 1}}")
+                .replace("{{/Meaning}}", "{{/Subtitle 1}}"),
         answer =
             template.answer
                 .replace(

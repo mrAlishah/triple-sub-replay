@@ -122,7 +122,7 @@ internal fun aiTranslationSystemPrompt(
     target: String,
 ): String {
     val from = languageName(source)
-    val to = languageName(target)
+    val to = TranslationLanguages.englishTargetName(target)
     return """
         You translate video subtitles from $from ($source) to $to ($target) for someone learning $from who reads $to.
         The input is JSON: "context" holds earlier sentences of the same video, for meaning only; "sentences" holds the sentences to translate, in the order they are spoken, each split into the rows the screen shows.
@@ -702,7 +702,7 @@ internal class AiSubtitleTranslator(
         target: String,
         texts: List<String>,
     ): List<AiSentence> {
-        if (TranslationLanguages.normalize(source) == TranslationLanguages.normalize(target) || now() < restUntil) return emptyList()
+        if (TranslationLanguages.targetCode(source) == TranslationLanguages.targetCode(target) || now() < restUntil) return emptyList()
         val (scopedSource, scopedTarget) = pair(model, source, target)
         return aiSentences(texts).filter { sentence ->
             val key = attemptKey(scopedSource, scopedTarget, sentence.text)
@@ -729,12 +729,17 @@ internal class AiSubtitleTranslator(
         }
     }
 
-    /** Sends one request; each sentence is cached as soon as the model has written it. */
+    /**
+     * Sends one request; each sentence is cached as soon as the model has written it. A request that
+     * timed out before any sentence arrived is sent again at once with its first half ([halveOnTimeout]),
+     * instead of resting 30 s (lion737, Discussion #81, 2026-11-17: "InterruptedIOException: timeout").
+     */
     private suspend fun translateNow(
         model: AiTranslationModel,
         languages: Pair<String, String>,
         scoped: Pair<String, String>,
         batch: List<AiSentence>,
+        halveOnTimeout: Boolean = true,
     ) {
         val (source, target) = scoped
         val pending = batch.filter { cache.get(source, target, it.text) == null && attemptKey(source, target, it.text) !in attempted }
@@ -772,11 +777,16 @@ internal class AiSubtitleTranslator(
                 model.ask(
                     aiTranslationSystemPrompt(
                         TranslationLanguages.normalize(languages.first),
-                        TranslationLanguages.normalize(languages.second),
+                        TranslationLanguages.targetCode(languages.second),
                     ),
                     aiTranslationRequest(recent[contextKey].orEmpty(), pending),
                 ) { piece -> reader.add(piece).forEach { (index, rows) -> keep(index, rows) } }
             } catch (error: IOException) {
+                if (halveOnTimeout && translated.isEmpty() && pending.size > 1 && isTimeout(error)) {
+                    // The other half is asked by the rows that follow, like any sentence not yet translated.
+                    translateNow(model, languages, scoped, pending.take((pending.size + 1) / 2), halveOnTimeout = false)
+                    return
+                }
                 restUntil = now() + AI_FAILURE_REST_MS
                 note(
                     TranslationEventKind.AI_FAILED,
@@ -818,6 +828,10 @@ internal class AiSubtitleTranslator(
         found.forEach { (text, translation) -> diskCache?.put(scoped.first, scoped.second, text, translation) }
     }
 
+    /** A request that never answered in time: OkHttp's timeouts are all [java.io.InterruptedIOException]. */
+    private fun isTimeout(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.take(5).any { it is java.io.InterruptedIOException }
+
     private fun attemptKey(
         source: String,
         target: String,
@@ -830,5 +844,5 @@ internal class AiSubtitleTranslator(
         source: String,
         target: String,
     ): Pair<String, String> =
-        "${model.scope}:p$AI_PROMPT_VERSION:${TranslationLanguages.normalize(source)}" to TranslationLanguages.normalize(target)
+        "${model.scope}:p$AI_PROMPT_VERSION:${TranslationLanguages.normalize(source)}" to TranslationLanguages.targetCode(target)
 }

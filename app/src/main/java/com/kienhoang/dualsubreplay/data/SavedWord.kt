@@ -25,6 +25,8 @@ data class LearningWordSelection(
     val extraMeaningLanguages: List<String> = emptyList(),
     /** The video's title when it was verified to belong to [videoId]; null when not known yet. */
     val sourceTitle: String? = null,
+    /** The tapped line's own language when it is the third line ([WordTap.language]); null for the other two lines. */
+    val lineLanguage: String? = null,
 ) {
     val isPhrase: Boolean get() = parts.size > 1
 }
@@ -44,6 +46,7 @@ internal fun learningSelection(
         segment = tap.segment,
         translated = tap.translated,
         parts = tap.parts,
+        lineLanguage = tap.language,
     )
 }
 
@@ -98,7 +101,7 @@ internal fun reviewWord(word: SavedWord, rating: ReviewRating, now: Long): Saved
 }
 
 internal fun validClipRange(videoId: String?, start: Long, end: Long): Boolean =
-    videoId?.matches(Regex("[A-Za-z0-9_-]{11}")) == true && start >= 0 && end > start
+    VideoKeys.isValid(videoId) && start >= 0 && end > start
 
 /** The same word from the same line gets the same id, so saving it again updates it instead of adding a copy. */
 internal fun savedWordId(

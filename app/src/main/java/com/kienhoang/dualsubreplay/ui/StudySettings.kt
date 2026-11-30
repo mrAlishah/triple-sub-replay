@@ -27,6 +27,15 @@ import com.kienhoang.dualsubreplay.data.usualWordSoundPlace
 
 internal const val STUDY_PLAY_MODE_PREFERENCE = "study_play_mode"
 internal const val STUDY_REPEAT_COUNT_PREFERENCE = "study_repeat_count"
+
+/** Repeat each line → Pause between repeats (ansidalia-lansi, Discussion #257, 2026-11-23): a [RepeatPause] storage value, off by default. */
+internal const val STUDY_REPEAT_PAUSE_PREFERENCE = "study_repeat_pause"
+
+/** Study tools → Slow replay on a second tap (25kiuo, Discussion #81, 2026-11-21), off by default. */
+internal const val SLOW_REPLAY_PREFERENCE = "slow_replay_second_tap"
+
+/** Study tools → Slow replay's speed (25kiuo, Discussion #81, 2026-11-26: 0.75× sounded too close to normal): a [SlowReplaySpeed] storage value. */
+internal const val SLOW_REPLAY_SPEED_PREFERENCE = "slow_replay_speed"
 internal const val SKIP_SILENCE_PREFERENCE = "skip_silence"
 internal const val KNOWN_WORDS_PREFERENCE = "known_words_mode"
 internal const val KNOWN_WORDS_AFTER_PREFERENCE = "known_words_after"
@@ -66,6 +75,7 @@ internal const val CARD_SOUND_FIRST_PREFERENCE = "anki_card_sound_first"
 
 /** Flashcards & Anki → Reading (2026-11-16): a [CardPlace] storage value, the back by default. */
 internal const val CARD_READING_PLACE_PREFERENCE = "anki_card_reading_place"
+internal const val CARD_TRANSLATION_PLACE_PREFERENCE = "anki_card_translation_place"
 
 /**
  * Flashcards & Anki → Read aloud on the back (lion737, #81, 2026-11-15; owner pick 2026-11-16: all
@@ -102,6 +112,9 @@ internal val STUDY_SETTING_KEYS =
     listOf(
         STUDY_PLAY_MODE_PREFERENCE,
         STUDY_REPEAT_COUNT_PREFERENCE,
+        STUDY_REPEAT_PAUSE_PREFERENCE,
+        SLOW_REPLAY_PREFERENCE,
+        SLOW_REPLAY_SPEED_PREFERENCE,
         SKIP_SILENCE_PREFERENCE,
         KNOWN_WORDS_PREFERENCE,
         KNOWN_WORDS_AFTER_PREFERENCE,
@@ -118,6 +131,7 @@ internal val STUDY_SETTING_KEYS =
         CARD_PICTURE_PLACE_PREFERENCE,
         CARD_SOUND_FIRST_PREFERENCE,
         CARD_READING_PLACE_PREFERENCE,
+        CARD_TRANSLATION_PLACE_PREFERENCE,
         CARD_READ_MEANING_PREFERENCE,
         CARD_READ_DICTIONARY_PREFERENCE,
         CARD_READ_TRANSLATION_PREFERENCE,
@@ -146,6 +160,56 @@ enum class StudyPlayMode(
     REPEAT_LINE("repeat_line", R.string.study_play_mode_repeat, R.string.study_play_mode_repeat_description),
     NEW_WORD_LINES("new_word_lines", R.string.study_play_mode_new_word, R.string.study_play_mode_new_word_description),
 }
+
+/**
+ * The pause after each play of a line in Repeat each line, so the learner can say it aloud
+ * (shadowing; ansidalia-lansi, Discussion #257, 2026-11-23). One choice instead of separate count,
+ * length and "after the last one" settings: [LINE] waits as long as the line took, the usual
+ * shadowing gap.
+ */
+internal enum class RepeatPause(
+    val storageValue: String,
+    @StringRes val labelRes: Int,
+) {
+    OFF("off", R.string.study_repeat_pause_off),
+    LINE("line", R.string.study_repeat_pause_line),
+    TWO_SECONDS("2", R.string.study_repeat_pause_2),
+    FIVE_SECONDS("5", R.string.study_repeat_pause_5),
+}
+
+/**
+ * How slow Slow replay on a second tap plays the line. 0.5× is the default: 25kiuo (Discussion #81,
+ * 2026-11-26) found 0.75× too close to normal speed to hear the sounds apart.
+ */
+internal enum class SlowReplaySpeed(
+    val storageValue: String,
+    val rate: Float,
+    @StringRes val labelRes: Int,
+) {
+    HALF("0.5", 0.5f, R.string.study_slow_replay_speed_half),
+    THREE_QUARTERS("0.75", 0.75f, R.string.study_slow_replay_speed_three_quarters),
+}
+
+internal fun storedSlowReplaySpeed(value: String?): SlowReplaySpeed =
+    SlowReplaySpeed.entries.firstOrNull { it.storageValue == value } ?: SlowReplaySpeed.HALF
+
+internal fun storedRepeatPause(value: String?): RepeatPause =
+    RepeatPause.entries.firstOrNull { it.storageValue == value } ?: RepeatPause.OFF
+
+/** [LINE]'s pause stays in this range, so a one-word line still leaves time and a long one never stalls. */
+internal val REPEAT_PAUSE_LINE_RANGE_MS = 1_000L..15_000L
+
+/** How long the video waits after a play of a line [lineMs] long, or null for no pause. */
+internal fun repeatPauseMs(
+    pause: RepeatPause,
+    lineMs: Long,
+): Long? =
+    when (pause) {
+        RepeatPause.OFF -> null
+        RepeatPause.LINE -> lineMs.coerceIn(REPEAT_PAUSE_LINE_RANGE_MS)
+        RepeatPause.TWO_SECONDS -> 2_000L
+        RepeatPause.FIVE_SECONDS -> 5_000L
+    }
 
 /** What happens in a part with no subtitle line (Settings → Study tools → Skip silence). */
 internal enum class SkipSilence(
@@ -217,6 +281,10 @@ internal const val DEFAULT_STUDY_REPEAT_COUNT = 2
 internal data class StudySettings(
     val playMode: StudyPlayMode = StudyPlayMode.NORMAL,
     val repeatCount: Int = DEFAULT_STUDY_REPEAT_COUNT,
+    val repeatPause: RepeatPause = RepeatPause.OFF,
+    /** Tapping the line that is replaying again plays it once more, slower. */
+    val slowReplay: Boolean = false,
+    val slowReplaySpeed: SlowReplaySpeed = SlowReplaySpeed.HALF,
     val loopButton: Boolean = false,
     val skipSilence: SkipSilence = SkipSilence.OFF,
     val knownWordsMode: KnownWordsMode = KnownWordsMode.OFF,
@@ -240,6 +308,8 @@ internal data class StudySettings(
     val cardFront: CardFront = CardFront.WORD_AND_SENTENCE,
     /** Where cards show the word's reading (kana, pinyin, English IPA). */
     val cardReading: CardPlace = CardPlace.BACK,
+    /** Where cards show the sentence's translation. */
+    val cardTranslation: CardPlace = CardPlace.BACK,
     /** Which parts of the back Anki reads aloud. */
     val cardReadAloud: CardReadAloud = CardReadAloud(),
     val blurBox: Boolean = false,
@@ -262,6 +332,7 @@ internal data class StudySettings(
             soundFirst = cardSoundFirstPicked,
             reading = cardReading,
             readAloud = cardReadAloud,
+            translation = cardTranslation,
         )
 
     /** Pause on lines with one new word needs the known-word list; without it the video plays normally. */
@@ -290,6 +361,9 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
     StudySettings(
         playMode = storedStudyPlayMode(preferences.getString(STUDY_PLAY_MODE_PREFERENCE, null)),
         repeatCount = storedStudyRepeatCount(preferences.getInt(STUDY_REPEAT_COUNT_PREFERENCE, DEFAULT_STUDY_REPEAT_COUNT)),
+        repeatPause = storedRepeatPause(preferences.getString(STUDY_REPEAT_PAUSE_PREFERENCE, null)),
+        slowReplay = preferences.getBoolean(SLOW_REPLAY_PREFERENCE, false),
+        slowReplaySpeed = storedSlowReplaySpeed(preferences.getString(SLOW_REPLAY_SPEED_PREFERENCE, null)),
         loopButton = preferences.getBoolean(LOOP_BUTTON_PREFERENCE, false),
         skipSilence = storedSkipSilence(preferences.getString(SKIP_SILENCE_PREFERENCE, null)),
         knownWordsMode = storedKnownWordsMode(preferences.getString(KNOWN_WORDS_PREFERENCE, null)),
@@ -311,6 +385,7 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
         cardSoundFirstPicked = pickedCardSoundFirst(preferences.getString(CARD_SOUND_FIRST_PREFERENCE, null)),
         cardFront = storedCardFront(preferences.getString(CARD_FRONT_PREFERENCE, null)),
         cardReading = storedCardPlace(preferences.getString(CARD_READING_PLACE_PREFERENCE, null), otherwise = CardPlace.BACK),
+        cardTranslation = storedCardPlace(preferences.getString(CARD_TRANSLATION_PLACE_PREFERENCE, null), otherwise = CardPlace.BACK),
         cardReadAloud =
             CardReadAloud(
                 meaningInSentence = preferences.getBoolean(CARD_READ_MEANING_PREFERENCE, true),

@@ -149,12 +149,14 @@ class AnkiTripleNoteTest {
     @Test
     fun everyCardFrontKeepsTheTripleBackFieldsAndNoUpstreamMeaningField() {
         CardFront.entries.forEach { front ->
-            val answer = tripleCardTemplate(front).answer
+            val template = tripleCardTemplate(front)
+            val answer = template.answer
             assertFalse(front.name, answer.contains("{{Meaning}}"))
-            assertTrue(
-                front.name,
-                answer.contains("{{Subtitle 1}}") && answer.contains("{{#Source Title}}") && answer.contains("{{Source}}"),
-            )
+            assertFalse(front.name, template.question.contains("{{Meaning}}") || template.question.contains("{{^Meaning}}"))
+            // The Meaning front asks with the meaning, so Subtitle 1 (and Subtitle 2) sit on its question, not its answer.
+            val meaningSide = if (front == CardFront.MEANING) template.question else answer
+            assertTrue(front.name, meaningSide.contains("{{Subtitle 1}}") && meaningSide.contains("{{#Subtitle 2}}"))
+            assertTrue(front.name, answer.contains("{{#Source Title}}") && answer.contains("{{Source}}"))
         }
     }
 

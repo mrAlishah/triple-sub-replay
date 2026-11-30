@@ -273,3 +273,36 @@ Merge base `0370cc0`, 27 incoming commits (upstream PR #81 and the song-lyrics w
 - `testDebugUnitTest`: 1871 tests. Final full run on its own: 0 failed. In the two runs that shared the machine with lint and assemble, `AiTranslationConfigTest.resettingStartsAgainFromTheAssistantsService` failed once in each (`expected gemini but was claude`, it reads `config.state.value` on an unconfined scope); it passed when run alone, with the ui package, and after each of the assistant, chatgpt, data, translation and playback packages. The same test passed at `HEAD` (a cached earlier run). Treated as timing-sensitive, not proven to predate the merge; the test now reads `config.current()` instead of the lagging `state.value`. `TvFocusGuardTest` failed twice in the first run (upstream's new text field and slider) and was fixed.
 - New tests (unit tests run and passing; device tests only compiled): `AiTranslationConfigTest` urgent model (`buildUrgent` is now required, and the test checks it is the one called), `AiRequestBudgetTest` a tapped word's model sends at once while a background one waits its turn (fails when `urgent` is dropped between the model and `AiKeyPacer`), `AnkiDroidSenderTest` read-aloud sounds, label and the one deck, `WordLearningDialogTest` Online example box (device).
 - NOT RUN: device and emulator suites, Python tool tests.
+
+## Upstream sync record: `main` (22e6dc03) into `mydevelop` (2026-11-30)
+
+Merge of upstream PR #283 (`main`) into `mydevelop`, left uncommitted for the owner. Compile, `formatCheck`, `complexityCheck` and `lintDebug` ran; no unit, instrumented or device tests ran.
+
+### Accepted from upstream
+- Beta settings (Bilibili, Bilibili International) with the TV layout moved into it; shared-link offer, site captions and saved video positions.
+- Listening practice, slow replay on a second tap, repeat pause, pick lines in the Whole transcript to practice, song lyrics track, saved transcripts, free lyrics lookup.
+- Tap bar buttons (Add to Anki and Translate again in the bar), Translate again with AI and its line corrections, card fronts Meaning and Fill the gap, card translation place, Known words from Anki.
+- Show while playing (turned around from Hide while playing), brand gradient on the logo, playing row and Play circle, star prompt, new strings in every language, AI refusal memory, halving of a timed-out AI request, Traditional Chinese as its own target (`targetCode`).
+
+### Adapted to the fork
+- Keyed translation: `KeyedAiTranslationModel` keeps `aiEffortWire(provider, model, chosenEffort)` and takes upstream's `AiRefusedSettings` memory; urgent AI requests (Translate again, line meanings) use `aiConfig.translationModel(urgent)`.
+- Card fronts: `tripleCardTemplate` maps the Meaning front's `{{Meaning}}` to `Subtitle 1` (and Subtitle 2); `MEANING_FRONT_HTML` became `internal`. The v5 field list is unchanged.
+- Subtitle 2 language uses `targetCode` (`storedThirdLanguage`), so zh-TW is kept.
+- Subtitle card: upstream's gradient border and Play circle on the fork's Play button (play or pause, TV focus); a tap on the row does not replay, as before. Slow replay runs through `replayOrPause(state, segment, replayTappedLine)`.
+- Tap bar: customizable buttons, Add to Anki and Translate again take the fork's per-line language members (`selectLine`, `pronounceLine`, `translatorFor`); Google Translate stays the fork's hand-off (`shareToGoogleTranslate`, `showTranslate`, 40 dp buttons).
+- Settings: TV layout and `tv_settings_search_visible` are listed under Beta (Search, summary, reset keys, backup keys all kept); quick popup keeps the fork's slot accordions and takes `originalVisibility`.
+- `AppNavigation` keeps the fork's TV focus and the menu button on TV, and takes `navigationMenuOpen` and the new top-bar sizes.
+- `LearningPlayerRoot`: the AI host with ChatGPT, tab-change and translation link is built where upstream moved it.
+- `AppViewModel`: `lineCorrections` feed the Subtitle 1 run (`translatePlaybackWindowTracked`); `openNewTabAt` for Beta sites keeps the fork's profile switch (`showActiveTabWithSettings`); Translate again asks `aiConfig.translationModel(true)`.
+- Whole transcript: upstream's `SheetHeader` and line picking with the fork's search field and Subtitle tracks.
+- `LearningWordSelection.lineLanguage` added (upstream's meaning context reads it); `detekt-baseline.xml` entry of `CompactSubtitleCard` re-keyed to its merged signature.
+- Docs: README keeps the fork's text; `tech-stack.md` takes upstream's tap bar, clip tail and known-words lines and keeps the fork's AnkiDroid deck paragraph.
+
+### Intentionally excluded (fork behaviour kept)
+- Upstream's third subtitle line: `ThirdSubtitleLine.kt`, `ThirdLineAndVideoFilterTest`, `ThirdLineTapTest`, `thirdText`/`thirdLanguage`/`thirdSentence` and `setThirdLine` (Subtitle 2 is the fork's slot; its words are tappable already).
+- Upstream's "AI thinking for translation" and its `aiTranslationEffort(thinking)`; per-language AnkiDroid subdecks; upstream's Google Translate toasts (`sendToGoogleTranslate`); upstream's TV-hidden menu button.
+- Not applied to the fork's own paths (decision for the owner): halving of a timed-out request in `forceNow`, and `retryAfterFailureMs` / `known` for `ThirdLineTranslation`.
+
+### Remaining manual verification (owner)
+- Run `testDebugUnitTest` (especially `AnkiTripleNoteTest`, `AnkiConnectNotesTest`, `SettingsSearchTest`, `BackupSharingTest`, `SettingsSummariesTest`, `TranslationSourceTest`, `AiTranslationAccessTest`, `PlayBuildTest`) and the managed-device suite.
+- Device: card fronts Meaning and Fill the gap sent to AnkiDroid (v5), the playing row and Play button (play, pause, slow replay), Listening practice, tap bar buttons, Translate again, Beta settings on a TV (search switch), TV menu focus, Subtitle 2 with Traditional Chinese, Whole transcript export with line picking, per-tab profiles after a Beta tab opens.

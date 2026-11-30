@@ -25,6 +25,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RepeatOne
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -39,10 +40,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -58,6 +61,8 @@ import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.translation.TranslationOrigin
+import com.kienhoang.dualsubreplay.ui.theme.brandBackground
+import com.kienhoang.dualsubreplay.ui.theme.brandColors
 
 @Composable
 internal fun CompactSubtitleCard(
@@ -89,8 +94,12 @@ internal fun CompactSubtitleCard(
     focusModifier: Modifier = Modifier,
     /** The loop button at the row's end (Study tools → Loop button on the playing line), or null for none. */
     loop: LineLoopButton? = null,
-    /** Dictation: the line is hidden until revealed, and this (one dot per word) shows instead. */
+    /** Dictation and Listening practice: the line is hidden until revealed, and this (one dot per word) shows instead. */
     hiddenHint: String? = null,
+    /** Listening practice: a tap on the dots shows the line (null: the dots are not a button, as in Dictation). */
+    onRevealHidden: (() -> Unit)? = null,
+    /** Listening practice: a line the learner showed gets a hide icon at its end, which turns it back into dots. */
+    onHideLine: (() -> Unit)? = null,
 ) {
     if (hiddenHint == null && !showOriginal && !showTranslation && thirdText == null) return
     val slotControls = LocalTripleSubtitleControls.current
@@ -127,7 +136,7 @@ internal fun CompactSubtitleCard(
             }
             if (replayEnabled) Spacer(Modifier.size(9.dp))
             if (hiddenHint != null) {
-                HiddenLineText(hiddenHint, fontScale, Modifier.weight(1f))
+                HiddenLineText(hiddenHint, fontScale, Modifier.weight(1f), onRevealHidden)
             } else {
                 Column(Modifier.weight(1f)) {
                     val isSentenceEligibleForPos = !wordLearningActiveOnly || active
@@ -206,26 +215,63 @@ internal fun CompactSubtitleCard(
                     }
                 }
             }
+            onHideLine?.let { HideLineIconButton(it) }
             loop?.let { LineLoopIconButton(it) }
         }
     }
 }
 
-/** A line Dictation hides: dots in place of its words, read out as "Hidden line". */
+/**
+ * The playing row's outline in the logo's gradient (owner pick 2026-11-21): the accent, with sapphire
+ * fading in from the bottom-left corner; a plain accent outline when the person picked another accent.
+ */
+@Composable
+private fun activeLineBorder(): BorderStroke =
+    BorderStroke(
+        2.dp,
+        brandColors().brush(reachFraction = ACTIVE_LINE_SAPPHIRE_WIDTH_SHARE, maxReachInHeights = ACTIVE_LINE_SAPPHIRE_MAX_HEIGHTS),
+    )
+
+/** How far along the playing row's outline the sapphire reaches, as a share of the row's width. */
+private const val ACTIVE_LINE_SAPPHIRE_WIDTH_SHARE = 0.45f
+private const val ACTIVE_LINE_SAPPHIRE_MAX_HEIGHTS = 2f
+
+/**
+ * A hidden line: dots in place of its words, read out as "Hidden line". With [onReveal] (Listening
+ * practice) the dots fill the row beside ▶ and a tap on them shows the line; ▶ still replays it.
+ */
 @Composable
 private fun HiddenLineText(
     dots: String,
     fontScale: Float,
     modifier: Modifier,
+    onReveal: (() -> Unit)? = null,
 ) {
     val description = stringResource(R.string.dictation_hidden_line)
-    Text(
-        text = dots,
-        modifier = modifier.semantics { contentDescription = description }.testTag("dictation_hidden_line"),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = (16 * fontScale).sp,
-        letterSpacing = 1.sp,
-    )
+    val text: @Composable (Modifier) -> Unit = { textModifier ->
+        Text(
+            text = dots,
+            modifier = textModifier,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = (16 * fontScale).sp,
+            letterSpacing = 1.sp,
+        )
+    }
+    if (onReveal == null) {
+        text(modifier.semantics { contentDescription = description }.testTag("dictation_hidden_line"))
+        return
+    }
+    Box(
+        modifier
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = stringResource(R.string.listening_show_line), role = Role.Button, onClick = onReveal)
+            .semantics { contentDescription = description }
+            .testTag("listening_hidden_line"),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        text(Modifier)
+    }
 }
 
 /** The loop button of one transcript row: whether its line loops, and what a tap does. */
@@ -233,6 +279,19 @@ internal data class LineLoopButton(
     val looping: Boolean,
     val onToggle: () -> Unit,
 )
+
+/** Listening practice: hides a line the learner showed again, as dots. */
+@Composable
+private fun HideLineIconButton(onHide: () -> Unit) {
+    IconButton(onClick = onHide, modifier = Modifier.padding(start = 4.dp).size(40.dp).testTag("listening_hide_line")) {
+        Icon(
+            Icons.Default.VisibilityOff,
+            contentDescription = stringResource(R.string.listening_hide_line),
+            modifier = Modifier.size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
 
 /** A small repeat-one icon; on a filled accent circle while the line loops. */
 @Composable
@@ -264,10 +323,7 @@ private fun LineLoopIconButton(button: LineLoopButton) {
 
 @Composable
 private fun activeCardBorder(active: Boolean) =
-    BorderStroke(
-        width = if (active) 2.dp else 1.dp,
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-    )
+    if (active) activeLineBorder() else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
 @Composable
 private fun activeCardColors(active: Boolean) =
@@ -285,11 +341,12 @@ private fun ReplayButton(
 ) {
     Card(
         onClick = onReplay,
-        modifier = focusModifier.size(34.dp),
+        modifier = focusModifier.size(34.dp).then(if (active) Modifier.brandBackground(brandColors(), CircleShape) else Modifier),
         shape = CircleShape,
         colors =
             CardDefaults.cardColors(
-                containerColor = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                // The playing row's circle shows the logo's gradient drawn behind it.
+                containerColor = if (active) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
             ),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -458,7 +515,8 @@ internal fun pendingTranslationTextRes(
 internal fun YouTubeWebController.replayOrPause(
     state: DualSubUiState,
     segment: SubtitleSegment,
+    replay: (SubtitleSegment) -> Unit = { replayFrom(it.startMs / 1_000f) },
 ) {
     val playingThis = !state.playbackPaused && state.segments.getOrNull(state.currentIndex)?.id == segment.id
-    if (playingThis) pause() else replayFrom(segment.startMs / 1_000f)
+    if (playingThis) pause() else replay(segment)
 }

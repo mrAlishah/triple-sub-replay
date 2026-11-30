@@ -3,6 +3,7 @@ package com.kienhoang.dualsubreplay.ui
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_TRACK_ID
 import com.kienhoang.dualsubreplay.data.CaptionLanguage
 import com.kienhoang.dualsubreplay.data.LearningWordSelection
+import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.translation.GOOGLE_RECHECK_INTERVAL_MS
 import com.kienhoang.dualsubreplay.translation.GoogleWait
@@ -22,6 +23,8 @@ data class DualSubUiState(
     val fullTranscriptProblem: String? = null,
     /** YouTube has no caption track at all for the open video, so the panel offers AI subtitles. */
     val noCaptions: Boolean = false,
+    /** With [noCaptions]: Bilibili shows this video's subtitles only to signed-in viewers (Bilibili beta). */
+    val captionsNeedSignIn: Boolean = false,
     /** With [noCaptions]: the open video is a live stream now, which AI subtitles can't listen to. */
     val liveStream: Boolean = false,
     /** AI subtitles being made for a video, or why they could not be; null when nothing is going on. */
@@ -248,10 +251,17 @@ internal fun pickedCaptionTrack(
  */
 internal const val AI_TRANSCRIPT_CHOICE = TRACK_CHOICE_PREFIX + AI_SUBTITLE_TRACK_ID
 
-/** What the source list shows as chosen: the AI transcript, Auto, the loaded track, or the chosen language while loading. */
+/** The Original language list's "Song lyrics (LRCLIB)" (owner pick 2026-11-25): the song's free synced lyrics, never AI. */
+internal const val SONG_LYRICS_CHOICE = TRACK_CHOICE_PREFIX + SONG_LYRICS_TRACK_ID
+
+/**
+ * What the source list shows as chosen: the AI transcript, the song lyrics, Auto, the loaded track,
+ * or the chosen language while loading.
+ */
 internal fun sourceChoiceSelection(state: DualSubUiState): String =
     when {
         state.loadedTrackId == AI_SUBTITLE_TRACK_ID -> AI_TRANSCRIPT_CHOICE
+        state.loadedTrackId == SONG_LYRICS_TRACK_ID -> SONG_LYRICS_CHOICE
         state.sourcePreference == "auto" -> "auto"
         state.loadedTrackId.isNotBlank() && state.availableSourceLanguages.any { it.trackId == state.loadedTrackId } ->
             TRACK_CHOICE_PREFIX + state.loadedTrackId
@@ -295,7 +305,7 @@ internal fun normalizedOnboardingLanguages(
     learningLanguage: String,
 ): Pair<String, String>? {
     val native =
-        TranslationLanguages.normalize(nativeLanguage).takeIf(TranslationLanguages::isSupported)
+        TranslationLanguages.targetCode(nativeLanguage).takeIf(TranslationLanguages::isSupported)
             ?: return null
     val learning =
         TranslationLanguages.normalize(learningLanguage).takeIf(TranslationLanguages::isSupported)

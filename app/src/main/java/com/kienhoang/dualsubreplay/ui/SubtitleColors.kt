@@ -159,7 +159,14 @@ val RESETTABLE_SETTING_KEYS =
         MEANING_IN_CONTEXT_PREFERENCE,
         MEANING_ORDER_PREFERENCE,
         PREPARE_MEANINGS_PREFERENCE,
+        TRANSLATE_AGAIN_PREFERENCE,
         TAP_BAR_READING_PREFERENCE,
+        // Tap bar buttons (TapBarButton): written out, since another file's list may not exist yet while this one starts.
+        "tap_bar_copy",
+        "tap_bar_translate",
+        "tap_bar_pronounce",
+        "tap_bar_anki",
+        "tap_bar_google_translate",
         "font_scale",
         PORTRAIT_PANEL_OFFSET_PREFERENCE,
         "preferred_caption_language",
@@ -213,4 +220,4 @@ val RESETTABLE_SETTING_KEYS =
         com.kienhoang.dualsubreplay.assistant
             .aiTranslationChoiceKeys() + STUDY_SETTING_KEYS + WORD_CARD_SECTION_KEYS + AD_SKIP_SETTING_KEYS +
         TRIPLE_SETTING_KEYS + YOUTUBE_TABS_SETTING_KEYS + PLAYBACK_SETTING_KEYS +
-        TV_LAYOUT_SETTING_KEYS
+        TV_LAYOUT_SETTING_KEYS + BETA_SETTING_KEYS

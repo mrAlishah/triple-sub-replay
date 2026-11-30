@@ -143,6 +143,7 @@ internal data class AiStoredSettings(
     val meaningInContext: Boolean = false,
     val meaningOrder: String = MEANING_ORDER_SENTENCE_FIRST,
     val prepareMeanings: Boolean = false,
+    val translateAgain: Boolean = false,
     val tapBarReading: Boolean = false,
     val overlayInFullscreen: Boolean = true,
     val overlayWhenRotated: Boolean = true,
@@ -158,6 +159,8 @@ internal data class AiStoredSettings(
     val differentTabAccounts: Boolean = false,
     val sleepTimerInQuickSettings: Boolean = false,
     val wholeTranscript: Boolean = false,
+    val bilibili: Boolean = false,
+    val bilibiliTv: Boolean = false,
     val tvLayout: Boolean = false,
 )
 
@@ -173,6 +176,8 @@ private val STORED_SWITCHES =
         AiSetting.SLEEP_TIMER_QUICK to SLEEP_TIMER_QUICK_PREFERENCE,
         AiSetting.WHOLE_TRANSCRIPT to WHOLE_TRANSCRIPT_PREFERENCE,
         AiSetting.TV_LAYOUT to TV_LAYOUT_PREFERENCE,
+        AiSetting.BILIBILI to BETA_BILIBILI_PREFERENCE,
+        AiSetting.BILIBILI_TV to BETA_BILIBILI_TV_PREFERENCE,
     )
 
 internal fun readAiStoredSettings(context: Context): AiStoredSettings {
@@ -186,6 +191,7 @@ internal fun readAiStoredSettings(context: Context): AiStoredSettings {
         meaningInContext = preferences.getBoolean(MEANING_IN_CONTEXT_PREFERENCE, false),
         meaningOrder = storedMeaningOrder(preferences.getString(MEANING_ORDER_PREFERENCE, null)),
         prepareMeanings = preferences.getBoolean(PREPARE_MEANINGS_PREFERENCE, false),
+        translateAgain = preferences.getBoolean(TRANSLATE_AGAIN_PREFERENCE, false),
         tapBarReading = preferences.getBoolean(TAP_BAR_READING_PREFERENCE, false),
         overlayInFullscreen = preferences.getBoolean(AUTO_OVERLAY_FULLSCREEN_PREFERENCE, true),
         overlayWhenRotated = preferences.getBoolean(AUTO_OVERLAY_LANDSCAPE_PREFERENCE, true),
@@ -200,6 +206,8 @@ internal fun readAiStoredSettings(context: Context): AiStoredSettings {
         differentTabAccounts = preferences.getBoolean(DIFFERENT_TAB_ACCOUNTS_PREFERENCE, false),
         sleepTimerInQuickSettings = preferences.getBoolean(SLEEP_TIMER_QUICK_PREFERENCE, false),
         wholeTranscript = preferences.getBoolean(WHOLE_TRANSCRIPT_PREFERENCE, false),
+        bilibili = preferences.getBoolean(BETA_BILIBILI_PREFERENCE, false),
+        bilibiliTv = preferences.getBoolean(BETA_BILIBILI_TV_PREFERENCE, false),
         tvLayout = readTvLayout(preferences, isTelevisionDevice(context)),
     )
 }
@@ -251,9 +259,12 @@ private fun aiWordSettingValue(
         AiSetting.MEANING_IN_CONTEXT -> onOff(stored.meaningInContext)
         AiSetting.MEANING_ORDER -> stored.meaningOrder
         AiSetting.PREPARE_MEANINGS -> onOff(stored.prepareMeanings)
+        AiSetting.TRANSLATE_AGAIN -> onOff(stored.translateAgain)
         AiSetting.TAP_BAR_READING -> onOff(stored.tapBarReading)
         AiSetting.SLEEP_TIMER_QUICK -> onOff(stored.sleepTimerInQuickSettings)
         AiSetting.WHOLE_TRANSCRIPT -> onOff(stored.wholeTranscript)
+        AiSetting.BILIBILI -> onOff(stored.bilibili)
+        AiSetting.BILIBILI_TV -> onOff(stored.bilibiliTv)
         else -> null
     }
 
@@ -284,6 +295,18 @@ private fun aiStudySettingValue(
         AiSetting.LOOP_BUTTON -> onOff(study.loopButton)
         AiSetting.KANJI_DETAILS -> onOff(study.kanjiDetails)
         AiSetting.PAGE_TOKEN_CAPTIONS -> study.pageTokenCaptions.storageValue
+        else -> aiReplaySettingValue(study, setting)
+    }
+
+/** Pause between repeats, Slow replay on a second tap (2026-11-23) and the card's translation place (2026-11-30). */
+private fun aiReplaySettingValue(
+    study: StudySettings,
+    setting: AiSetting,
+): String? =
+    when (setting) {
+        AiSetting.STUDY_REPEAT_PAUSE -> study.repeatPause.storageValue
+        AiSetting.SLOW_REPLAY -> if (study.slowReplay) study.slowReplaySpeed.storageValue else "off"
+        AiSetting.CARD_TRANSLATION -> study.cardTranslation.storageValue
         else -> aiFlashcardSwitchValue(study, setting)
     }
 
@@ -708,6 +731,7 @@ internal class AppAiActions(
             AiSetting.MEANING_IN_CONTEXT -> editor.putBoolean(MEANING_IN_CONTEXT_PREFERENCE, on)
             AiSetting.MEANING_ORDER -> editor.putString(MEANING_ORDER_PREFERENCE, storedMeaningOrder(value))
             AiSetting.PREPARE_MEANINGS -> editor.putBoolean(PREPARE_MEANINGS_PREFERENCE, on)
+            AiSetting.TRANSLATE_AGAIN -> editor.putBoolean(TRANSLATE_AGAIN_PREFERENCE, on)
             AiSetting.TAP_BAR_READING -> editor.putBoolean(TAP_BAR_READING_PREFERENCE, on)
             AiSetting.OVERLAY_IN_FULLSCREEN -> editor.putBoolean(AUTO_OVERLAY_FULLSCREEN_PREFERENCE, on)
             AiSetting.OVERLAY_WHEN_ROTATED -> editor.putBoolean(AUTO_OVERLAY_LANDSCAPE_PREFERENCE, on)
@@ -760,7 +784,26 @@ internal class AppAiActions(
                         PAGE_TOKEN_CAPTIONS_PREFERENCE,
                         storedPageTokenMode(value).storageValue,
                     ).remove(PAGE_TOKEN_NEEDED_PREFERENCE)
-            else -> return putFlashcardSwitch(editor, setting, on)
+            else -> return putReplaySetting(editor, setting, value)
+        }
+        return true
+    }
+
+    /** Writes Pause between repeats, Slow replay on a second tap or the card's translation place, else a flashcard switch. */
+    private fun putReplaySetting(
+        editor: SharedPreferences.Editor,
+        setting: AiSetting,
+        value: String,
+    ): Boolean {
+        when (setting) {
+            AiSetting.STUDY_REPEAT_PAUSE -> editor.putString(STUDY_REPEAT_PAUSE_PREFERENCE, storedRepeatPause(value).storageValue)
+            AiSetting.SLOW_REPLAY -> {
+                editor.putBoolean(SLOW_REPLAY_PREFERENCE, value != "off")
+                if (value != "off") editor.putString(SLOW_REPLAY_SPEED_PREFERENCE, storedSlowReplaySpeed(value).storageValue)
+            }
+            AiSetting.CARD_TRANSLATION ->
+                editor.putString(CARD_TRANSLATION_PLACE_PREFERENCE, storedCardPlace(value, CardPlace.BACK).storageValue)
+            else -> return putFlashcardSwitch(editor, setting, value == "on")
         }
         return true
     }
@@ -947,6 +990,22 @@ internal class AppAiActions(
             AiSetting.SLEEP_TIMER_QUICK -> switch(R.string.sleep_timer_quick_title, value)
             AiSetting.WHOLE_TRANSCRIPT -> switch(R.string.whole_transcript_title, value)
             AiSetting.TV_LAYOUT -> switch(R.string.tv_layout_title, value)
+            else -> replaySettingLabel(setting, value)
+        }
+
+    /** Labels of Pause between repeats and Slow replay on a second tap (2026-11-23). */
+    private fun replaySettingLabel(
+        setting: AiSetting,
+        value: String,
+    ): String =
+        when (setting) {
+            AiSetting.STUDY_REPEAT_PAUSE -> named(R.string.study_repeat_pause_title, string(storedRepeatPause(value).labelRes))
+            AiSetting.SLOW_REPLAY ->
+                if (value == "off") {
+                    switch(R.string.study_slow_replay_title, value)
+                } else {
+                    named(R.string.study_slow_replay_title, string(storedSlowReplaySpeed(value).labelRes))
+                }
             else -> flashcardSettingLabel(setting, value)
         }
 
@@ -956,6 +1015,8 @@ internal class AppAiActions(
         value: String,
     ): String =
         when (setting) {
+            AiSetting.BILIBILI -> switch(R.string.beta_bilibili_title, value)
+            AiSetting.BILIBILI_TV -> switch(R.string.beta_bilibili_tv_title, value)
             AiSetting.SEND_TO_ANKIDROID -> switch(R.string.study_anki_title, value)
             AiSetting.SEND_TO_APP -> named(R.string.study_send_to_app_title, string(storedFlashcardApp(value).nameRes))
             AiSetting.SEND_SAVED_WORDS -> switch(R.string.study_send_on_save_title, value)
@@ -970,6 +1031,8 @@ internal class AppAiActions(
             AiSetting.CARD_PICTURE -> named(R.string.study_card_picture_place_title, string(storedCardPlace(value, CardPlace.OFF).labelRes))
             AiSetting.CARD_SOUND_FIRST -> named(R.string.study_card_sound_first_title, string(storedCardSoundFirst(value).labelRes))
             AiSetting.CARD_READING -> named(R.string.study_card_reading_title, string(storedCardPlace(value, CardPlace.BACK).labelRes))
+            AiSetting.CARD_TRANSLATION ->
+                named(R.string.study_card_translation_title, string(storedCardPlace(value, CardPlace.BACK).labelRes))
             AiSetting.CARD_READ_MEANING -> switch(R.string.study_card_read_aloud_meaning, value)
             AiSetting.CARD_READ_DICTIONARY -> switch(R.string.study_card_read_aloud_dictionary, value)
             AiSetting.CARD_READ_TRANSLATION -> switch(R.string.study_card_read_aloud_translation, value)
@@ -1058,6 +1121,7 @@ private val SETTING_SWITCH_TITLES =
         AiSetting.PHONE_VOICE to R.string.settings_phone_voice_title,
         AiSetting.MEANING_IN_CONTEXT to R.string.settings_meaning_in_context_title,
         AiSetting.PREPARE_MEANINGS to R.string.settings_prepare_meanings_title,
+        AiSetting.TRANSLATE_AGAIN to R.string.settings_translate_again_title,
         AiSetting.TAP_BAR_READING to R.string.settings_tap_bar_reading_title,
         AiSetting.OVERLAY_IN_FULLSCREEN to R.string.settings_overlay_fullscreen_title,
         AiSetting.OVERLAY_WHEN_ROTATED to R.string.settings_overlay_landscape_title,

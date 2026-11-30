@@ -126,9 +126,11 @@ internal class TranslationRefresher(
                 val language = TranslationLanguages.normalize(target.target)
                 val origin = aiTranslationOrigin(target.model.scope, cached = false)
                 diagnostics.record(TranslationEventKind.REFRESH_REQUESTED, language, origin, perSlot)
+                var replacedSoFar = 0
                 try {
                     val replaced =
                         translator.forceTranslate(target.model, target.source, target.target, texts) { done, _ ->
+                            replacedSoFar = done
                             if (context.isCurrent()) change { it.copy(done = index * perSlot + done) }
                         }
                     diagnostics.record(TranslationEventKind.REFRESH_SUCCEEDED, language, origin, replaced)
@@ -136,6 +138,8 @@ internal class TranslationRefresher(
                     throw error
                 } catch (error: Exception) {
                     val reason = (error as? DiagnosticReason)?.reason ?: error.javaClass.simpleName.ifEmpty { "error" }
+                    // Batches that were replaced before the failure stay replaced: say so before the failure.
+                    if (replacedSoFar > 0) diagnostics.record(TranslationEventKind.REFRESH_SUCCEEDED, language, origin, replacedSoFar)
                     diagnostics.record(TranslationEventKind.REFRESH_FAILED, language, origin, 0, reason)
                     // A failure for a run that is gone is not worth showing.
                     if (context.isCurrent()) change { it.copy(failed = it.failed + (slot to reason)) }

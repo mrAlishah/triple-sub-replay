@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · dipakai asisten</string>
     <string name="ai_settings_key_works">Berfungsi</string>
     <string name="ai_settings_key_ending">Kunci berakhiran %1$s</string>
-    <string name="ai_settings_thinking_title">Berpikir</string>
+    <string name="ai_settings_chat_thinking_title">Berpikir obrolan</string>
+    <string name="ai_settings_chat_thinking_note">Hanya untuk obrolan. Terjemahan subtitel punya level sendiri di Pengaturan → Subtitel dan terjemahan.</string>
     <string name="ai_settings_full_access_title">Akses penuh untuk asisten</string>
     <string name="ai_settings_full_access_description">Asisten juga bisa mengubah pengaturan AI-nya sendiri, menambah atau menghapus kunci, mengubah atau menghapus kata tersimpan, dan mengatur ulang pengaturan. Pencarian, perubahan terjemahan, dan muat ulang tidak lagi meminta konfirmasi.</string>
     <string name="ai_settings_full_access_warning">Menghapus kunci dan mengatur ulang pengaturan tetap menunggu ketukan Anda. Perubahan lain langsung berjalan, bahkan setelah asisten membaca subtitle, halaman web, atau file, jadi sebuah halaman bisa mengubah pengaturan; Anda bisa membatalkannya.</string>

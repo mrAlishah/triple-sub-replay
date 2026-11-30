@@ -7,6 +7,10 @@ import com.kienhoang.dualsubreplay.R
 internal const val AI_TRANSLATION_PROVIDER_PREFERENCE = "ai_translation_provider"
 private const val MODEL_PREFIX = "ai_translation_model_"
 private const val EFFORT_PREFIX = "ai_translation_effort_"
+private const val FROZEN_EFFORT_PREFIX = "ai_translation_effort_frozen_"
+
+/** Set once the chat levels were frozen as translation levels; a marker of this phone, never a setting. */
+internal const val AI_TRANSLATION_EFFORTS_FROZEN_PREFERENCE = "ai_translation_efforts_frozen"
 
 /** The id of ChatGPT Subscription; the API providers use [AiProvider.key]. */
 internal const val CHATGPT_ACCESS_ID = "chatgpt"
@@ -133,6 +137,16 @@ internal fun aiTranslationChoiceKeys(): List<String> =
     listOf(AI_TRANSLATION_PROVIDER_PREFERENCE) +
         (listOf(CHATGPT_ACCESS_ID) + AiProvider.entries.map { it.key }).flatMap { listOf(MODEL_PREFIX + it, EFFORT_PREFIX + it) }
 
+/**
+ * The levels frozen from the chat's Thinking when translation stopped following it, one per provider. They are the level a tab
+ * has until it picks its own, so they are global (not per tab) and "Reset all settings" clears them.
+ */
+internal fun aiTranslationEffortFrozenKeys(): List<String> = AiProvider.entries.map { FROZEN_EFFORT_PREFIX + it.key }
+
+/** High and the levels above it: slower subtitles and a much larger share of the AI allowance. */
+internal val AiEffort.isHighOrMore: Boolean
+    get() = this == AiEffort.HIGH || this == AiEffort.XHIGH || this == AiEffort.MAX
+
 /** A tiny key/value view of the app preferences, so the choices can be tested without Android. */
 internal interface AiTranslationPrefs {
     fun get(key: String): String?
@@ -184,7 +198,27 @@ internal class AiTranslationChoices(
         model: String,
     ) = prefs.put(MODEL_PREFIX + id, model)
 
-    fun effort(id: String): AiEffort = storedAiEffort(prefs.get(EFFORT_PREFIX + id))
+    /** The level this tab picked for [id], else the one frozen when translation left the chat's Thinking, else Automatic. */
+    fun effort(id: String): AiEffort = storedAiEffort(prefs.get(EFFORT_PREFIX + id) ?: prefs.get(FROZEN_EFFORT_PREFIX + id))
+
+    /**
+     * Once, on the first start after translation got its own thinking level: what the chat's Thinking made of translation for each
+     * provider is kept as that provider's translation level, so nothing that translated before translates differently. After this
+     * the two never follow each other. A level this tab saved earlier is replaced by it too, because the chat level won over it.
+     */
+    fun freezeEfforts(
+        chatThinking: (AiProvider) -> AiThinking?,
+        onFrozen: (providerKey: String, level: AiEffort) -> Unit = { _, _ -> },
+    ) {
+        if (prefs.get(AI_TRANSLATION_EFFORTS_FROZEN_PREFERENCE) != null) return
+        AiProvider.entries.forEach { provider ->
+            val level = chatThinking(provider)?.asTranslationEffort()?.key ?: return@forEach
+            prefs.put(FROZEN_EFFORT_PREFIX + provider.key, level)
+            if (prefs.get(EFFORT_PREFIX + provider.key) != null) prefs.put(EFFORT_PREFIX + provider.key, level)
+            onFrozen(provider.key, storedAiEffort(level))
+        }
+        prefs.put(AI_TRANSLATION_EFFORTS_FROZEN_PREFERENCE, "1")
+    }
 
     fun saveEffort(
         id: String,
@@ -229,9 +263,3 @@ internal fun AiThinking.asTranslationEffort(): AiEffort =
         AiThinking.MEDIUM -> AiEffort.MEDIUM
         AiThinking.HIGH -> AiEffort.HIGH
     }
-
-/** The level the user set for the service in Model and Thinking, else the one saved for translation before that. */
-internal fun aiTranslationSavedEffort(
-    set: AiThinking?,
-    legacy: AiEffort,
-): AiEffort = set?.asTranslationEffort() ?: legacy

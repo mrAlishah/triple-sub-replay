@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">Answered by: %1$s</string>
     <string name="ai_translation_test_no_key">No API key is saved for this provider.</string>
     <string name="ai_translation_test_effort_refused">This model refused the chosen effort. Pick Automatic or another level.</string>
+    <string name="ai_translation_thinking_title">Subtitle translation thinking</string>
+    <string name="ai_translation_thinking_separate">Applies to Subtitle 1 and Subtitle 2. Chat has its own Thinking in Settings → AI Connection.</string>
+    <string name="ai_translation_thinking_high_warning">High levels make subtitles arrive late and use much more of your AI allowance. Low or Automatic is recommended.</string>
+    <string name="ai_translation_thinking_high_item">Slow, uses much more allowance</string>
 </resources>

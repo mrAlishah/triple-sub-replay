@@ -24,7 +24,7 @@ Ownership: **Fork** = file exists only here. **Shared** = upstream file with for
 - Purpose: one place for API keys, ChatGPT sign-in, model list and thinking level, kept per service.
 - Fork files: `assistant/AiConnection.kt`, `ui/AiConnectionPanel.kt`, `ui/AiModelPicker.kt`, `res/values*/strings_ai_connection.xml`.
 - Integration files (Shared): `ui/AiAssistantSettings.kt` (+155 after Stage 6; fork-only ChatGPT and Chat AI Service parts live in `ui/AiChatGptSettings.kt`), `assistant/AiSettings.kt`, `assistant/AiAssistantController.kt`, `assistant/AiProvider.kt`.
-- Invariants: models and thinking are per service (`thinkingFor(provider)`); the AI service row only chooses what is shown; keys stay encrypted and out of backups.
+- Invariants: models and Chat thinking are per service (`thinkingFor(provider)`, chat only since 2026-11-30); the AI service row only chooses what is shown; keys stay encrypted and out of backups.
 - Persistence: `models`, `thinkings`, per-service key preferences (`ai_assistant_keys`).
 - Conflict sensitivity: high (`AiAssistantSettings.kt`, `AiSettings.kt`).
 - Update guidance: when upstream changes `thinking` or `modelFor`, keep the per-service accessors; upstream helpers that read `settings.thinking` must read `thinkingFor(settings.provider)` (done for `aiAssistantEffort`).
@@ -48,7 +48,7 @@ Ownership: **Fork** = file exists only here. **Shared** = upstream file with for
 - Purpose: Translation AI Service (`ai_translation_provider`) and Chat AI Service (`provider` / `chatGptService`) are independent.
 - Fork files: `assistant/AiTranslationChoice.kt`, `ui/AiTranslationConfig.kt`, `ui/AiTranslationSettings.kt`, `ui/TranslationChoice.kt`, `res/values*/strings_ai_translation.xml`.
 - Integration files (Shared): `assistant/AiTranslationAccess.kt`, `translation/AiSubtitleTranslator.kt` (+205), `ui/AiWindowTranslation.kt`.
-- Invariants: the translation row is frozen from what translated before (`AiTranslationChoices.accessId`); saved models and efforts under `ai_translation_model_<id>` / `ai_translation_effort_<id>` are never deleted; effort goes through `aiEffortWire`; Automatic keeps the old cache scope.
+- Invariants: the translation row is frozen from what translated before (`AiTranslationChoices.accessId`); saved models and efforts under `ai_translation_model_<id>` / `ai_translation_effort_<id>` are never deleted; effort goes through `aiEffortWire`; Automatic keeps the old cache scope. Subtitle translation thinking (2026-11-30) is the per-service, per-tab `ai_translation_effort_<id>` and never follows the chat's Thinking: the chat level that translation used before is frozen once into the global `ai_translation_effort_frozen_<id>` (the level a tab has until it picks its own; Reset all settings clears it; marker `ai_translation_efforts_frozen`).
 - Conflict sensitivity: medium-high.
 - Update guidance: upstream effort rules (for example `openAiNoThinkingEffort`) belong in `aiTranslationEffort` in `AiTranslationChoice.kt`, not in `AiTranslationAccess.kt`.
 - Tests: `app/src/test/.../assistant/AiTranslationChoiceTest.kt`, `AiTranslationAccessTest.kt`; `app/src/androidTest/.../ui/AiTranslationSettingsUiTest.kt`.

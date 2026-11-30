@@ -295,11 +295,14 @@ class SubtitleWordHighlightTest {
                 BETA_BILIBILI_PREFERENCE,
                 BETA_BILIBILI_TV_PREFERENCE,
             )
-        // The AI provider choice, and each provider's saved model and effort (see aiTranslationChoiceKeys).
+        // The AI provider choice, and each provider's saved model and effort (see aiTranslationChoiceKeys), and the levels frozen
+        // from the chat's Thinking (see aiTranslationEffortFrozenKeys).
         assertEquals(
             expected +
                 com.kienhoang.dualsubreplay.assistant
-                    .aiTranslationChoiceKeys(),
+                    .aiTranslationChoiceKeys() +
+                com.kienhoang.dualsubreplay.assistant
+                    .aiTranslationEffortFrozenKeys(),
             RESETTABLE_SETTING_KEYS.toSet(),
         )
         assertEquals(RESETTABLE_SETTING_KEYS.size, RESETTABLE_SETTING_KEYS.distinct().size)

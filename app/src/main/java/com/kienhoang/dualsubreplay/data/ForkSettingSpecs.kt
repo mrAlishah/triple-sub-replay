@@ -1,6 +1,8 @@
 package com.kienhoang.dualsubreplay.data
 
+import com.kienhoang.dualsubreplay.assistant.AI_TRANSLATION_EFFORTS_FROZEN_PREFERENCE
 import com.kienhoang.dualsubreplay.assistant.aiTranslationChoiceKeys
+import com.kienhoang.dualsubreplay.assistant.aiTranslationEffortFrozenKeys
 
 private fun spec(
     scope: SettingScope,
@@ -32,7 +34,10 @@ internal val FORK_SETTING_SPECS: Map<String, SettingSpec> =
         } +
         // AI: backups only, like upstream's AI keys. Provider, model and effort choices, never a key or a session.
         aiTranslationChoiceKeys().associateWith { spec(SettingScope.BACKUP, SettingType.STRING) } +
+        aiTranslationEffortFrozenKeys().associateWith { spec(SettingScope.BACKUP, SettingType.STRING) } +
         mapOf(
+            // This phone's marker that the chat levels were frozen as translation levels: never moved.
+            AI_TRANSLATION_EFFORTS_FROZEN_PREFERENCE to spec(SettingScope.NEVER, SettingType.STRING),
             "ai_access_method" to spec(SettingScope.BACKUP, SettingType.STRING),
             "ai_assistant_service_access" to spec(SettingScope.BACKUP, SettingType.STRING),
             // Travels with the unified model list it describes, so a restore never re-runs that migration over it.

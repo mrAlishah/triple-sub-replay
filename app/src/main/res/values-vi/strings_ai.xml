@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · trợ lý đang dùng</string>
     <string name="ai_settings_key_works">Hoạt động</string>
     <string name="ai_settings_key_ending">Khóa kết thúc bằng %1$s</string>
-    <string name="ai_settings_thinking_title">Mức suy nghĩ</string>
+    <string name="ai_settings_chat_thinking_title">Mức suy nghĩ khi trò chuyện</string>
+    <string name="ai_settings_chat_thinking_note">Chỉ dùng cho trò chuyện. Dịch phụ đề có mức riêng trong Cài đặt → Phụ đề &amp; bản dịch.</string>
     <string name="ai_settings_full_access_title">Toàn quyền cho trợ lý</string>
     <string name="ai_settings_full_access_description">Cho phép trợ lý thay đổi cả cài đặt AI của chính nó, thêm hoặc xóa khóa, sửa hoặc xóa từ đã lưu và đặt lại cài đặt. Tìm kiếm, đổi bản dịch và tải lại không cần hỏi trước nữa.</string>
     <string name="ai_settings_full_access_warning">Xóa khóa và đặt lại cài đặt vẫn chờ bạn nhấn. Các thay đổi khác chạy ngay, kể cả sau khi trợ lý đọc phụ đề, trang web hoặc tệp, nên một trang web có thể đổi cài đặt; bạn có thể hoàn tác.</string>

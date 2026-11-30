@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">回答元:%1$s</string>
     <string name="ai_translation_test_no_key">このプロバイダーのAPIキーが保存されていません。</string>
     <string name="ai_translation_test_effort_refused">このモデルは選択した強さを受け付けませんでした。自動または別のレベルを選んでください。</string>
+    <string name="ai_translation_thinking_title">字幕翻訳の思考</string>
+    <string name="ai_translation_thinking_separate">字幕 1 と字幕 2 に使われます。チャットの思考は 設定 → AI接続 にあります。</string>
+    <string name="ai_translation_thinking_high_warning">高いレベルでは字幕が遅れ、AI の利用枠をはるかに多く使います。低 または 自動をおすすめします。</string>
+    <string name="ai_translation_thinking_high_item">遅く、利用枠を多く使います</string>
 </resources>

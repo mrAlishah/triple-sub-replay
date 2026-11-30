@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">Do %1$s trả lời</string>
     <string name="ai_translation_test_no_key">Chưa lưu khóa API cho nhà cung cấp này.</string>
     <string name="ai_translation_test_effort_refused">Mô hình từ chối mức đã chọn. Hãy chọn Tự động hoặc mức khác.</string>
+    <string name="ai_translation_thinking_title">Mức suy nghĩ khi dịch phụ đề</string>
+    <string name="ai_translation_thinking_separate">Áp dụng cho Phụ đề 1 và Phụ đề 2. Trò chuyện có mức suy nghĩ riêng trong Cài đặt → Kết nối AI.</string>
+    <string name="ai_translation_thinking_high_warning">Mức cao làm phụ đề đến trễ và tốn nhiều hạn mức AI hơn hẳn. Nên chọn Thấp hoặc Tự động.</string>
+    <string name="ai_translation_thinking_high_item">Chậm, tốn nhiều hạn mức</string>
 </resources>

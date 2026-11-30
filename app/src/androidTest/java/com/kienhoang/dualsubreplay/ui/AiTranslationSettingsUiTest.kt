@@ -60,6 +60,7 @@ internal fun fakeAiActions(
         ensureModels = { calls += "ensure" },
         refresh = { calls += "refresh" },
         test = { calls += "test" },
+        selectEffort = { calls += "effort:${it.key}" },
         chatGpt =
             ChatGptActions(
                 gpt,
@@ -148,10 +149,30 @@ class AiTranslationSettingsUiTest {
         composeRule.onNodeWithText("Translation AI Service").assertIsDisplayed()
         composeRule.onNodeWithTag("ai_connection_summary").assertIsDisplayed()
         composeRule.onNodeWithTag("ai_test").assertIsDisplayed()
-        // Model, effort and every credential control live in Settings → AI Assistant.
+        // Model and every credential control live in Settings → AI Connection; the translation thinking level is its own row here.
         listOf("ai_model_field", "ai_effort_field", "ai_models_refresh", "ai_key_field", "chatgpt_continue").forEach {
             composeRule.onNodeWithTag(it).assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun subtitleTranslationThinkingIsItsOwnRowWarnsAboutHighLevelsAndListsOnlyWhatTheModelTakes() {
+        show(claude.copy(effortOptions = listOf(AiEffort.AUTO, AiEffort.LOW, AiEffort.MEDIUM, AiEffort.HIGH)))
+        composeRule.onNodeWithTag("ai_thinking_field").assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithText("Subtitle translation thinking").assertIsDisplayed()
+        composeRule.onNodeWithText("High levels make subtitles arrive late", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("ai_thinking_field").performClick()
+        composeRule.onNodeWithTag("ai_thinking_xhigh").assertDoesNotExist()
+        composeRule.onNodeWithTag("ai_thinking_medium").performClick()
+        assertEquals(listOf("effort:medium"), calls.filter { it.startsWith("effort:") })
+    }
+
+    @Test
+    fun chatGptSubscriptionTranslationThinkingIsAutomaticOnly() {
+        show(chatGpt, ChatGptUiState(useSubscription = true))
+        composeRule.onNodeWithTag("ai_thinking_field").assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithText("ChatGPT Subscription has no adjustable reasoning effort.").assertIsDisplayed()
+        assertTrue(calls.none { it.startsWith("effort:") })
     }
 
     @Test

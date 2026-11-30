@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">Respondió: %1$s</string>
     <string name="ai_translation_test_no_key">No hay clave de API guardada para este proveedor.</string>
     <string name="ai_translation_test_effort_refused">Este modelo rechazó el esfuerzo elegido. Elige Automático u otro nivel.</string>
+    <string name="ai_translation_thinking_title">Razonamiento de la traducción de subtítulos</string>
+    <string name="ai_translation_thinking_separate">Vale para Subtítulo 1 y Subtítulo 2. El chat tiene su propio razonamiento en Ajustes → Conexión de IA.</string>
+    <string name="ai_translation_thinking_high_warning">Los niveles altos hacen que los subtítulos lleguen tarde y gastan mucho más de tu cuota de IA. Se recomienda Bajo o Automático.</string>
+    <string name="ai_translation_thinking_high_item">Lento, gasta mucha más cuota</string>
 </resources>

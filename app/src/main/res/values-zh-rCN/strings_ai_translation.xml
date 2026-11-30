@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">回答来源:%1$s</string>
     <string name="ai_translation_test_no_key">此提供商未保存 API 密钥。</string>
     <string name="ai_translation_test_effort_refused">此模型拒绝了所选强度。请选择自动或其他级别。</string>
+    <string name="ai_translation_thinking_title">字幕翻译思考</string>
+    <string name="ai_translation_thinking_separate">适用于字幕 1 和字幕 2。聊天的思考在 设置 → AI 连接 中单独设置。</string>
+    <string name="ai_translation_thinking_high_warning">高级别会让字幕来得更晚，并消耗更多 AI 额度。建议选择低或自动。</string>
+    <string name="ai_translation_thinking_high_item">较慢，消耗更多额度</string>
 </resources>

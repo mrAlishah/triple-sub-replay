@@ -768,22 +768,21 @@ private fun AiKeyedModelSettings(
         ?.let { aiTranslationModelConflict(settings.models[provider], it.legacyModel(provider), provider in settings.unifiedModels) }
         ?.let { SettingsHint(stringResource(R.string.ai_models_translation_conflict, it)) }
     if (provider == AiProvider.OPENROUTER) SettingsHint(stringResource(R.string.ai_settings_openrouter_note))
-    SettingsSubheading(stringResource(R.string.ai_settings_thinking_title))
+    SettingsSubheading(stringResource(R.string.ai_settings_chat_thinking_title))
     val thinking = settings.thinkingFor(provider)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AiThinking.entries.forEach { level ->
             FilterChip(
                 selected = thinking == level,
-                onClick = {
-                    controller.setThinking(provider, level)
-                    changed()
-                },
+                // Chat only: subtitle translation has its own level, so nothing translates again from here.
+                onClick = { controller.setThinking(provider, level) },
                 label = { Text(stringResource(level.labelRes)) },
                 modifier = Modifier.testTag("ai_settings_thinking_${level.key}"),
             )
         }
     }
     SettingsHint(stringResource(thinking.noteRes))
+    SettingsHint(stringResource(R.string.ai_settings_chat_thinking_note))
 }
 
 /** Full access: off by default, with what it allows and what still waits for a tap. */

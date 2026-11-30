@@ -41,4 +41,8 @@
     <string name="ai_translation_test_origin">Cavab verən: %1$s</string>
     <string name="ai_translation_test_no_key">Bu provayder üçün saxlanmış API açarı yoxdur.</string>
     <string name="ai_translation_test_effort_refused">Bu model seçilmiş səviyyəni rədd etdi. Avtomatik və ya başqa səviyyə seçin.</string>
+    <string name="ai_translation_thinking_title">Altyazı tərcüməsinin düşünməsi</string>
+    <string name="ai_translation_thinking_separate">Altyazı 1 və Altyazı 2 üçün keçərlidir. Söhbətin öz düşünməsi Ayarlar → Sİ köməkçisi bölməsindədir.</string>
+    <string name="ai_translation_thinking_high_warning">Yüksək səviyyələr altyazıların gec gəlməsinə və Sİ limitinizin daha çox xərclənməsinə səbəb olur. Aşağı və ya Avtomatik məsləhətdir.</string>
+    <string name="ai_translation_thinking_high_item">Yavaş, limiti çox xərcləyir</string>
 </resources>

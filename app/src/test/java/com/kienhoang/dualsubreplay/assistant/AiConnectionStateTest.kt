@@ -3,6 +3,7 @@ package com.kienhoang.dualsubreplay.assistant
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptStatus
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptUiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AiConnectionStateTest {
@@ -67,10 +68,11 @@ class AiConnectionStateTest {
     }
 
     @Test
-    fun aServiceThinkingLevelBecomesItsTranslationEffort() {
-        assertEquals(AiEffort.HIGH, aiTranslationSavedEffort(AiThinking.HIGH, AiEffort.MINIMAL))
-        assertEquals(AiEffort.AUTO, aiTranslationSavedEffort(AiThinking.AUTO, AiEffort.MAX))
-        assertEquals(AiEffort.MAX, aiTranslationSavedEffort(null, AiEffort.MAX))
+    fun aChatThinkingLevelBecomesTheFrozenTranslationEffortOnce() {
+        assertEquals(AiEffort.HIGH, AiThinking.HIGH.asTranslationEffort())
+        assertEquals(AiEffort.AUTO, AiThinking.AUTO.asTranslationEffort())
+        assertTrue(AiEffort.HIGH.isHighOrMore && AiEffort.XHIGH.isHighOrMore && AiEffort.MAX.isHighOrMore)
+        assertTrue(!AiEffort.MEDIUM.isHighOrMore && !AiEffort.AUTO.isHighOrMore)
     }
 
     @Test

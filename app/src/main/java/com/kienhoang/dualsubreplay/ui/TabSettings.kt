@@ -80,6 +80,7 @@ private val TAB_SETTING_KINDS: Map<String, Kind> =
         put(STUDY_REPEAT_COUNT_PREFERENCE, Kind.INT)
         listOf(
             "font_scale",
+            FULLSCREEN_FONT_SCALE_PREFERENCE,
             PORTRAIT_PANEL_OFFSET_PREFERENCE,
             OVERLAY_VERTICAL_POSITION_PREFERENCE,
             OVERLAY_HORIZONTAL_POSITION_PREFERENCE,

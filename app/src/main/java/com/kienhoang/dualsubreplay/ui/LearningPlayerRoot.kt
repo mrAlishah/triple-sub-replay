@@ -548,13 +548,18 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             position = overlayVerticalPosition,
             orientation = configuration.orientation,
         )
+    // The fullscreen box has its own size, set by the quick controls; until one is set it matches the normal size.
+    val savedFullscreenFontScale by rememberStoredSetting(FULLSCREEN_FONT_SCALE_PREFERENCE) { stored ->
+        if (stored.contains(FULLSCREEN_FONT_SCALE_PREFERENCE)) stored.getFloat(FULLSCREEN_FONT_SCALE_PREFERENCE, 1f) else null
+    }
+    val overlayFontScale = fullscreenFontScale(savedFullscreenFontScale, state.fontScale)
     // Fullscreen landscape defaults close to the top and still keeps the whole box on-screen.
     val fullscreenBottomPadding =
         fullscreenOverlayBottomPaddingWithControlsDp(
             position = fullscreenVerticalPosition,
             screenHeightDp = configuration.screenHeightDp,
             controlsLiftDp = controlsLiftDp,
-            fontScale = state.fontScale,
+            fontScale = overlayFontScale,
         ).dp
     val subtitleBoxBackgroundColor = subtitleBoxBackgroundColor(subtitleBoxBackgroundKey)
 
@@ -571,7 +576,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             } else {
                 LearningSubtitleOverlay(
                     content = overlayContent,
-                    fontScale = state.fontScale,
+                    fontScale = overlayFontScale,
                     position = fullscreenVerticalPosition,
                     orientation = configuration.orientation,
                     movableEnabled = movableSubtitleBox,
@@ -601,6 +606,14 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     onClose = viewModel::closeSubtitles,
                 )
             }
+        }
+        // Drawn last, so the draggable box never covers them; only in fullscreen, since this slot is only used there.
+        if (!youtubeDialogVisible && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
+            FullscreenQuickControls(
+                fontScale = overlayFontScale,
+                onFontScaleChange = { scale -> preferences.edit().putFloat(FULLSCREEN_FONT_SCALE_PREFERENCE, scale).apply() },
+                onSettings = ::requestSubtitleSettings,
+            )
         }
     }
 

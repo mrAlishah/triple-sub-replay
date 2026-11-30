@@ -182,6 +182,11 @@
     <string name="study_saved_word_video_example_description">As palavras que você salva podem tocar de novo a linha do vídeo em Praticar. Você pode mudar isso para cada palavra lá.</string>
     <string name="study_send_on_save_title">Enviar também as palavras salvas</string>
     <string name="study_send_on_save_description">Salvar em Praticar no cartão de palavra também envia a palavra para o %1$s.</string>
+    <string name="study_anki_deck_title">Organização de baralhos do AnkiDroid</string>
+    <string name="study_anki_deck_single">Baralho único</string>
+    <string name="study_anki_deck_subdecks">Subbaralhos</string>
+    <string name="study_anki_deck_single_description">Todos os cartões vão para o baralho %1$s.</string>
+    <string name="study_anki_deck_subdecks_description">Os novos cartões vão para um subbaralho de %1$s com o nome do baralho de Prática ou, se não houver, o idioma da palavra (por exemplo, %1$s::German). Cartões que já estão no Anki não são movidos.</string>
     <string name="study_sending_to_anki">Enviando…</string>
     <string name="study_repeat_pause_title">Pausa entre repetições</string>
     <string name="study_repeat_pause_description">Depois de cada reprodução da linha, o vídeo espera para você falar em voz alta (shadowing). Toque em reproduzir para seguir antes.</string>

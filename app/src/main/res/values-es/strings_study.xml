@@ -182,6 +182,11 @@
     <string name="study_saved_word_video_example_description">Las palabras que guardas pueden volver a reproducir su línea del video en Práctica. Puedes cambiarlo para cada palabra allí.</string>
     <string name="study_send_on_save_title">Enviar también las palabras guardadas</string>
     <string name="study_send_on_save_description">Guardar en Práctica en la tarjeta de palabra también envía la palabra a %1$s.</string>
+    <string name="study_anki_deck_title">Organización de mazos de AnkiDroid</string>
+    <string name="study_anki_deck_single">Un solo mazo</string>
+    <string name="study_anki_deck_subdecks">Submazos</string>
+    <string name="study_anki_deck_single_description">Todas las tarjetas van al mazo %1$s.</string>
+    <string name="study_anki_deck_subdecks_description">Las tarjetas nuevas van a un submazo de %1$s con el nombre del mazo de Práctica o, si no tiene, del idioma de la palabra (por ejemplo, %1$s::German). Las tarjetas que ya están en Anki no se mueven.</string>
     <string name="study_sending_to_anki">Enviando…</string>
     <string name="study_repeat_pause_title">Pausa entre repeticiones</string>
     <string name="study_repeat_pause_description">Después de cada reproducción de la línea, el vídeo espera para que la digas en voz alta (shadowing). Pulsa reproducir para seguir antes.</string>

@@ -145,6 +145,86 @@ class AnkiDroidSenderTest {
     }
 
     @Test
+    fun withSubdecksOffEveryCardStaysInTheOneDeckWhateverItsPracticeDeckOrLanguage() {
+        val anki = FakeAnki().also(::ready)
+        val result = sender(anki).sendNow(listOf(word("1"), word("2").copy(deck = "Anime N3", wordLanguage = "es")))
+        assertEquals(AnkiSendResult(sent = 2), result)
+        assertEquals(listOf(TRIPLE_DECK_NAME), anki.deckList.map { it.second })
+        assertEquals(listOf(5L, 5L), anki.moves.map { it.second })
+        assertEquals(0, anki.deckCreates)
+    }
+
+    @Test
+    fun withSubdecksOnCardsGoToSubdecksOfTheTripleDeckPerPracticeDeckOrLanguageNeverTheUpstreamParent() {
+        val anki = FakeAnki().also(::ready)
+        val words =
+            listOf(
+                word("1"),
+                word("2"),
+                word("3").copy(wordLanguage = "es"),
+                word("4").copy(deck = "Anime::  N3"),
+            )
+        val result = sender(anki).sendNow(words, options = CardOptions(subdecks = true))
+        assertEquals(AnkiSendResult(sent = 4), result)
+        val idOf = anki.deckList.associate { it.second to it.first }
+        assertEquals(
+            setOf(TRIPLE_DECK_NAME, "$TRIPLE_DECK_NAME::German", "$TRIPLE_DECK_NAME::Spanish", "$TRIPLE_DECK_NAME::Anime N3"),
+            idOf.keys,
+        )
+        assertEquals(
+            listOf(
+                "$TRIPLE_DECK_NAME::German",
+                "$TRIPLE_DECK_NAME::German",
+                "$TRIPLE_DECK_NAME::Spanish",
+                "$TRIPLE_DECK_NAME::Anime N3",
+            ).map(idOf::getValue),
+            anki.moves.map { it.second },
+        )
+        // A subdeck is made once per send, and the parent deck that was there keeps its id and name.
+        assertEquals(3, anki.deckCreates)
+        assertEquals(5L, idOf.getValue(TRIPLE_DECK_NAME))
+    }
+
+    @Test
+    fun anExistingSubdeckIsFoundIgnoringCaseAndAWordAlreadySentIsNotSentAgain() {
+        val anki = FakeAnki().also(::ready)
+        anki.deckList += 6L to "triplesub replay::GERMAN"
+        val send = sender(anki)
+        val options = CardOptions(subdecks = true)
+        assertEquals(AnkiSendResult(sent = 1), send.sendNow(listOf(word()), options = options))
+        assertEquals(listOf(6L), anki.moves.map { it.second })
+        assertEquals(0, anki.deckCreates)
+        // Turning the switch off and on again does not duplicate the card.
+        assertEquals(AnkiSendResult(skipped = 1), send.sendNow(listOf(word())))
+        assertEquals(AnkiSendResult(skipped = 1), send.sendNow(listOf(word()), options = options))
+        assertEquals(1, anki.notes.size)
+    }
+
+    @Test
+    fun subdecksChangeOnlyTheDeckNotTheNoteTypeOrTheFields() {
+        val flat = FakeAnki().also(::ready)
+        sender(flat).sendNow(listOf(word().copy(deck = "Anime N3", sourceTitle = "Learn German")))
+        sentIds.clear()
+        val split = FakeAnki().also(::ready)
+        sender(split).sendNow(listOf(word().copy(deck = "Anime N3", sourceTitle = "Learn German")), options = CardOptions(subdecks = true))
+        assertEquals(flat.notes.map { it.second }, split.notes.map { it.second })
+        assertEquals(flat.noteTags, split.noteTags)
+        assertEquals(0, split.typeCreates)
+        assertEquals(listOf(TRIPLE_NOTE_TYPE_NAME), split.typeList.map { it.name })
+    }
+
+    @Test
+    fun aSubdeckAnkiDroidWillNotMakeStopsTheSendWithTheDeckProblemAndLeavesEarlierCardsSent() {
+        val anki = FakeAnki().also(::ready)
+        anki.deckList += 6L to "$TRIPLE_DECK_NAME::German"
+        anki.failDeckCreate = true
+        val words = listOf(word("1"), word("2").copy(wordLanguage = "es"))
+        val result = sender(anki).sendNow(words, options = CardOptions(subdecks = true))
+        assertEquals(AnkiSendResult(sent = 1, problem = AnkiProblem.DECK_FAILED), result)
+        assertEquals(setOf("1"), sentIds)
+    }
+
+    @Test
     fun theSourceTitleGoesIntoItsOwnFieldAndTheVideoBecomesATag() {
         val anki = FakeAnki().also(::ready)
         sender(anki).sendNow(listOf(word().copy(sourceTitle = "Learn <German> & more")))

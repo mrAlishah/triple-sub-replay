@@ -170,6 +170,11 @@
     <string name="study_saved_word_video_example_description">保存した単語は、練習で動画のその行をもう一度再生できます。単語ごとに練習で変えられます。</string>
     <string name="study_send_on_save_title">保存した単語も送る</string>
     <string name="study_send_on_save_description">単語カードの「練習に保存」で、単語を %1$s にも送ります。</string>
+    <string name="study_anki_deck_title">AnkiDroid のデッキ構成</string>
+    <string name="study_anki_deck_single">単一デッキ</string>
+    <string name="study_anki_deck_subdecks">サブデッキ</string>
+    <string name="study_anki_deck_single_description">すべてのカードを %1$s デッキに入れます。</string>
+    <string name="study_anki_deck_subdecks_description">新しいカードは %1$s のサブデッキに入ります。名前は練習デッキの名前で、ない場合は単語の言語です（例: %1$s::German）。Anki にあるカードは移動しません。</string>
     <string name="study_sending_to_anki">送信中…</string>
     <string name="study_repeat_pause_title">繰り返しの間に一時停止</string>
     <string name="study_repeat_pause_description">行を再生するたびに動画が止まり、声に出して言う時間を取れます（シャドーイング）。再生を押すと早めに続けられます。</string>

@@ -51,6 +51,7 @@ import com.kienhoang.dualsubreplay.data.CardPlace
 import com.kienhoang.dualsubreplay.data.CardSoundFirst
 import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.PageTokenMode
+import com.kienhoang.dualsubreplay.data.TRIPLE_DECK_NAME
 import com.kienhoang.dualsubreplay.data.usualWordSoundPlace
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -154,6 +155,37 @@ internal fun KnownWordsAndCharacterSettings() {
     )
 }
 
+/**
+ * Flashcards & Anki → AnkiDroid deck organization: Single deck (default) or Subdecks of `TripleSub Replay`.
+ * AnkiDroid only (AnkiConnect keeps its one chosen deck). Stored as the boolean [ANKI_SUBDECKS_PREFERENCE].
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnkiDeckOrganization(subdecks: Boolean) {
+    val context = LocalContext.current
+    Column(Modifier.fillMaxWidth().settingAnchor("anki_deck_organization").padding(start = 16.dp, bottom = 6.dp)) {
+        Text(stringResource(R.string.study_anki_deck_title), style = MaterialTheme.typography.bodyMedium)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(false to R.string.study_anki_deck_single, true to R.string.study_anki_deck_subdecks).forEach { (option, label) ->
+                FilterChip(
+                    selected = subdecks == option,
+                    onClick = { studyPreferences(context).edit().putBoolean(ANKI_SUBDECKS_PREFERENCE, option).apply() },
+                    label = { Text(stringResource(label)) },
+                    modifier = Modifier.testTag(if (option) "anki_deck_subdecks" else "anki_deck_single"),
+                )
+            }
+        }
+        Text(
+            stringResource(
+                if (subdecks) R.string.study_anki_deck_subdecks_description else R.string.study_anki_deck_single_description,
+                TRIPLE_DECK_NAME,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** Settings → Flashcards & Anki: the saved words' video example, Send to and card audio (owner pick 2026-11-09). */
 @Composable
 internal fun FlashcardSettingsSection() {
@@ -191,6 +223,7 @@ internal fun FlashcardSettingsSection() {
             onCheckedChange = { preferences.edit().putBoolean(SEND_ON_SAVE_PREFERENCE, it).apply() },
             testTag = "send_on_save_switch",
         )
+        if (settings.sendTo == FlashcardApp.ANKIDROID) AnkiDeckOrganization(settings.ankiSubdecks)
         CardFrontSettings(
             front = settings.cardFront,
             onChange = { front ->

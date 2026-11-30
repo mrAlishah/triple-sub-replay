@@ -306,6 +306,13 @@ internal enum class SearchableSetting(
         "send_on_save_switch",
         setOf(SEND_ON_SAVE_PREFERENCE),
     ),
+    ANKI_SUBDECKS(
+        R.string.study_anki_deck_title,
+        MoreSettingsSection.FLASHCARDS,
+        "anki_deck_organization",
+        setOf(ANKI_SUBDECKS_PREFERENCE),
+        listOf(R.string.study_anki_deck_single, R.string.study_anki_deck_subdecks),
+    ),
     CARD_FRONT(
         R.string.study_card_front_title,
         MoreSettingsSection.FLASHCARDS,

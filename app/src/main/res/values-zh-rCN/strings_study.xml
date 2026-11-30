@@ -170,6 +170,11 @@
     <string name="study_saved_word_video_example_description">你保存的单词可以在练习中重播视频里的那一句。也可以在那里为每个单词单独更改。</string>
     <string name="study_send_on_save_title">同时发送保存的单词</string>
     <string name="study_send_on_save_description">在单词卡上点“保存到练习”时，也会把单词发送到 %1$s。</string>
+    <string name="study_anki_deck_title">AnkiDroid 牌组组织方式</string>
+    <string name="study_anki_deck_single">单一牌组</string>
+    <string name="study_anki_deck_subdecks">子牌组</string>
+    <string name="study_anki_deck_single_description">所有卡片都进入 %1$s 牌组。</string>
+    <string name="study_anki_deck_subdecks_description">新卡片进入 %1$s 的子牌组，以练习牌组命名，没有练习牌组时按单词语言命名（例如 %1$s::German）。Anki 中已有的卡片不会移动。</string>
     <string name="study_sending_to_anki">正在发送…</string>
     <string name="study_repeat_pause_title">重复之间暂停</string>
     <string name="study_repeat_pause_description">每次播放完这一行，视频会停一下，让你跟着说（跟读）。按播放可以提前继续。</string>

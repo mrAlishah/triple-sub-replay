@@ -170,6 +170,11 @@
     <string name="study_saved_word_video_example_description">Từ bạn lưu có thể phát lại câu của nó từ video trong Luyện tập. Bạn có thể đổi cho từng từ ở đó.</string>
     <string name="study_send_on_save_title">Gửi luôn từ đã lưu</string>
     <string name="study_send_on_save_description">Nút Lưu vào Luyện tập trên thẻ từ cũng gửi từ sang %1$s.</string>
+    <string name="study_anki_deck_title">Cách sắp xếp bộ thẻ AnkiDroid</string>
+    <string name="study_anki_deck_single">Một bộ thẻ</string>
+    <string name="study_anki_deck_subdecks">Bộ thẻ con</string>
+    <string name="study_anki_deck_single_description">Mọi thẻ đều vào bộ thẻ %1$s.</string>
+    <string name="study_anki_deck_subdecks_description">Thẻ mới vào một bộ thẻ con của %1$s, đặt theo tên bộ thẻ Luyện tập, hoặc theo ngôn ngữ của từ nếu không có (ví dụ %1$s::German). Thẻ đã có trong Anki không bị di chuyển.</string>
     <string name="study_sending_to_anki">Đang gửi…</string>
     <string name="study_repeat_pause_title">Dừng giữa các lần lặp</string>
     <string name="study_repeat_pause_description">Sau mỗi lần phát dòng, video dừng lại để bạn nói theo (shadowing). Bấm phát để tiếp tục sớm hơn.</string>

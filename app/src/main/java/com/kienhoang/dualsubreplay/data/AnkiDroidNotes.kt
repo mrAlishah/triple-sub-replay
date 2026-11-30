@@ -193,8 +193,8 @@ internal fun cardAudioAuthority(context: Context): String = "${context.packageNa
  * The AnkiDroid deck for [word], split like Practice (owner pick 2026-11-16): a subdeck of
  * DualSub Replay named after the word's Practice deck, else after its language in English (so the
  * name doesn't change with the app's language). Anki reviews a parent deck with all its subdecks.
- * Not used by any send path: the fork keeps its one `TripleSub Replay` deck (owner decision 2026-11-18); a later
- * subdeck feature passes `TRIPLE_DECK_NAME` as [parent].
+ * Only used when Organize Anki cards into subdecks is on ([CardOptions.subdecks]); [AnkiDroidSender] passes
+ * `TRIPLE_DECK_NAME` as [parent], never the upstream default.
  */
 internal fun ankiDeckName(
     word: SavedWord,

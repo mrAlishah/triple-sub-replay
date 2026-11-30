@@ -176,6 +176,11 @@
     <string name="study_saved_word_video_example_description">Saxladığınız sözlər Məşqdə öz sətirlərini videodan təkrar oynada bilər. Hər söz üçün bunu orada dəyişə bilərsiniz.</string>
     <string name="study_send_on_save_title">Saxlanılan sözləri həm də göndər</string>
     <string name="study_send_on_save_description">Söz kartındakı “Məşqə saxla” sözü həm də %1$s tətbiqinə göndərir.</string>
+    <string name="study_anki_deck_title">AnkiDroid dəstələrinin təşkili</string>
+    <string name="study_anki_deck_single">Tək dəstə</string>
+    <string name="study_anki_deck_subdecks">Alt dəstələr</string>
+    <string name="study_anki_deck_single_description">Bütün kartlar %1$s dəstəsinə düşür.</string>
+    <string name="study_anki_deck_subdecks_description">Yeni kartlar %1$s dəstəsinin alt dəstəsinə düşür: adı Təcrübə dəstəsinin adıdır, o yoxdursa sözün dilidir (məsələn, %1$s::German). Anki-də olan kartlar köçürülmür.</string>
     <string name="study_sending_to_anki">Göndərilir…</string>
     <string name="study_repeat_pause_title">Təkrarlar arasında fasilə</string>
     <string name="study_repeat_pause_description">Sətir hər dəfə oynadıqdan sonra video gözləyir ki, onu ucadan deyəsiniz (shadowing). Daha tez davam etmək üçün oynatmanı basın.</string>

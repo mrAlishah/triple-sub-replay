@@ -107,6 +107,12 @@ internal const val SEND_ON_SAVE_PREFERENCE = "send_saved_words"
  */
 internal const val SAVED_WORD_VIDEO_EXAMPLE_PREFERENCE = "saved_word_video_example"
 
+/**
+ * Flashcards & Anki → Organize Anki cards into subdecks: AnkiDroid cards go to `TripleSub Replay::<Practice deck
+ * or language>` instead of the one `TripleSub Replay` deck. Off by default; nothing already in Anki is moved.
+ */
+internal const val ANKI_SUBDECKS_PREFERENCE = "anki_subdecks"
+
 /** The Study tools settings, all reset by Reset all settings. */
 internal val STUDY_SETTING_KEYS =
     listOf(
@@ -142,6 +148,7 @@ internal val STUDY_SETTING_KEYS =
         PAGE_TOKEN_NEEDED_PREFERENCE,
         SEND_ON_SAVE_PREFERENCE,
         SAVED_WORD_VIDEO_EXAMPLE_PREFERENCE,
+        ANKI_SUBDECKS_PREFERENCE,
     )
 
 /** How the video plays around each subtitle line (Settings → Study tools → Play mode). */
@@ -295,6 +302,8 @@ internal data class StudySettings(
     val ankiConnectDeck: String? = null,
     /** Save to Practice on the word card also sends the card to [sendTo]. */
     val sendOnSave: Boolean = false,
+    /** AnkiDroid cards go to a subdeck of the TripleSub Replay deck per Practice deck or language. */
+    val ankiSubdecks: Boolean = false,
     /** New saved words get the Play online example button in Practice. */
     val savedWordVideoExample: Boolean = true,
     /** Where cards carry the word's voice. */
@@ -333,6 +342,7 @@ internal data class StudySettings(
             reading = cardReading,
             readAloud = cardReadAloud,
             translation = cardTranslation,
+            subdecks = ankiSubdecks,
         )
 
     /** Pause on lines with one new word needs the known-word list; without it the video plays normally. */
@@ -373,6 +383,7 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
         sendTo = storedFlashcardApp(preferences.getString(SEND_TO_APP_PREFERENCE, null)),
         ankiConnectDeck = preferences.getString(ANKICONNECT_DECK_PREFERENCE, null)?.takeIf { it.isNotBlank() },
         sendOnSave = preferences.getBoolean(SEND_ON_SAVE_PREFERENCE, false),
+        ankiSubdecks = preferences.getBoolean(ANKI_SUBDECKS_PREFERENCE, false),
         savedWordVideoExample = preferences.getBoolean(SAVED_WORD_VIDEO_EXAMPLE_PREFERENCE, true),
         cardWordSound = storedCardWordSound(preferences),
         cardSentenceSound = storedCardSentenceSound(preferences),

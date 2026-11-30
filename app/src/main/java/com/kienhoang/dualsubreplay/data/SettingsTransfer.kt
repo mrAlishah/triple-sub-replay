@@ -154,6 +154,7 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "ankidroid_enabled" to backup(B),
         "send_to_app" to backup(S),
         "send_saved_words" to backup(B),
+        "anki_subdecks" to backup(B),
         "saved_word_video_example" to share(B),
         "ankiconnect_deck" to backup(S),
         // Ads and sponsors.

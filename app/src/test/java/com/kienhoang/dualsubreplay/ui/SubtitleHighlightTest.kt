@@ -262,6 +262,7 @@ class SubtitleWordHighlightTest {
                 PAGE_TOKEN_NEEDED_PREFERENCE,
                 KNOWN_WORDS_AFTER_PREFERENCE,
                 SEND_ON_SAVE_PREFERENCE,
+                ANKI_SUBDECKS_PREFERENCE,
                 SAVED_WORD_VIDEO_EXAMPLE_PREFERENCE,
                 WORD_CARD_KANJI_OPEN_PREFERENCE,
                 WORD_CARD_HANZI_OPEN_PREFERENCE,

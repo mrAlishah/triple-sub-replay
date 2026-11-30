@@ -89,10 +89,10 @@ internal class AnkiDroidSender(
         var misplaced = 0
         var waiting = 0
         return try {
-            val deck = resolveDeck()
-            val noteType = resolveNoteType(deck, options)
+            val decks = mutableMapOf<String, Long>()
+            val noteType = resolveNoteType(resolveDeck(deckNameFor(unsent.first(), options), decks), options)
             for (word in unsent) {
-                val added = addNote(noteType, deck, word, media, options)
+                val added = addNote(noteType, resolveDeck(deckNameFor(word, options), decks), word, media, options)
                 if (!added.placed) misplaced++
                 if (added.waiting) waiting++
                 markSent(word.id)
@@ -123,10 +123,21 @@ internal class AnkiDroidSender(
         return result ?: throw Stop(problem)
     }
 
-    private fun resolveDeck(): Long =
-        step(AnkiProblem.DECK_FAILED) {
-            provider.decks().firstOrNull { it.second == deckName }?.first
-                ?: provider.createDeck(deckName)?.takeIf { id -> provider.decks().any { it.first == id } }
+    private fun deckNameFor(
+        word: SavedWord,
+        options: CardOptions,
+    ): String = if (options.subdecks) ankiDeckName(word, deckName) else deckName
+
+    /** Anki's deck names ignore case, so an existing deck is found that way and never made twice; [known] keeps this send's lookups. */
+    private fun resolveDeck(
+        name: String,
+        known: MutableMap<String, Long>,
+    ): Long =
+        known.getOrPut(name.lowercase()) {
+            step(AnkiProblem.DECK_FAILED) {
+                provider.decks().firstOrNull { it.second.equals(name, ignoreCase = true) }?.first
+                    ?: provider.createDeck(name)?.takeIf { id -> provider.decks().any { it.first == id } }
+            }
         }
 
     private fun resolveNoteType(

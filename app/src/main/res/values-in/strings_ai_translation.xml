@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">Dijawab oleh: %1$s</string>
     <string name="ai_translation_test_no_key">Tidak ada kunci API tersimpan untuk penyedia ini.</string>
     <string name="ai_translation_test_effort_refused">Model ini menolak tingkat yang dipilih. Pilih Otomatis atau tingkat lain.</string>
+    <string name="ai_translation_thinking_title">Berpikir terjemahan subtitel</string>
+    <string name="ai_translation_thinking_separate">Berlaku untuk Subjudul 1 dan Subjudul 2. Obrolan punya pengaturan Berpikir sendiri di Pengaturan → Koneksi AI.</string>
+    <string name="ai_translation_thinking_high_warning">Level tinggi membuat subtitel datang terlambat dan memakai jauh lebih banyak kuota AI Anda. Disarankan Rendah atau Otomatis.</string>
+    <string name="ai_translation_thinking_high_item">Lambat, memakai banyak kuota</string>
 </resources>

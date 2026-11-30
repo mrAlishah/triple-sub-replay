@@ -26,6 +26,7 @@ Use with [fork-customizations.md](fork-customizations.md). This guide describes 
 ## Known seams to adapt first
 
 - Per-service thinking: upstream code reading `settings.thinking` should read `thinkingFor(settings.provider)`.
+- Translation thinking: upstream code that sends an effort for subtitles must take it from `AiTranslationConfig` (`choices.effort(id)`, through `aiEffortWire`), never from `thinkingFor(...)`, which is the chat's level only (2026-11-30).
 - Translation effort rules: edit `aiTranslationEffort` in `assistant/AiTranslationChoice.kt`.
 - Triple slot settings: `ui/TripleSlotSettings.kt`; `AppViewModel` only delegates.
 - Translation problem and notices: apply upstream additions to both `followGoogleTranslation` and `ThirdLineTranslation.start` where they fit.

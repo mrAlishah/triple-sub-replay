@@ -39,6 +39,7 @@ import com.kienhoang.dualsubreplay.assistant.AiEffort
 import com.kienhoang.dualsubreplay.assistant.AiProvider
 import com.kienhoang.dualsubreplay.assistant.aiAccessOption
 import com.kienhoang.dualsubreplay.assistant.aiAccessOptions
+import com.kienhoang.dualsubreplay.assistant.isHighOrMore
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptStatus
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptUiState
 import kotlinx.coroutines.flow.StateFlow
@@ -52,10 +53,12 @@ internal class AiTranslationActions(
     val test: () -> Unit,
     /** Sign-in, refresh and disconnect for ChatGPT Subscription. */
     val chatGpt: ChatGptActions,
+    /** Subtitle translation thinking: its own level, never the chat's. */
+    val selectEffort: (AiEffort) -> Unit = {},
 )
 
 internal fun AiTranslationConfig.actions(chatGpt: ChatGptActions) =
-    AiTranslationActions(state, ::selectAccess, { ensureModels() }, ::refresh, ::test, chatGpt)
+    AiTranslationActions(state, ::selectAccess, { ensureModels() }, ::refresh, ::test, chatGpt, ::selectEffort)
 
 /**
  * The AI configuration of the AI translation modes: one dropdown each for the provider, the model and the reasoning effort, the
@@ -75,6 +78,7 @@ internal fun AiConfigurationSection(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ProviderDropdown(state, actions.selectAccess)
+        ThinkingDropdown(state, actions.selectEffort)
         AiConnectionSummary(state, gpt, onOpenConnection)
         TestTranslation(state, gpt, actions)
     }
@@ -149,6 +153,77 @@ private fun ProviderDropdown(
                 modifier = Modifier.semantics { selected = option.id == state.accessId }.testTag("ai_provider_${option.id}"),
             )
         }
+    }
+}
+
+/**
+ * Settings → Captions & translation → Subtitle translation thinking: the level of the Translation AI Service for Subtitle 1 and
+ * Subtitle 2, apart from Chat thinking. Only the levels the model takes are listed; ChatGPT Subscription is Automatic only.
+ */
+@Composable
+private fun ThinkingDropdown(
+    state: AiTranslationUiState,
+    onSelect: (AiEffort) -> Unit,
+) {
+    val adjustable = !state.isChatGpt && state.effortOptions.size > 1
+    val note =
+        when {
+            state.isChatGpt -> stringResource(R.string.ai_config_effort_fixed_chatgpt)
+            !adjustable ->
+                stringResource(
+                    if (state.accessId ==
+                        AiProvider.CLAUDE.key
+                    ) {
+                        R.string.ai_config_effort_unknown_claude
+                    } else {
+                        R.string.ai_config_effort_fixed
+                    },
+                )
+            state.effort != state.savedEffort ->
+                stringResource(
+                    R.string.ai_config_effort_replaced,
+                    stringResource(state.savedEffort.labelRes),
+                )
+            state.effort.isHighOrMore -> stringResource(R.string.ai_translation_thinking_high_warning)
+            state.effort == AiEffort.AUTO && state.automaticShortensThinking -> stringResource(R.string.ai_config_effort_auto_note)
+            else -> null
+        }
+    Column(Modifier.fillMaxWidth()) {
+        DropdownField(
+            label = stringResource(R.string.ai_translation_thinking_title),
+            value = stringResource(state.effort.labelRes),
+            enabled = adjustable,
+            tag = "ai_thinking_field",
+            supporting = note,
+        ) { close ->
+            state.effortOptions.forEach { option ->
+                DropdownMenuItem(
+                    text = {
+                        Column {
+                            Text(stringResource(option.labelRes))
+                            if (option.isHighOrMore) {
+                                Text(
+                                    stringResource(R.string.ai_translation_thinking_high_item),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                        }
+                    },
+                    onClick = {
+                        close()
+                        onSelect(option)
+                    },
+                    modifier = Modifier.semantics { selected = option == state.effort }.testTag("ai_thinking_${option.key}"),
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.ai_translation_thinking_separate),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

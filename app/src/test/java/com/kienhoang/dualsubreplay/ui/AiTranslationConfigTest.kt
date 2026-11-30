@@ -287,7 +287,8 @@ class AiTranslationConfigTest {
     fun existingUsersStartOnTheAssistantsServiceWithNothingSaved() {
         assertEquals("gemini", config.state.value.accessId)
         assertFalse(chatGpt.useSubscription)
-        // The old "follow the assistant" default is frozen on first read; nothing else is saved.
+        // The old "follow the assistant" default is frozen on first read; nothing else is saved (the chat levels are frozen when
+        // the view model asks, after the open tab's profile is applied).
         assertEquals(mapOf(AI_TRANSLATION_PROVIDER_PREFERENCE to "gemini"), prefs.map)
         assertEquals(0, reloads)
     }
@@ -488,12 +489,88 @@ class AiTranslationConfigTest {
     }
 
     @Test
-    fun theThinkingLevelSetInAiAssistantDrivesTheTranslationEffort() {
-        prefs.map["ai_translation_effort_gemini"] = "minimal"
-        assertEquals(AiEffort.MINIMAL, config.current().savedEffort)
+    fun theChatThinkingLevelNoLongerMovesTheTranslationEffortOrReloadsTheVideo() {
+        assertEquals(AiEffort.AUTO, config.current().savedEffort)
         assistant = AiAssistantSettings(thinkings = mapOf(AiProvider.GEMINI to AiThinking.HIGH))
+        assertEquals(AiEffort.AUTO, config.current().savedEffort)
+        assertEquals(AiEffort.AUTO, config.current().effort)
+        assertNull(prefs.map["ai_translation_effort_gemini"])
+        assertEquals(0, reloads)
+    }
+
+    @Test
+    fun theChatLevelIsFrozenAsTheTranslationLevelOnceAndThenTranslationStandsOnItsOwn() {
+        // An install from before translation had its own level: the chat's High is what translated, so High is kept.
+        prefs.map.remove("ai_translation_efforts_frozen")
+        val choices = AiTranslationChoices(FakePrefsView(prefs)) { false }
+        choices.freezeEfforts(chatThinking = { provider -> AiThinking.HIGH.takeIf { provider == AiProvider.GEMINI } })
+        config.resetChoice()
         assertEquals(AiEffort.HIGH, config.current().savedEffort)
-        assertEquals("minimal", prefs.map["ai_translation_effort_gemini"])
+        // The chat moves on; translation does not, and nothing reloads.
+        assistant = AiAssistantSettings(thinkings = mapOf(AiProvider.GEMINI to AiThinking.LOW))
+        assertEquals(AiEffort.HIGH, config.current().savedEffort)
+        assertEquals(0, reloads)
+        // Its own pick wins over the frozen level, and the frozen one stays for tabs that have not picked.
+        config.selectEffort(AiEffort.LOW)
+        assertEquals(AiEffort.LOW, config.current().savedEffort)
+        assertEquals("high", prefs.map["ai_translation_effort_frozen_gemini"])
+    }
+
+    @Test
+    fun freezingTellsTheCallerWhichLevelsWereFrozenAndOnlyOnce() {
+        assistant =
+            AiAssistantSettings(thinkings = mapOf(AiProvider.GEMINI to AiThinking.HIGH, AiProvider.CLAUDE to AiThinking.AUTO))
+        // Only the open tab held an older level; its own key is made the frozen level, not left to win over it.
+        prefs.map["ai_translation_effort_gemini"] = "minimal"
+        val told = mutableMapOf<String, AiEffort>()
+        config.freezeEfforts { provider, level -> told[provider] = level }
+        assertEquals(mapOf("gemini" to AiEffort.HIGH, "claude" to AiEffort.AUTO), told)
+        assertEquals("high", prefs.map["ai_translation_effort_gemini"])
+        assertEquals("high", prefs.map["ai_translation_effort_frozen_gemini"])
+        assertEquals(AiEffort.HIGH, config.current().savedEffort)
+        // The next start changes nothing, whatever the chat level became.
+        assistant = AiAssistantSettings(thinkings = mapOf(AiProvider.GEMINI to AiThinking.LOW))
+        val again = mutableListOf<String>()
+        config.freezeEfforts { provider, _ -> again += provider }
+        assertEquals(emptyList<String>(), again)
+        assertEquals("high", prefs.map["ai_translation_effort_frozen_gemini"])
+    }
+
+    @Test
+    fun aServiceWhoseChatLevelWasNeverSetKeepsWhateverItHadAndFreezesNothing() {
+        assistant = AiAssistantSettings(provider = AiProvider.GEMINI)
+        prefs.map["ai_translation_effort_gemini"] = "minimal"
+        val told = mutableListOf<String>()
+        config.freezeEfforts { provider, _ -> told += provider }
+        assertEquals(emptyList<String>(), told)
+        assertEquals(AiEffort.MINIMAL, config.current().savedEffort)
+        assertNull(prefs.map["ai_translation_effort_frozen_gemini"])
+    }
+
+    @Test
+    fun theTranslationLevelIsItsOwnChoiceThatReloadsAndChangesTheCacheIdentity() {
+        addKeys()
+        val automatic = config.translationModel()!!.scope
+        config.selectEffort(AiEffort.MEDIUM)
+        assertEquals("medium", prefs.map["ai_translation_effort_gemini"])
+        assertEquals(1, reloads)
+        val medium = config.translationModel()!!.scope
+        assertTrue(medium.endsWith("@medium"))
+        assertTrue(automatic != medium)
+        // A chat change in between changes neither the scope nor the video.
+        assistant = AiAssistantSettings(thinkings = mapOf(AiProvider.GEMINI to AiThinking.HIGH))
+        assertEquals(medium, config.translationModel()!!.scope)
+        assertEquals(1, reloads)
+    }
+
+    @Test
+    fun chatGptSubscriptionStaysAutomaticOnly() {
+        signInChatGpt()
+        config.selectAccess("chatgpt")
+        assertEquals(listOf(AiEffort.AUTO), config.current().effortOptions)
+        config.selectEffort(AiEffort.HIGH)
+        assertEquals(AiEffort.AUTO, config.current().effort)
+        assertNull(prefs.map["ai_translation_effort_chatgpt"])
     }
 
     @Test

@@ -214,7 +214,8 @@
     <string name="ai_settings_key_in_use">%1$s · the assistant uses it</string>
     <string name="ai_settings_key_works">Works</string>
     <string name="ai_settings_key_ending">Key ending in %1$s</string>
-    <string name="ai_settings_thinking_title">Thinking</string>
+    <string name="ai_settings_chat_thinking_title">Chat thinking</string>
+    <string name="ai_settings_chat_thinking_note">Used for chat only. Subtitle translation has its own level in Settings → Captions &amp; translation.</string>
     <string name="ai_settings_full_access_title">Full access for the assistant</string>
     <string name="ai_settings_full_access_description">Also lets the assistant change its own AI settings, add or remove keys, change or delete saved words, and reset settings. Searches, translation changes and reloads no longer ask first.</string>
     <string name="ai_settings_full_access_warning">Removing a key and resetting settings still wait for your tap. Other changes run at once, even after the assistant reads subtitles, web pages or files, so a page could change a setting; you can undo it.</string>

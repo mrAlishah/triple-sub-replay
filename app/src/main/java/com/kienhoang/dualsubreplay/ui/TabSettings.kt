@@ -194,6 +194,23 @@ internal class TabSettingsStore(
     fun saveDefault(profile: TabSettingsProfile) = storage.write(mapOf(DEFAULT_PROFILE_KEY to encodeTabSettings(profile)))
 
     /**
+     * Sets [key] to [value] in the Default and in every saved tab profile that already holds it, in one write. A profile without
+     * the key is left alone: it still means "the factory default" (or whatever a global fallback says).
+     */
+    fun replaceWhereSet(
+        key: String,
+        value: String,
+    ) {
+        val changes = LinkedHashMap<String, String?>()
+        storage.keys().filter { it == DEFAULT_PROFILE_KEY || it.startsWith(TAB_PROFILE_PREFIX) }.forEach { stored ->
+            val profile = decodeTabSettings(storage.get(stored)) ?: return@forEach
+            if (profile.values[key] == null || profile.values[key] == value) return@forEach
+            changes[stored] = encodeTabSettings(profile.with(key, value))
+        }
+        storage.write(changes)
+    }
+
+    /**
      * Brings the stored profiles in line with the open [tabs]: a tab that is new since [previousIds] copies the Default,
      * a known tab whose profile is missing or unreadable gets [effective] when it is the open one and the Default otherwise,
      * and profiles of tabs that no longer exist go.
@@ -263,6 +280,12 @@ internal class TabSettingsController(
         }
 
     fun snapshot(): TabSettingsProfile = tabSettingsOf(preferences.all)
+
+    /** The translation level frozen for [providerKey] (see `AiTranslationChoices.freezeEfforts`) reaches the profiles that held an older one. */
+    fun replaceStoredTranslationEffort(
+        providerKey: String,
+        level: String,
+    ) = store.replaceWhereSet("ai_translation_effort_$providerKey", level)
 
     fun bootstrap(tabs: BrowserTabs) {
         store.bootstrap(tabs, snapshot())?.let(::apply)

@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s・アシスタントが使用中</string>
     <string name="ai_settings_key_works">使用可能</string>
     <string name="ai_settings_key_ending">末尾が %1$s のキー</string>
-    <string name="ai_settings_thinking_title">思考</string>
+    <string name="ai_settings_chat_thinking_title">チャットの思考</string>
+    <string name="ai_settings_chat_thinking_note">チャット専用です。字幕翻訳の思考は 設定 → 字幕と翻訳 にあります。</string>
     <string name="ai_settings_full_access_title">アシスタントにフルアクセスを許可</string>
     <string name="ai_settings_full_access_description">アシスタントが自分の AI 設定の変更、キーの追加・削除、保存した単語の変更・削除、設定のリセットもできるようになります。検索、翻訳の変更、再読み込みも確認なしで行います。</string>
     <string name="ai_settings_full_access_warning">キーの削除と設定のリセットは、引き続きタップを待ちます。ほかの変更は、アシスタントが字幕、ウェブページ、ファイルを読んだ後でもすぐに実行されるため、ページの内容で設定が変わることがあります。元に戻せます。</string>

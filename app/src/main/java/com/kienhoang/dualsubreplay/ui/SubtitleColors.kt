@@ -218,6 +218,8 @@ val RESETTABLE_SETTING_KEYS =
         com.kienhoang.dualsubreplay.update.UPDATE_REMINDERS_PREFERENCE,
     ) +
         com.kienhoang.dualsubreplay.assistant
-            .aiTranslationChoiceKeys() + STUDY_SETTING_KEYS + WORD_CARD_SECTION_KEYS + AD_SKIP_SETTING_KEYS +
+            .aiTranslationChoiceKeys() +
+        com.kienhoang.dualsubreplay.assistant
+            .aiTranslationEffortFrozenKeys() + STUDY_SETTING_KEYS + WORD_CARD_SECTION_KEYS + AD_SKIP_SETTING_KEYS +
         TRIPLE_SETTING_KEYS + YOUTUBE_TABS_SETTING_KEYS + PLAYBACK_SETTING_KEYS +
         TV_LAYOUT_SETTING_KEYS + BETA_SETTING_KEYS

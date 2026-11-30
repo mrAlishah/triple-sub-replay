@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · la usa el asistente</string>
     <string name="ai_settings_key_works">Funciona</string>
     <string name="ai_settings_key_ending">Clave que termina en %1$s</string>
-    <string name="ai_settings_thinking_title">Razonamiento</string>
+    <string name="ai_settings_chat_thinking_title">Razonamiento del chat</string>
+    <string name="ai_settings_chat_thinking_note">Solo se usa en el chat. La traducción de subtítulos tiene su propio nivel en Ajustes → Subtítulos y traducción.</string>
     <string name="ai_settings_full_access_title">Acceso total para el asistente</string>
     <string name="ai_settings_full_access_description">Permite además que el asistente cambie sus propios ajustes de IA, añada o quite claves, cambie o elimine palabras guardadas y restablezca los ajustes. Las búsquedas, los cambios de traducción y las recargas ya no piden confirmación.</string>
     <string name="ai_settings_full_access_warning">Quitar una clave y restablecer los ajustes siguen esperando a que toques. Los demás cambios se aplican al momento, incluso después de que el asistente lea subtítulos, páginas web o archivos, así que una página podría cambiar un ajuste; puedes deshacerlo.</string>

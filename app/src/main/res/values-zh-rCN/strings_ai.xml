@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · 助手正在使用</string>
     <string name="ai_settings_key_works">可用</string>
     <string name="ai_settings_key_ending">以 %1$s 结尾的密钥</string>
-    <string name="ai_settings_thinking_title">思考</string>
+    <string name="ai_settings_chat_thinking_title">聊天思考</string>
+    <string name="ai_settings_chat_thinking_note">仅用于聊天。字幕翻译在 设置 → 字幕与翻译 中有自己的级别。</string>
     <string name="ai_settings_full_access_title">给助手完全权限</string>
     <string name="ai_settings_full_access_description">助手还可以更改自己的 AI 设置、添加或删除密钥、修改或删除已保存的单词，以及重置设置。搜索、更改翻译和重新加载也不再先询问。</string>
     <string name="ai_settings_full_access_warning">删除密钥和重置设置仍需你点按确认。其他更改会立即执行，即使助手刚读取了字幕、网页或文件，因此网页内容可能会改动设置；你可以撤销。</string>

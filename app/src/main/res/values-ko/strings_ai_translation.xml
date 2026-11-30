@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">응답: %1$s</string>
     <string name="ai_translation_test_no_key">이 제공업체의 API 키가 저장되어 있지 않습니다.</string>
     <string name="ai_translation_test_effort_refused">이 모델이 선택한 강도를 거부했습니다. 자동 또는 다른 단계를 선택하세요.</string>
+    <string name="ai_translation_thinking_title">자막 번역 사고</string>
+    <string name="ai_translation_thinking_separate">자막 1과 자막 2에 적용됩니다. 채팅의 사고는 설정 → AI 연결에 있습니다.</string>
+    <string name="ai_translation_thinking_high_warning">높은 수준은 자막이 늦게 나오고 AI 사용량을 훨씬 많이 씁니다. 낮음 또는 자동을 권장합니다.</string>
+    <string name="ai_translation_thinking_high_item">느리고 사용량을 많이 씁니다</string>
 </resources>

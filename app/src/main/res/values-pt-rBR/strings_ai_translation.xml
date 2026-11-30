@@ -40,4 +40,8 @@
     <string name="ai_translation_test_origin">Respondido por: %1$s</string>
     <string name="ai_translation_test_no_key">Nenhuma chave de API salva para este provedor.</string>
     <string name="ai_translation_test_effort_refused">Este modelo recusou o esforço escolhido. Escolha Automático ou outro nível.</string>
+    <string name="ai_translation_thinking_title">Raciocínio da tradução de legendas</string>
+    <string name="ai_translation_thinking_separate">Vale para Legenda 1 e Legenda 2. O chat tem o próprio raciocínio em Configurações → Conexão de IA.</string>
+    <string name="ai_translation_thinking_high_warning">Níveis altos fazem as legendas chegarem atrasadas e gastam muito mais da sua cota de IA. Recomendamos Baixo ou Automático.</string>
+    <string name="ai_translation_thinking_high_item">Lento, gasta muito mais cota</string>
 </resources>

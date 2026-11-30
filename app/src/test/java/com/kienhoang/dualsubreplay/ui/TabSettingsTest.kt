@@ -19,6 +19,35 @@ class TabSettingsTest {
         override fun write(changes: Map<String, String?>) = changes.forEach { (k, v) -> if (v == null) data.remove(k) else data[k] = v }
     }
 
+    @Test
+    fun aFrozenTranslationLevelReachesTheDefaultAndEverySavedTabThatHeldAnOlderOne() {
+        val key = "ai_translation_effort_gemini"
+        val store = TabSettingsStore(FakeStorage())
+        store.saveDefault(TabSettingsProfile().with(key, "low"))
+        // Tabs that are not open: one with an older level, one that never picked, one already at the frozen level.
+        store.saveTab(1, TabSettingsProfile().with(key, "minimal").with("target_language", "de"))
+        store.saveTab(2, TabSettingsProfile().with("target_language", "fa"))
+        store.saveTab(3, TabSettingsProfile().with(key, "high"))
+        store.replaceWhereSet(key, "high")
+        assertEquals("high", store.defaultProfile().values[key])
+        assertEquals("high", store.profile(1)!!.values[key])
+        // Everything else a tab owns is untouched, and a tab that never picked still has no level of its own.
+        assertEquals("de", store.profile(1)!!.values["target_language"])
+        assertNull(store.profile(2)!!.values[key])
+        assertEquals("fa", store.profile(2)!!.values["target_language"])
+        assertEquals("high", store.profile(3)!!.values[key])
+    }
+
+    @Test
+    fun aFrozenLevelWritesNothingWhenNoProfileHoldsAnOlderOne() {
+        val storage = FakeStorage()
+        val store = TabSettingsStore(storage)
+        store.saveTab(1, TabSettingsProfile().with("target_language", "de"))
+        val before = storage.data.toMap()
+        store.replaceWhereSet("ai_translation_effort_claude", "medium")
+        assertEquals(before, storage.data)
+    }
+
     private class FakePrefs : SharedPreferences {
         val data = mutableMapOf<String, Any>()
 

@@ -349,6 +349,8 @@ class AppViewModel internal constructor(
         // chatGpt and aiConfig were built above from the preferences as they were before the profile was applied.
         chatGpt.reloadChoice()
         aiConfig.reloadChoice()
+        // Once: translation keeps the level the chat's Thinking gave it; saved tab profiles with an older level follow.
+        aiConfig.freezeEfforts { provider, level -> tabSettings.replaceStoredTranslationEffort(provider, level.key) }
     }
     private val videoPositions = VideoPositionStore.get(application)
 

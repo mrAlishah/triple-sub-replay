@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · usada pelo assistente</string>
     <string name="ai_settings_key_works">Funciona</string>
     <string name="ai_settings_key_ending">Chave terminada em %1$s</string>
-    <string name="ai_settings_thinking_title">Raciocínio</string>
+    <string name="ai_settings_chat_thinking_title">Raciocínio do chat</string>
+    <string name="ai_settings_chat_thinking_note">Usado só no chat. A tradução de legendas tem o próprio nível em Configurações → Legendas e tradução.</string>
     <string name="ai_settings_full_access_title">Acesso total para o assistente</string>
     <string name="ai_settings_full_access_description">Permite também que o assistente mude as próprias configurações de IA, adicione ou remova chaves, altere ou exclua palavras salvas e redefina as configurações. Buscas, mudanças de tradução e recarregamentos não pedem mais confirmação.</string>
     <string name="ai_settings_full_access_warning">Remover uma chave e redefinir as configurações ainda esperam seu toque. As outras mudanças acontecem na hora, mesmo depois que o assistente lê legendas, páginas da web ou arquivos, então uma página poderia mudar uma configuração; você pode desfazer.</string>

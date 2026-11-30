@@ -208,7 +208,8 @@
     <string name="ai_settings_key_in_use">%1$s · köməkçi istifadə edir</string>
     <string name="ai_settings_key_works">İşləyir</string>
     <string name="ai_settings_key_ending">Sonu %1$s olan açar</string>
-    <string name="ai_settings_thinking_title">Düşünmə</string>
+    <string name="ai_settings_chat_thinking_title">Söhbətin düşünməsi</string>
+    <string name="ai_settings_chat_thinking_note">Yalnız söhbət üçün. Altyazı tərcüməsinin öz səviyyəsi Ayarlar → Altyazılar və tərcümə bölməsindədir.</string>
     <string name="ai_settings_full_access_title">Köməkçi üçün tam giriş</string>
     <string name="ai_settings_full_access_description">Köməkçiyə öz Sİ ayarlarını dəyişməyə, açar əlavə etməyə və ya silməyə, saxlanmış sözləri dəyişməyə və ya silməyə və ayarları sıfırlamağa da icazə verir. Axtarışlar, tərcümə dəyişiklikləri və yenidən yükləmələr artıq əvvəlcə soruşmur.</string>
     <string name="ai_settings_full_access_warning">Açarın silinməsi və ayarların sıfırlanması yenə toxunuşunuzu gözləyir. Digər dəyişikliklər, hətta köməkçi altyazıları, veb səhifələri və ya faylları oxuduqdan sonra da dərhal icra olunur, yəni hansısa səhifə ayarı dəyişə bilər; onu geri ala bilərsiniz.</string>

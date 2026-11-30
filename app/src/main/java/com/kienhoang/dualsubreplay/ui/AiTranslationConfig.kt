@@ -19,7 +19,6 @@ import com.kienhoang.dualsubreplay.assistant.aiEffortOptions
 import com.kienhoang.dualsubreplay.assistant.aiEffortWire
 import com.kienhoang.dualsubreplay.assistant.aiModelCanChat
 import com.kienhoang.dualsubreplay.assistant.aiTranslationModelChoice
-import com.kienhoang.dualsubreplay.assistant.aiTranslationSavedEffort
 import com.kienhoang.dualsubreplay.assistant.effectiveAiEffort
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptStatus
 import com.kienhoang.dualsubreplay.chatgpt.ChatGptSubscription
@@ -228,8 +227,8 @@ internal class AiTranslationConfig(
     }
 
     /**
-     * The model or thinking level of the translation service was changed in Settings → AI Assistant: read the state again and
-     * translate the playing video with what is in force now.
+     * The model of the translation service was changed in Settings → AI Connection: read the state again and translate the playing
+     * video with what is in force now. The chat's Thinking never comes here: translation has its own level ([selectEffort]).
      */
     fun settingsChanged() {
         testJob?.cancel()
@@ -270,6 +269,16 @@ internal class AiTranslationConfig(
         } else {
             buildKeyed(provider, current.model, current.effort, true)
         }
+    }
+
+    /**
+     * Once, on the first start after translation got its own level: translation keeps the level the chat's Thinking gave it, then
+     * stands on its own. [onFrozen] lets saved tab profiles that hold an older level follow. Call after the open tab's profile is
+     * applied, so the open tab's own level is the one seen here.
+     */
+    fun freezeEfforts(onFrozen: (providerKey: String, level: AiEffort) -> Unit = { _, _ -> }) {
+        choices.freezeEfforts({ provider -> assistant().thinkings[provider] }, onFrozen)
+        reloadChoice()
     }
 
     /** After "Reset all settings": the choices are gone, so the state starts again from the assistant's service. */
@@ -359,7 +368,7 @@ internal class AiTranslationConfig(
             } else {
                 (listOf(model) + provider.suggestedModels).filter(String::isNotBlank).distinct().map { AiModelChoice(it, it) }
             }
-        val savedEffort = aiTranslationSavedEffort(settings.thinkings[provider], choices.effort(id))
+        val savedEffort = choices.effort(id)
         // Until the model list is read, a saved Claude level is trusted, so after a restart the video keeps translating with the
         // level the user chose; the list corrects it once it is known.
         val levels =

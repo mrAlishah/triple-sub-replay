@@ -597,8 +597,10 @@ internal class AiSubtitleTranslator(
         var done = 0
         try {
             aiBatches(mine).forEach { batch ->
-                done += requests.withLock { forceNow(model, sourceLanguageCode to targetLanguageCode, source to target, batch) }
-                onProgress(done, mine.size)
+                forceBatch(model, sourceLanguageCode to targetLanguageCode, source to target, batch) { replaced ->
+                    done += replaced
+                    onProgress(done, mine.size)
+                }
             }
         } finally {
             forcing -= keys.toSet()
@@ -607,11 +609,37 @@ internal class AiSubtitleTranslator(
         return done
     }
 
+    /**
+     * One batch of a forced refresh. A request for several sentences that timed out before any usable reply is
+     * asked again at once as its first half and then its second half, like [translateNow] does for the playing
+     * window; each half is asked once and never split again, so a batch costs at most three requests. [onReplaced]
+     * gets the sentences each committed request replaced, so a failure of the second half still reports the first.
+     * Other errors (a key refused, a quota, an unreadable reply) are never taken for a timeout and are thrown at once.
+     */
+    private suspend fun forceBatch(
+        model: AiTranslationModel,
+        languages: Pair<String, String>,
+        scoped: Pair<String, String>,
+        batch: List<AiSentence>,
+        halveOnTimeout: Boolean = true,
+        onReplaced: (Int) -> Unit,
+    ) {
+        try {
+            onReplaced(requests.withLock { forceNow(model, languages, scoped, batch, halveOnTimeout) })
+        } catch (error: IOException) {
+            if (!halveOnTimeout || batch.size < 2 || !isTimeout(error)) throw error
+            val half = (batch.size + 1) / 2
+            forceBatch(model, languages, scoped, batch.take(half), halveOnTimeout = false, onReplaced = onReplaced)
+            forceBatch(model, languages, scoped, batch.drop(half), halveOnTimeout = false, onReplaced = onReplaced)
+        }
+    }
+
     private suspend fun forceNow(
         model: AiTranslationModel,
         languages: Pair<String, String>,
         scoped: Pair<String, String>,
         batch: List<AiSentence>,
+        halveOnTimeout: Boolean = false,
     ): Int {
         val (source, target) = scoped
         val contextKey = "$source>$target"
@@ -636,7 +664,8 @@ internal class AiSubtitleTranslator(
                     aiTranslationRequest(recent[contextKey].orEmpty(), batch),
                 )
             } catch (error: IOException) {
-                restUntil = now() + AI_FAILURE_REST_MS
+                // A timeout that is asked again as halves does not rest the AI, as in translateNow.
+                if (!(halveOnTimeout && batch.size > 1 && isTimeout(error))) restUntil = now() + AI_FAILURE_REST_MS
                 note(
                     TranslationEventKind.AI_FAILED,
                     0,

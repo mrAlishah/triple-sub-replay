@@ -365,6 +365,54 @@ class ForceRetranslateTest {
         }
 
     @Test
+    fun aRefreshWhoseSecondHalfFailsReportsTheFirstHalfAndKeepsTheOldRest() =
+        runBlocking {
+            val env = Env()
+            val seed = Ai()
+            val texts = List(4) { "Satz $it." }
+            env.translator.translateAll(seed, "de", "en", texts)
+            val calls =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            // The whole batch times out, its first half answers, its second half times out again.
+            val model =
+                object : AiTranslationModel {
+                    override val scope = seed.scope
+
+                    override suspend fun ask(
+                        system: String,
+                        user: String,
+                        onText: (String) -> Unit,
+                    ): String {
+                        if (calls.incrementAndGet() != 2) throw java.io.InterruptedIOException("timeout")
+                        val sentences = JSONObject(user).getJSONArray("sentences")
+                        val out = JSONArray()
+                        for (i in 0 until sentences.length()) {
+                            val s = sentences.getJSONObject(i)
+                            val row = "v2:" + s.getJSONArray("rows").getString(0)
+                            out.put(JSONObject().put("id", s.getInt("id")).put("rows", JSONArray(listOf(row))))
+                        }
+                        return JSONObject().put("sentences", out).toString()
+                    }
+                }
+            val refresher = TranslationRefresher(env.translator, env.diagnostics, scope)
+            val target = RefreshContext(mapOf(SubtitleSlot.SECOND to RefreshTarget(model, "de", "en")), { texts }, { true })
+            refresher.start(target, setOf(SubtitleSlot.SECOND), RefreshScope.VIDEO)
+            val done = RefreshState().untilIdle(refresher)
+            assertEquals("InterruptedIOException", done.failed[SubtitleSlot.SECOND])
+            assertEquals(3, calls.get())
+            assertEquals("v2:Satz 0.", env.translator.cachedTranslation(model, "de", "en", "Satz 0."))
+            assertEquals("v2:Satz 1.", env.translator.cachedTranslation(model, "de", "en", "Satz 1."))
+            assertEquals("v1:Satz 2.", env.translator.cachedTranslation(model, "de", "en", "Satz 2."))
+            assertEquals("v1:Satz 3.", env.translator.cachedTranslation(model, "de", "en", "Satz 3."))
+            val events =
+                env.diagnostics.events.value
+                    .filter { it.kind == TranslationEventKind.REFRESH_SUCCEEDED || it.kind == TranslationEventKind.REFRESH_FAILED }
+            assertEquals(listOf(TranslationEventKind.REFRESH_SUCCEEDED, TranslationEventKind.REFRESH_FAILED), events.map { it.kind })
+            assertEquals(2, events.first().count)
+        }
+
+    @Test
     fun cancellingMidRequestChangesNothing() =
         runBlocking {
             val env = Env()

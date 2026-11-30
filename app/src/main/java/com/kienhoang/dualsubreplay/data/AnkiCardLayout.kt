@@ -122,6 +122,8 @@ internal data class CardOptions(
     val readAloud: CardReadAloud = CardReadAloud.NONE,
     /** Where the card shows the sentence's translation; a Meaning front always shows it as its question. */
     val translation: CardPlace = CardPlace.BACK,
+    /** AnkiDroid only: new cards go to a `TripleSub Replay::<name>` subdeck instead of the one deck (see [ankiDeckName]). */
+    val subdecks: Boolean = false,
 ) {
     val wordAudio: Boolean get() = wordSound != CardPlace.OFF
     val sentenceAudio: Boolean get() = sentenceSound != CardPlace.OFF

@@ -178,6 +178,11 @@
     <string name="study_saved_word_video_example_description">Words you save can replay their line from the video in Practice. You can change it for each word there.</string>
     <string name="study_send_on_save_title">Also send saved words</string>
     <string name="study_send_on_save_description">Save to Practice on the word card also sends the word to %1$s.</string>
+    <string name="study_anki_deck_title">AnkiDroid deck organization</string>
+    <string name="study_anki_deck_single">Single deck</string>
+    <string name="study_anki_deck_subdecks">Subdecks</string>
+    <string name="study_anki_deck_single_description">Every card goes to the %1$s deck.</string>
+    <string name="study_anki_deck_subdecks_description">New cards go to a subdeck of %1$s, named after the Practice deck, or after the word’s language if it has none (for example %1$s::German). Cards already in Anki are not moved.</string>
     <string name="study_sending_to_anki">Sending…</string>
     <string name="study_repeat_pause_title">Pause between repeats</string>
     <string name="study_repeat_pause_description">After each play of the line, the video waits so you can say it aloud (shadowing). Press play to go on sooner.</string>

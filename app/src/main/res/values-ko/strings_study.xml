@@ -170,6 +170,11 @@
     <string name="study_saved_word_video_example_description">저장한 단어는 연습에서 동영상의 해당 줄을 다시 재생할 수 있어요. 단어마다 연습에서 바꿀 수 있어요.</string>
     <string name="study_send_on_save_title">저장한 단어도 보내기</string>
     <string name="study_send_on_save_description">단어 카드에서 연습에 저장하면 단어를 %1$s로도 보내요.</string>
+    <string name="study_anki_deck_title">AnkiDroid 덱 구성</string>
+    <string name="study_anki_deck_single">단일 덱</string>
+    <string name="study_anki_deck_subdecks">하위 덱</string>
+    <string name="study_anki_deck_single_description">모든 카드가 %1$s 덱에 들어갑니다.</string>
+    <string name="study_anki_deck_subdecks_description">새 카드는 %1$s의 하위 덱으로 들어갑니다. 이름은 연습 덱 이름이고, 없으면 단어의 언어입니다(예: %1$s::German). Anki에 이미 있는 카드는 옮기지 않습니다.</string>
     <string name="study_sending_to_anki">보내는 중…</string>
     <string name="study_repeat_pause_title">반복 사이에 일시 정지</string>
     <string name="study_repeat_pause_description">줄을 한 번 재생할 때마다 동영상이 멈춰서 소리 내어 따라 말할 수 있습니다(섀도잉). 재생을 누르면 더 빨리 이어집니다.</string>

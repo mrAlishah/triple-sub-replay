@@ -170,6 +170,11 @@
     <string name="study_saved_word_video_example_description">Kata yang Anda simpan bisa memutar ulang barisnya dari video di Latihan. Anda bisa mengubahnya untuk tiap kata di sana.</string>
     <string name="study_send_on_save_title">Kirim juga kata yang disimpan</string>
     <string name="study_send_on_save_description">Simpan ke Latihan di kartu kata juga mengirim kata ke %1$s.</string>
+    <string name="study_anki_deck_title">Pengaturan dek AnkiDroid</string>
+    <string name="study_anki_deck_single">Satu dek</string>
+    <string name="study_anki_deck_subdecks">Subdek</string>
+    <string name="study_anki_deck_single_description">Semua kartu masuk ke dek %1$s.</string>
+    <string name="study_anki_deck_subdecks_description">Kartu baru masuk ke subdek %1$s yang dinamai sesuai dek Latihan, atau bahasa kata jika tidak ada (misalnya %1$s::German). Kartu yang sudah ada di Anki tidak dipindahkan.</string>
     <string name="study_sending_to_anki">Mengirim…</string>
     <string name="study_repeat_pause_title">Jeda di antara pengulangan</string>
     <string name="study_repeat_pause_description">Setelah baris diputar setiap kali, video menunggu agar Anda bisa mengucapkannya (shadowing). Tekan putar untuk lanjut lebih cepat.</string>

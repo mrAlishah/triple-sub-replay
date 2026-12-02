@@ -48,6 +48,8 @@ data class DualSubUiState(
      * fullscreen until the bubble is tapped; kept in memory only, so closing the app resets it.
      */
     val subtitlesClosedByUser: Boolean = false,
+    /** The box on the video is hidden (its CC bubble brings it back); per tab, never touches the panel or the lines. */
+    val overlayHidden: Boolean = false,
     val sourcePreference: String = "auto",
     val targetLanguage: String = DEFAULT_SECOND_LANGUAGE,
     /** Recent "Translate to" picks, newest first; see [recentLanguagesToShow]. */

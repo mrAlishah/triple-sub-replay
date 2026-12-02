@@ -476,6 +476,7 @@ class AppViewModel internal constructor(
                     ),
                 slotFontScale = storedSlotFontScale(preferences),
                 slotAlignment = storedSlotAlignment(preferences),
+                overlayHidden = preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, false),
             ),
         )
     val state: StateFlow<DualSubUiState> = _state.asStateFlow()
@@ -1827,6 +1828,7 @@ class AppViewModel internal constructor(
                 subtitleOrder = DEFAULT_SUBTITLE_ORDER,
                 slotFontScale = SlotFontScale(),
                 slotAlignment = SlotAlignment(),
+                overlayHidden = false,
             )
         }
         _state.value.activeVideoId?.let { loadVideo(it, showPanel = _state.value.subtitlePanelVisible) }
@@ -2013,8 +2015,17 @@ class AppViewModel internal constructor(
     fun closeSubtitles() = _state.update { it.copy(subtitlesClosedByUser = true, subtitlePanelVisible = false) }
 
     /** The person asked for the subtitles again (the bubble, a mode pick); [showPanel] is false while an overlay shows them. */
-    fun reopenSubtitles(showPanel: Boolean = true) =
+    fun reopenSubtitles(showPanel: Boolean = true) {
+        setOverlayHidden(false)
         _state.update { it.copy(subtitlesClosedByUser = false, subtitlePanelVisible = showPanel) }
+    }
+
+    /** Hides or shows only the box on the video, for the open tab; no seek, reload, translation or panel change. */
+    fun setOverlayHidden(hidden: Boolean) {
+        if (_state.value.overlayHidden == hidden) return
+        preferences.edit().putBoolean(OVERLAY_HIDDEN_PREFERENCE, hidden).apply()
+        _state.update { it.copy(overlayHidden = hidden) }
+    }
 
     private fun openVideo(videoId: String) {
         if (_state.value.activeVideoId == videoId) return

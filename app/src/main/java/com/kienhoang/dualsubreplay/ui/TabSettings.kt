@@ -68,6 +68,7 @@ private val TAB_SETTING_KINDS: Map<String, Kind> =
             CUSTOM_SUBTITLE_COLORS_ENABLED_PREFERENCE,
             LOCK_OVERLAY_TO_VIDEO_PREFERENCE,
             "landscape_split_enabled",
+            OVERLAY_HIDDEN_PREFERENCE,
             NATURAL_SUBTITLES_PREFERENCE,
             HIDE_SOUND_CUES_PREFERENCE,
             SHOW_TRANSLATION_SOURCE_PREFERENCE,
@@ -396,6 +397,7 @@ internal fun DualSubUiState.withTabSettings(preferences: SharedPreferences): Dua
         subtitleOrder = storedSubtitleOrder(preferences.getString(SUBTITLE_ORDER_PREFERENCE, null), position),
         slotFontScale = storedSlotFontScale(preferences),
         slotAlignment = storedSlotAlignment(preferences),
+        overlayHidden = preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, false),
         originalColorKey =
             storedSubtitleColorKey(
                 preferences.getString(SUBTITLE_ORIGINAL_COLOR_PREFERENCE, null),

@@ -180,6 +180,7 @@ class SubtitleWordHighlightTest {
                 "target_language",
                 THIRD_LANGUAGE_PREFERENCE,
                 FULLSCREEN_FONT_SCALE_PREFERENCE,
+                OVERLAY_HIDDEN_PREFERENCE,
                 "landscape_split_enabled",
                 PLAYER_EXPERIENCE_MODE_PREFERENCE,
                 AUTO_OVERLAY_FULLSCREEN_PREFERENCE,

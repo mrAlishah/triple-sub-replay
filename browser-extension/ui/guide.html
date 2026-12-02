@@ -2,9 +2,10 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DualSub Replay · Guide</title>
+<title>TripleSub Replay · Guide</title>
 <link rel="icon" href="../icons/icon32.png">
 <link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="nav.css">
 <style>
   main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
   h1 { margin: 8px 0 4px; font-size: 26px; }
@@ -29,19 +30,41 @@
   kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--card-hi); font-size: 12px; }
 </style>
 <main>
-  <h1><img src="../icons/icon128.png" alt="" width="40" height="40"> DualSub Replay guide</h1>
-  <p class="lead">Learn a language with YouTube: two subtitle lines, replay any sentence, and help with every word.</p>
+  <h1><img src="../icons/icon128.png" alt="" width="40" height="40"> TripleSub Replay guide</h1>
+  <p class="lead">Learn a language with YouTube: the original and up to two translations, replay any sentence, and help with every word.</p>
 
   <h2>1. Watch</h2>
   <ol class="steps">
-    <li>Open a YouTube video that has captions. DualSub Replay turns captions on by itself and shows the sentences at the top of the right column.</li>
+    <li>Open a YouTube video that has captions. TripleSub Replay turns captions on by itself and shows the sentences at the top of the right column.</li>
     <li>Click a sentence (in the list or over the video) to hear it again from its start.</li>
     <li>Click a word for its card: meaning, part of speech, pronunciation and, for English, its dictionary form, level and grammar. Click a second word in the same sentence to select the phrase between them.</li>
-    <li><b>Save to vocabulary</b> keeps the word with its sentence. Practice it from the DualSub Replay menu → <b>Saved words &amp; practice</b>.</li>
+    <li><b>Save to vocabulary</b> keeps the word with its sentence. Practice it from the TripleSub Replay menu → <b>Saved words &amp; practice</b>.</li>
   </ol>
-  <p class="lead">Tip: pin DualSub Replay so its menu is one click away: the puzzle piece 🧩 at the top right of Chrome → the pin 📌 next to DualSub Replay.</p>
+  <p class="lead">Tip: pin TripleSub Replay so its menu is one click away: the puzzle piece 🧩 at the top right of Chrome → the pin 📌 next to TripleSub Replay.</p>
 
-  <h2>2. Better translation with AI</h2>
+  <h2 id="lines">2. Subtitle lines and how they look</h2>
+  <p>There are three lines: the <b>Original</b>, <b>Subtitle 1</b> and <b>Subtitle 2</b>. Subtitle 1 and Subtitle 2 are two translations of the original, each in its own language, so you can read your language and a second one (or a related one) at the same time. Subtitle 2 is off until you turn it on.</p>
+  <ol class="steps">
+    <li>Open <a href="options.html#languages">Languages</a> (or press the gear on the subtitles). Each line has its own section: show or hide it, its language, text direction (auto, left to right, right to left), alignment, font size, and its place in the order.</li>
+    <li>Changes apply at once to the subtitles over the video, in fullscreen and in the list. Nothing is translated again unless a language changes, and a language already translated is kept.</li>
+    <li>Click a word in any line for its card. A word of a translation is explained in the video's language.</li>
+  </ol>
+  <h2 id="overlay">The subtitle box over the video</h2>
+  <p>Drag the box with the mouse to put it where you like: normal mode and fullscreen each remember their own place, and the box always stays inside the video. A click on a word or a button never moves it. The ⤺ button (shown once you moved it) puts it back, and so does <a href="options.html#appearance">Appearance</a> ▸ Reset overlay position. The ✕ button hides the box; a small CC button on the video brings it back. Hiding the box does not touch the list beside the video, the translations or the video itself.</p>
+  <h2 id="sizes">Font sizes</h2>
+  <p>In <a href="options.html#appearance">Appearance</a> each of the three lines has its own size over the video (also used in fullscreen) and its own size in the list beside the video, in steps of 5%. Changing a size never translates anything again.</p>
+  <h2 id="play">Play and Pause</h2>
+  <p>Each line in the list beside the video has its own round button, as on the Android app: <b>▶</b> plays from that line, and <b>⏸</b> (shown on the line that is playing) pauses. Clicking the text of a line, or the subtitles over the video, does nothing to the video; clicking a word opens its card. YouTube's own controls are untouched.</p>
+  <h2 id="source-title">The source title of a video</h2>
+  <p>Under the language line at the top of the list beside the video there is a small field with the video's title: the title saved words keep as their source. Type another title and press <b>Enter</b> (or ✓) to keep it; <b>Esc</b> undoes what you typed; ↺ goes back to the video's own title. A title is kept for that video only, also after you reload the page or restart the browser, and it is given to the words already saved from that video, so the Source menu on the Saved words page, Practice, the exports and Send to Anki all show it. Nothing else of a word changes, and the video, its page title and its playback are not touched. Keys typed in the field never reach YouTube's shortcuts. Notes: a title typed here is also used when the same video is opened later; a note already sent to Anki keeps the title it was sent with.</p>
+  <h2 id="german">German</h2>
+  <p>Words of the Original line are coloured by their part of speech in context (English and German); Subtitle 1 and Subtitle 2 keep their plain color, but their words are still clickable and open the same cards. Click a word for its dictionary form, tense and person, noun gender, plural and case, what the word does in its sentence, the grammar points of the line (A1 to B2), and the conjugation tables of a verb. All of it is computed in your browser from data bundled with the extension; nothing is sent anywhere.</p>
+  <h2 id="vocabulary">Saved words, export and Anki</h2>
+  <p>A saved word keeps its own language, the meaning in Subtitle 1's language and in every other subtitle language that is on, the sentence and each of its translations (Subtitle 1 and Subtitle 2), your notes, the video, its title and the time. The <b>Source</b> menu on the Saved words page limits the list, Practice, the export and Send to Anki to one video (two videos with one title are told apart by their id; words saved without a video are found by their title, or under Unknown source). Saving it again keeps what was saved before and adds what is new. <b>Export backup</b> and <b>Export for Anki</b> use the Android app's formats, including Subtitle 2; <b>Import</b> reads both, and older files too. <b>Send to Anki</b> (the card or the saved words page) adds notes in the <b>TripleSub Replay v5</b> note type through AnkiConnect: Anki must be open with the AnkiConnect add-on. Your other decks and note types are never changed, and a word already sent is not sent twice. The word's voice, the sentence clip and the picture are not made in the browser.</p>
+  <h2>Persian text</h2>
+  <p>Persian subtitles, the list, the word card, saved words and Practice use <b>Vazirmatn</b>, which comes with the extension (no download). In <a href="options.html#appearance">Appearance</a> you can choose Tahoma instead (the one installed on your computer; Vazirmatn is used when there is none) or the system font. YouTube's own text is never changed.</p>
+
+  <h2 id="ai">3. Better translation with AI</h2>
   <p>Google translates each sentence on its own. AI translation reads the sentences around it too, as the Android app does, so the translation is natural and follows the speaker. It uses your own key from one of these services:</p>
   <div class="services" id="services"></div>
   <div class="panel">
@@ -51,19 +74,35 @@
       <button class="primary" id="save">Save and turn on AI translation</button>
     </div>
     <p id="result" class="lead"></p>
-    <p class="lead">Your key stays in this browser (unencrypted in your Chrome profile) and is sent only to the service you picked. You can change it any time in the DualSub Replay menu.</p>
+    <p class="lead">Your key stays in this browser (unencrypted in your Chrome profile) and is sent only to the service you picked. You can change it any time in the TripleSub Replay menu.</p>
   </div>
   <p class="lead">After saving, reload the YouTube video. The panel's status line shows <b>AI translating…</b>, then <b>AI translation</b>. Google's lines show until each AI line arrives, and sentences already translated are kept, so reopening a video costs nothing.</p>
 
-  <h2>3. When AI translation fails</h2>
+  <h2>4. When AI translation fails</h2>
   <p class="lead">The panel's status line says what happened; Google's translation stays meanwhile.</p>
   <table>
     <tr><td>HTTP 401 / 400: invalid API key</td><td>The key does not belong to the service you picked. Keys start with: Gemini <kbd>AIza</kbd>, OpenAI <kbd>sk-</kbd>, Claude <kbd>sk-ant-</kbd>, OpenRouter <kbd>sk-or-</kbd>.</td></tr>
-    <tr><td>HTTP 503: high demand</td><td>The service is busy. DualSub Replay asks again after 1 and 3 seconds, then every 30 seconds by itself. If it happens a lot with Gemini, type <kbd>gemini-2.5-flash</kbd> in the menu's Model field.</td></tr>
+    <tr><td>HTTP 503: high demand</td><td>The service is busy. TripleSub Replay asks again after 1 and 3 seconds, then every 30 seconds by itself. If it happens a lot with Gemini, type <kbd>gemini-2.5-flash</kbd> in the menu's Model field.</td></tr>
     <tr><td>HTTP 429: quota, credit or billing</td><td>The key's free daily limit is used up (it resets the next day), or a paid service needs credit.</td></tr>
     <tr><td>could not be reached</td><td>Your connection cannot reach the service. If you use a VPN or proxy, it has to cover the service's address too.</td></tr>
   </table>
+
+  <h2 id="chatgpt">5. ChatGPT Subscription</h2>
+  <p>The Android app can translate with your ChatGPT plan. The browser extension cannot yet: OpenAI's sign-in for open-source apps sends you back to a small local address (<kbd>http://127.0.0.1:&lt;port&gt;/auth/callback</kbd>) where the app must be listening, and a Chrome extension is not allowed to listen on a port. Cookies from the ChatGPT website or private endpoints are never used. The supported ways forward are an official redirect for extensions from OpenAI or a small helper app on your computer, and neither is added without your approval. Until then use a key from one of the services above.</p>
+
+  <h2>6. Troubleshooting</h2>
+  <table>
+    <tr><td>Subtitle 2 shows nothing</td><td>Turn it on in <a href="options.html#languages">Languages</a> and pick a language. A line whose language is the video's own language shows nothing, because there is nothing to translate.</td></tr>
+    <tr><td>A line is on the wrong side or in the wrong order</td><td>Check Text direction and Alignment of that line in Languages, and use Move up or Move down to change the order. Auto follows the text.</td></tr>
+    <tr><td>A line reads in the wrong direction</td><td>Set Text direction of that line to Right to left (or Left to right) in Languages. Auto follows the first letter of the line.</td></tr>
+    <tr><td>Send to Anki says Anki is not reachable</td><td>Open Anki with the AnkiConnect add-on installed (it listens on 127.0.0.1:8765). The first time, accept its permission question.</td></tr>
+    <tr><td>Persian text looks plain or the letters are apart</td><td>Choose Vazirmatn in Appearance. Tahoma only works when it is installed on your computer.</td></tr>
+    <tr><td>The subtitles do not appear</td><td>Reload the YouTube tab after installing or updating the extension; the video must have captions.</td></tr>
+  </table>
 </main>
+<script src="../data/slots.js"></script>
+<script src="../data/nav.js"></script>
 <script src="../translation/ai.js"></script>
+<script src="nav.js"></script>
 <script src="guide.js"></script>
 </html>

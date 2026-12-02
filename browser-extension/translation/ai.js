@@ -152,6 +152,10 @@ function parseAiReply(reply, sentences) {
   });
 }
 
+// The storage key of one cached sentence (prompt version, service, model, source and target language, text): two target languages
+// of the same sentence, or two models, never share an entry.
+const aiCacheKey = (service, model, source, target, text) => `aic:${AI_PROMPT_VERSION}|${service}|${model}|${source}|${target}|${text}`;
+
 // ---- Cache size ----
 // AI answers are cached in storage.local ("aic:" sentences, "ais:" split chunks) as { t: write time, v: value };
 // entries from before the time was kept are plain values and count as the oldest.
@@ -304,4 +308,4 @@ function segmentLines(sentences, words, endTime) {
   });
 }
 
-globalThis.DualSub = Object.assign(globalThis.DualSub || {}, { AI_SERVICES, cacheValue, aiCacheToDrop, AI_REQUESTS_PER_MINUTE, aiPacerWait, AI_PROMPT_VERSION, AI_SEGMENT_VERSION, AI_SEGMENT_SCHEMA, AI_CONTEXT_SENTENCES, languageName, captionWords, isUnpunctuated, wordChunks, aiSegmentPrompt, aiSegmentRequest, parseSegmentReply, segmentLines, AI_JSON_SCHEMA, aiSystemPrompt, aiRequest, aiBatches, parseAiReply });
+globalThis.DualSub = Object.assign(globalThis.DualSub || {}, { AI_SERVICES, aiCacheKey, cacheValue, aiCacheToDrop, AI_REQUESTS_PER_MINUTE, aiPacerWait, AI_PROMPT_VERSION, AI_SEGMENT_VERSION, AI_SEGMENT_SCHEMA, AI_CONTEXT_SENTENCES, languageName, captionWords, isUnpunctuated, wordChunks, aiSegmentPrompt, aiSegmentRequest, parseSegmentReply, segmentLines, AI_JSON_SCHEMA, aiSystemPrompt, aiRequest, aiBatches, parseAiReply });

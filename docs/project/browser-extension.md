@@ -151,3 +151,50 @@ the optional `notes`, `base`, `ipa` and `level`. Export and import use Android's
 ([spec](../specs/2026-11-21-browser-extension-word-card-and-practice-parity.md)), so words move between the phone and the browser. Practice shows due words, oldest first, and
 uses Android's intervals: Again 10 min; Hard, Good and Easy 1, 3 and 7 days for a new word, otherwise ×1.2, ×2 and
 ×3 of the last interval, capped at 10 years.
+
+## Subtitle slots, appearance and pages (TripleSub Replay)
+
+- `data/slots.js` (pure, tested) holds the slot model: Original, Subtitle 1 (`second`) and Subtitle 2 (`third`), settings keyed by slot,
+  order separate. Stored in `chrome.storage.sync` as `slots`; `target` is mirrored from Subtitle 1 so older readers work. A new
+  install has Subtitle 2 off; an existing `target` becomes Subtitle 1's language on first read (no write needed).
+- Every shown translation language is translated from the Original, once per language (identical languages share one request, the
+  caption language none). The AI sentence split runs once; other languages are then translated from the final sentences, so all slots
+  share boundaries and times. `jobBoard` drops stale answers after a video, track, translator or language change. The AI cache key
+  contains service, model, source and target language (`aiCacheKey`).
+- Appearance (direction, alignment, size, order) is applied from the stored settings without translating again.
+- Persian: bundled `fonts/Vazirmatn-wght.woff2`, private family `DualSub Vazirmatn`; `:lang(fa)` rules are scoped to extension elements.
+  `web_accessible_resources` gains only this font. No new permission.
+- Pages: `ui/options.html` (hash sections settings, languages, appearance, ai), `saved-words.html` (`#practice`), `guide.html`, and a compact
+  popup. Routes come from `data/nav.js` through `chrome.runtime.getURL`; the extension id is never written.
+- ChatGPT Subscription: not implemented; blocker and options in `docs/specs/2026-11-30-chrome-extension-triplesub.md`.
+
+## Overlay, sizes, German and saved words (TripleSub Replay, second pass)
+
+- **Persian RTL.** A slot always carries `dir` (auto, ltr or rtl) and `unicode-bidi: isolate`, so its words are ordered as one paragraph; word spans are
+  plain inline text (a `plaintext` isolate on each word made every word its own paragraph and kept the words in left-to-right order). Direction
+  and `text-align` are independent. Strings are never reversed by hand.
+- **Overlay** (`data/overlay.js`, sync key `overlay`): `hidden` and a position per mode (`normal`, `fullscreen`) as the box's centre in fractions
+  of the player, clamped so the box stays inside it. Dragging listens on the document (the pointer leaves a small box on the first move) and a
+  press on a word, button or link is never a drag. Nothing here translates or reloads.
+- **Sizes.** `slots.<id>.size` is the video overlay (and fullscreen); `slots.<id>.panelSize` is the list beside the video. A stored `size` without
+  `panelSize` makes the panel size equal to it, so nothing changes for an existing user.
+- **German** (`data/german.js`, `german-role.js`, `german-grammar.js`, `german-card.js`, `german-text.js`): ports of the Android app's
+  `German*.kt` and its OpenNLP model use. The service worker loads `de-pos.model`, `de-verbs.txt` and `de-words.txt` on the first German line
+  (`learnerLines`, `germanWord`). German words are cut where the tagger cuts them (`DualSub.tokens(text, 'de')`). Any slot in English or German is
+  tagged with its own text (`line.an[lang]`); an answer applies only to the text it was asked about. Data tools: `tools/german/build_extension_german_data.py`
+  (model and word lists) and `build_extension_german_text.py` (the Android English strings). Tests run the Android golden files and evaluation corpora.
+- **Saved words** keep the Android semantics through `DualSub.androidWord` (internal name in brackets): `meaning` [`translation`], `meanings`
+  [`meaningTexts`; the dictionary list stays `meanings` here], `sentenceTranslations`, `personalNotes` [`notes`], `reading`, `deck`, `translated`, `online`.
+  New ids are Android's SHA-256 of the spelling, languages and line, so a word saved on the phone and here is one word; earlier ids are found again.
+  Re-saving follows `mergeResaved`. TSV columns, legacy names (`meaning`, `meanings`, `desc`, `notes`, `thirdSentence`) and a header-less Anki export are read.
+- **Anki** (`data/anki.js`, service worker): v5, v4, v3, the upstream audio type and Basic fallbacks with the Android field mapping; creates only the
+  v5 type and the deck, only when missing; ids already sent are skipped (`ankiSent`); the deck comes from Settings.
+
+## Final acceptance refinements (2026-12-02)
+
+- **Play and Pause.** Only a row's `.dualsub-play` button acts (`replayOrPause`, a port of Android's `replayOrPause`): it pauses when the video is playing and this row is the active line, otherwise it seeks to the line and plays. `syncPlayButtons` (every tick) shows ⏸ on the playing row. No row, overlay or text click handler remains.
+- **Coloring.** Only the Original's words carry `--pos`; a translation word is a plain `.dualsub-trword` in the slot's theme color. The slot is found by its role (`slotNode(…, 'original')`), never by language or order. Translation analysis (`line.an`) is kept for the word cards.
+- **Source filter.** `data/vocabulary.js` ports Android's `SourceFilter.kt` (`sourceKeyOf`: video id, else normalized title, else unknown; `sourceOptionsOf`, `filterSourceOptions`, `sourceMatches`). The title is the existing `title` field (Android `sourceTitle`), captured with `sourceTitleFromPage(document.title)`; nothing is invented or requested for older words.
+
+- **Editable source title.** `storage.local.videoTitles` {videoId: title} is Android's `ManualVideoTitles`. `setVideoTitle` normalizes (a blank title or a bad id is refused) and retitles every word of that video (`retitleVideos`, Android's `retitleVideo`: only `title` changes); `resetVideoTitle` forgets it and gives the words the video's own page title; `applyVideoTitles` re-applies typed titles when the Saved words page opens, as Android does at start. The panel header field (`titleControls`) never moves while it has the keyboard (a redraw refreshes only the list), stops key events at the field, and does no translation or playback call. A word saved afterwards takes the effective title (`effectiveTitle()`).
+- **Browser regression harnesses** live in `browser-extension/browser-tests/` (`node browser-tests/<name>.js <extension folder>`; isolated temporary Chrome profile, mocked AnkiConnect on 127.0.0.1:8765, screenshots to the temp folder).

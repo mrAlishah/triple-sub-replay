@@ -13,6 +13,8 @@ const groups = {
   'service worker': ['background.js', ...imported],
   popup: pageScripts('ui/popup.html'),
   'saved words page': pageScripts('ui/saved-words.html'),
+  'settings page': pageScripts('ui/options.html'),
+  'guide page': pageScripts('ui/guide.html'),
 };
 
 for (const [group, files] of Object.entries(groups)) {

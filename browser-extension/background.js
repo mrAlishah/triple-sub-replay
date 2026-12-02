@@ -48,8 +48,6 @@ async function define(word) {
   return {};
 }
 
-const escape = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-
 async function anki(action, params = {}) {
   let reply;
   try {
@@ -62,17 +60,23 @@ async function anki(action, params = {}) {
   return result;
 }
 
-// shortcut: uses the stock "Basic" note type (Front/Back); add a note-type setting if a user's Anki names it differently.
-async function addToAnki(card) {
+// Sends saved-word records to Anki in the Android app's TripleSub note type (data/anki.js). Ids already sent are skipped unless [again];
+// existing decks and note types are never changed. The deck is the one set in Settings, else the DualSub Replay deck.
+async function addToAnki(cards, again = false) {
   const { permission } = await anki('requestPermission');
-  if (permission !== 'granted') throw new Error('Anki did not allow DualSub.');
-  await anki('createDeck', { deck: 'DualSub' });
-  const front = `${escape(card.word)}<br><small>${escape(card.sentence)}</small>`;
-  const back = [card.translation, ...card.meanings.map((m) => `${m.pos}: ${m.defs.join('; ')}`), card.sentenceTr]
-    .filter(Boolean)
-    .map(escape)
-    .join('<br>');
-  return anki('addNote', { note: { deckName: 'DualSub', modelName: 'Basic', fields: { Front: front, Back: back }, tags: ['dualsub'] } });
+  if (permission !== 'granted') throw new Error('Anki did not allow TripleSub Replay.');
+  const { ankiSent = {}, ankiDeck = '' } = await chrome.storage.local.get(['ankiSent', 'ankiDeck']);
+  const words = [];
+  for (const card of cards) {
+    const startMs = Math.round((card.time || 0) * 1000);
+    const endMs = Math.max(startMs, Math.round((card.end ?? card.time ?? 0) * 1000));
+    const id = card.id || (await DualSub.androidWordId(card.word, card.lang || 'en', card.target || 'fa', card.videoId, startMs, endMs));
+    words.push(DualSub.androidWord({ ...card, id }));
+  }
+  const result = await DualSub.sendWordsToAnki(anki, words, { chosenDeck: ankiDeck.trim() || null, again, wasSent: (id) => !!ankiSent[id] });
+  for (const id of result.ids) ankiSent[id] = true;
+  await chrome.storage.local.set({ ankiSent });
+  return result;
 }
 
 // Google's voice for [text] as a data: URL, as the Android app's GoogleWebSpeech (200 characters, 512 KiB at most).
@@ -89,7 +93,7 @@ async function speech({ text, lang }) {
   return { url: `data:audio/mpeg;base64,${btoa(binary)}` };
 }
 
-importScripts('data/languages.js', 'data/language-codes.js', 'translation/ai.js', 'data/english.js', 'data/english-tagger.js', 'data/english-grammar-match.js', 'data/english-grammar.js');
+importScripts('data/languages.js', 'data/language-codes.js', 'data/nav.js', 'translation/ai.js', 'data/english.js', 'data/english-tagger.js', 'data/english-grammar-match.js', 'data/english-grammar.js', 'data/vocabulary.js', 'data/anki.js', 'data/german.js', 'data/german-role.js', 'data/german-grammar.js', 'data/german-text.js', 'data/german-card.js');
 
 // English analysis data, loaded on the first English line and again after Chrome stops the idle worker:
 // the tagger model (1.6 MB), WordNet's words and irregular forms, CEFR-J levels and IPA.
@@ -123,6 +127,49 @@ async function englishLines({ texts }) {
   };
 }
 
+// German analysis data, loaded on the first German line: the tagger model (1.8 MB) and the verb, noun and adjective lists. Everything runs
+// here in the browser: no request leaves for German help (the Android app does it on the phone too).
+let german;
+function germanData() {
+  german ??= Promise.all([learnerFile('de-pos.model').then((r) => r.arrayBuffer()), learnerFile('de-verbs.txt').then((r) => r.text()), learnerFile('de-words.txt').then((r) => r.text())]).then(
+    ([model, verbs, words]) => ({ model: DualSub.readGisModel(model), lexicon: DualSub.loadGermanLexicon(verbs, words) }),
+  );
+  return german;
+}
+
+// A tagged line stays for the next request about it (a card asks for the sentence's words, role, tables and grammar), as the Android app
+// keeps the last sentence read; the oldest go first.
+const germanSentences = new Map();
+async function germanSentenceOf(text) {
+  const { model, lexicon } = await germanData();
+  let sentence = germanSentences.get(text);
+  if (!sentence) {
+    sentence = DualSub.germanSentence(DualSub.tagEnglish(model, text), lexicon, text);
+    germanSentences.set(text, sentence);
+    if (germanSentences.size > 200) germanSentences.delete(germanSentences.keys().next().value);
+  }
+  return { sentence, lexicon };
+}
+
+// Each line's words with their part of speech in context, for the colors: English with its dictionary form, level, IPA and grammar, German
+// with the tagger's tags (its word details and grammar are asked per word, germanWord).
+async function learnerLines({ lang, texts }) {
+  if (lang === 'en') return englishLines({ texts });
+  if (lang !== 'de') return { error: `No analysis for ${lang}` };
+  const lines = [];
+  for (const text of texts) {
+    const { sentence } = await germanSentenceOf(text);
+    lines.push({ words: sentence.words.filter((w) => !w.punctuation).map((w) => ({ start: w.start, end: w.end, pos: DualSub.germanPartOfSpeech(w.tag) })) });
+  }
+  return { lines };
+}
+
+// What the card says about the German word between [start] and [end] of [text].
+async function germanWord({ text, start, end }) {
+  const { sentence, lexicon } = await germanSentenceOf(text);
+  return DualSub.germanWordHelp(sentence, lexicon, start, end);
+}
+
 // Translates [sentences] with the AI service and key the user saved; { noKey } when there is no key.
 // Answers are kept per sentence in storage.local ("aic:" keys), so a video opened again costs no requests.
 // When storage.local nears its quota, the oldest cached answers go (pruneAiCache).
@@ -132,7 +179,7 @@ async function aiTranslate({ source, target, sentences, context }) {
   const service = DualSub.AI_SERVICES[ai.service] || DualSub.AI_SERVICES.gemini;
   const model = ai.model || service.model;
   // The prompt version, service, model and languages are part of the key, as in Android's cache.
-  const cacheKey = (text) => `aic:${DualSub.AI_PROMPT_VERSION}|${ai.service || 'gemini'}|${model}|${source}|${target}|${text}`;
+  const cacheKey = (text) => DualSub.aiCacheKey(ai.service || 'gemini', model, source, target, text);
   const cached = await chrome.storage.local.get(sentences.map(cacheKey));
   const hit = (s) => DualSub.cacheValue(cached[cacheKey(s)]);
   const missing = sentences.filter((s) => hit(s) == null);
@@ -232,12 +279,14 @@ const handlers = {
   aiSegment,
   speech,
   englishLines,
+  learnerLines,
+  germanWord,
   translate: (m) => translate(m.texts, m.target, m.source).then((texts) => ({ texts })),
   define: (m) => define(m.word).then((entries) => ({ entries })),
-  anki: (m) => addToAnki(m.card).then((id) => ({ id })),
-  openSavedWords: () => chrome.tabs.create({ url: chrome.runtime.getURL('ui/saved-words.html') }).then(() => ({})),
-  openSettings: () => chrome.tabs.create({ url: chrome.runtime.getURL('ui/popup.html') }).then(() => ({})),
-  openGuide: () => chrome.tabs.create({ url: chrome.runtime.getURL('ui/guide.html') }).then(() => ({})),
+  anki: (m) => addToAnki(m.cards || [m.card], !!m.again),
+  openSavedWords: () => chrome.tabs.create({ url: DualSub.pageUrl('saved-words', chrome.runtime.getURL) }).then(() => ({})),
+  openSettings: (m) => chrome.tabs.create({ url: DualSub.pageUrl(m.page || 'settings', chrome.runtime.getURL) }).then(() => ({})),
+  openGuide: () => chrome.tabs.create({ url: DualSub.pageUrl('guide', chrome.runtime.getURL) }).then(() => ({})),
 };
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {
@@ -248,4 +297,4 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
 });
 
 // The guide opens once after installing, as the Android app shows its guide on first launch.
-chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && chrome.tabs.create({ url: chrome.runtime.getURL('ui/guide.html') }));
+chrome.runtime.onInstalled.addListener(({ reason }) => reason === 'install' && chrome.tabs.create({ url: DualSub.pageUrl('guide', chrome.runtime.getURL) }));

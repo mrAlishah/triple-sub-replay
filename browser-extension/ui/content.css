@@ -13,6 +13,16 @@
   --ds-box: rgba(6, 23, 25, 0.84);
 }
 
+/* Vazirmatn (SIL Open Font License 1.1, fonts/OFL.txt), bundled: no font service is asked. The family name is private to this
+   extension, and only the rules below that name it (our own elements marked lang="fa") use it. The address is built by Chrome from
+   the extension's own id, never written here. */
+@font-face {
+  font-family: 'DualSub Vazirmatn';
+  src: url('chrome-extension://__MSG_@@extension_id__/fonts/Vazirmatn-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 .dualsub-on .ytp-caption-window-container { display: none !important; }
 
 /* ---- Subtitles over the video ---- */
@@ -31,9 +41,51 @@
   font-family: Roboto, Arial, sans-serif;
 }
 .dualsub-overlay:empty { display: none; }
-.dualsub-overlay .dualsub-orig { color: var(--ds-text); font-size: 24px; line-height: 1.35; }
-.dualsub-overlay .dualsub-tr { margin-top: 2px; color: var(--ds-tr); font-size: 20px; line-height: 1.35; }
+/* Moved by the person: left and top are set from the saved position, and the box stays inside the video. */
+.dualsub-overlay.dualsub-placed { bottom: auto; transform: none; }
+.dualsub-overlay { touch-action: none; }
+.dualsub-overlay.dualsub-dragging { cursor: grabbing; user-select: none; }
+.dualsub-overlay.dualsub-overlay-hidden { display: none !important; }
+/* The small button that brings a hidden overlay back. */
+.dualsub-cc {
+  position: absolute;
+  right: 12px;
+  bottom: 72px;
+  z-index: 60;
+  min-width: 36px;
+  height: 28px;
+  border: 1px solid var(--ds-muted);
+  border-radius: 6px;
+  background: var(--ds-box);
+  color: var(--ds-text);
+  font: 700 13px Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+.dualsub-cc:hover, .dualsub-cc:focus-visible { background: var(--ds-card-hi); outline: 2px solid var(--ds-mint); }
+/* Each slot's own size is --ds-scale (1 unless the person changed it): the same in the overlay, fullscreen and the panel. */
+.dualsub-overlay .dualsub-orig { color: var(--ds-text); font-size: calc(24px * var(--ds-scale, 1)); line-height: 1.35; }
+.dualsub-overlay .dualsub-tr { margin-top: 2px; color: var(--ds-tr); font-size: calc(20px * var(--ds-scale, 1)); line-height: 1.35; }
 .dualsub-overlay .dualsub-tr:empty { display: none; }
+.dualsub-gear {
+  position: absolute;
+  top: 2px;
+  inset-inline-end: 4px;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ds-muted);
+  font-size: 14px;
+  line-height: 24px;
+  opacity: 0;
+  cursor: pointer;
+}
+.dualsub-hide { inset-inline-end: 30px; }
+.dualsub-reset { inset-inline-end: 56px; }
+.dualsub-overlay:not(.dualsub-placed) .dualsub-reset { display: none; }
+.dualsub-overlay:hover .dualsub-gear, .dualsub-gear:focus-visible { opacity: 1; }
+.dualsub-gear:hover { background: var(--ds-card-hi); color: var(--ds-text); }
 
 /* ---- Sentence panel beside the video ---- */
 .dualsub-panel {
@@ -50,6 +102,12 @@
 .dualsub-head-text { flex: 1; min-width: 0; }
 .dualsub-title { font-size: 15px; font-weight: 500; }
 .dualsub-status { color: var(--ds-muted); font-size: 12px; }
+.dualsub-source-edit { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.dualsub-source-input { flex: 1; min-width: 0; padding: 2px 6px; border: 1px solid var(--ds-line); border-radius: 6px; background: var(--ds-card); color: inherit; font: inherit; font-size: 12px; }
+.dualsub-source-input:focus { outline: none; border-color: var(--ds-accent); }
+.dualsub-source-btn { flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ds-text); font-size: 13px; cursor: pointer; }
+.dualsub-source-btn:hover { background: var(--ds-card-hi); }
+.dualsub-source-edit [hidden] { display: none; }
 .dualsub-status a { color: var(--ds-accent); cursor: pointer; }
 .dualsub-icon {
   flex: none;
@@ -92,14 +150,28 @@
 }
 .dualsub-active .dualsub-play { background: var(--ds-accent); color: var(--ds-bg); }
 .dualsub-text { flex: 1; min-width: 0; }
-.dualsub-row .dualsub-orig { font-size: 16px; }
-.dualsub-row .dualsub-tr { color: var(--ds-tr); font-size: 14px; }
+.dualsub-row .dualsub-orig { font-size: calc(16px * var(--ds-scale, 1)); }
+.dualsub-row .dualsub-tr { color: var(--ds-tr); font-size: calc(14px * var(--ds-scale, 1)); }
 
 /* Words take their part-of-speech color (--pos), made for these dark backgrounds. */
 .dualsub-word { cursor: pointer; border-radius: 3px; color: var(--pos); }
 .dualsub-word:hover { background: rgba(19, 198, 215, 0.25); }
+/* A word inside a translation keeps the translation's color; it has no part-of-speech color of its own. */
+.dualsub-word.dualsub-trword { color: inherit; }
 /* The spoken word, underlined in Android's default highlight color. */
 .dualsub-word.dualsub-spoken { text-decoration: underline 3px var(--ds-mint); text-underline-offset: 4px; }
+
+/* ---- Persian typography: only our own elements, only text marked lang="fa" ---- */
+.dualsub-overlay :lang(fa), .dualsub-panel :lang(fa), .dualsub-card :lang(fa) {
+  font-family: var(--ds-font-fa, 'DualSub Vazirmatn', Tahoma, sans-serif);
+  line-height: 1.8;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
+}
+/* Direction comes from dir= on the slot (auto, ltr or rtl) and is isolated there, so words inside it are ordered as one paragraph and
+   Latin names or numbers keep their own direction. Word spans stay plain inline text. Alignment is separate: text-align. */
+.dualsub-slot { unicode-bidi: isolate; }
+.dualsub-card :is(div, p, li):lang(fa) { unicode-bidi: plaintext; }
 
 /* ---- Word card ---- */
 .dualsub-card {
@@ -163,3 +235,16 @@
 .dualsub-card-actions button:disabled { opacity: 0.5; cursor: default; }
 .dualsub-card-note { margin-top: 6px; color: var(--ds-muted); font-size: 12px; }
 .dualsub-card-note a { color: var(--ds-accent); }
+
+/* ---- German help on the word card ---- */
+.dualsub-german-form { margin: 6px 0; font-size: 13px; color: var(--ds-muted); line-height: 1.5; }
+.dualsub-german-title { font-weight: 600; }
+.dualsub-german-role, .dualsub-german-grammar { margin-top: 8px; font-size: 13px; line-height: 1.5; }
+.dualsub-german-conj { margin-top: 8px; font-size: 13px; }
+.dualsub-german-conj summary { cursor: pointer; color: var(--ds-muted); }
+.dualsub-german-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.dualsub-german-tabs button { border: 1px solid var(--ds-muted); border-radius: 14px; background: transparent; color: inherit; padding: 2px 10px; cursor: pointer; font-size: 12px; }
+.dualsub-german-tabs button[aria-pressed='true'] { background: var(--ds-card-hi); border-color: var(--ds-mint); }
+.dualsub-german-row { display: flex; gap: 12px; padding: 2px 8px; border-radius: 6px; }
+.dualsub-german-pronoun { flex: 0 0 35%; color: var(--ds-muted); }
+.dualsub-german-used { background: var(--ds-card-hi); font-weight: 600; }

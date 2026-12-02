@@ -25,10 +25,11 @@ const saved = {
 const backup = JSON.parse(exportBackup([saved]));
 assert.strictEqual(backup.format, 'DualSubReplay');
 assert.strictEqual(backup.version, 1);
+// Android's encodeWord: a null is left out (org.json), the notes are `personalNotes`, the title `sourceTitle`.
 assert.deepStrictEqual(backup.words[0], {
-  id: 'a1', word: 'procrastination', reading: null, wordLanguage: 'en', meaningLanguage: 'fa', meaning: 'به تعویق انداختن',
+  id: 'a1', word: 'procrastination', wordLanguage: 'en', meaningLanguage: 'fa', meaning: 'به تعویق انداختن',
   sentence: 'It is about procrastination.', translatedSentence: 'درباره تعلل است.', videoId: 'arj7oStGLkU', startMs: 3000, endMs: 6500,
-  translated: false, online: true, dueAt: 5, intervalMs: DAY_MS, deck: null, sourceTitle: 'TED "talk"', notes: 'line one\nline two',
+  translated: false, online: true, dueAt: 5, intervalMs: DAY_MS, personalNotes: 'line one\nline two', sourceTitle: 'TED "talk"',
 });
 // Round trip keeps what a word needs.
 const [back] = parseBackup(exportBackup([saved]), pos).words;
@@ -60,6 +61,6 @@ assert.strictEqual(mergeImport(merged.words, parsed.words).added, 0);
 // Anki TSV: Android's header lines and columns, every field quoted, quotes doubled, a newline kept inside quotes.
 const tsv = exportAnkiTsv([saved]).split('\n');
 assert.deepStrictEqual(tsv.slice(0, 2), ['#separator:Tab', '#html:false']);
-assert.strictEqual(tsv[2], '#columns:word\tmeaning\treading\twordLanguage\tmeaningLanguage\tsentence\ttranslatedSentence\tsource\tstartMs\tendMs\tdeck\tsourceTitle\tnotes\tthirdSentence\tthirdLanguage');
+assert.strictEqual(tsv[2], '#columns:word\tsubtitle1\treading\twordLanguage\tsubtitle1Language\tsentence\ttranslatedSentence\tsource\tstartMs\tendMs\tsourceTitle\tsentenceTranslations\tsubtitle2\ttext\tdeck');
 assert.ok(tsv[3].startsWith('"procrastination"\t"به تعویق انداختن"\t""\t"en"\t"fa"'));
-assert.ok(tsv[3].includes('"https://www.youtube.com/watch?v=arj7oStGLkU"\t"3000"\t"6500"\t""\t"TED ""talk"""\t"line one'));
+assert.ok(tsv[3].includes('"https://www.youtube.com/watch?v=arj7oStGLkU"\t"3000"\t"6500"\t"TED ""talk"""\t""\t""\t"line one'));

@@ -130,6 +130,8 @@ data class DualSubUiState(
     val slotRtl: SlotRtl = SlotRtl(),
     val subtitleOrder: List<SubtitleSlot> = DEFAULT_SUBTITLE_ORDER,
     val slotFontScale: SlotFontScale = SlotFontScale(),
+    /** The transcript panel's own slot sizes; [slotFontScale] is the box on the video. */
+    val slotPanelFontScale: SlotFontScale = SlotFontScale(),
     val slotAlignment: SlotAlignment = SlotAlignment(),
     /** Why the AI translator's last request failed while [aiTranslation] is on; Google's lines show meanwhile. */
     val aiTranslationProblem: String? = null,

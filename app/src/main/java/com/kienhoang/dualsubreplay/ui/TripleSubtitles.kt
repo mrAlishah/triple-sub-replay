@@ -412,6 +412,11 @@ internal class TripleSubtitleControls(
     val onMove: (SubtitleSlot, Int) -> Unit = { _, _ -> },
     val fontScales: SlotFontScale = SlotFontScale(),
     val onFontScaleChange: (SubtitleSlot, Float) -> Unit = { _, _ -> },
+    /** The transcript panel's own sizes; [fontScales] belongs to the box on the video. */
+    val panelFontScales: SlotFontScale = SlotFontScale(),
+    val onPanelFontScaleChange: (SubtitleSlot, Float) -> Unit = { _, _ -> },
+    /** Back to 100% for the transcript panel (true) or the box on the video (false). */
+    val onResetFontScales: (Boolean) -> Unit = {},
     val alignment: SlotAlignment = SlotAlignment(),
     val onAlignmentChange: (SubtitleSlot, SubtitleAlignment) -> Unit = { _, _ -> },
     /** Recent Subtitle 2 languages, newest first, for the picker's Recent group. */

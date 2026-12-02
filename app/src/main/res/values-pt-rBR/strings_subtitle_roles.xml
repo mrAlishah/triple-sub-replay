@@ -3,7 +3,10 @@
     <string name="subtitle_role_original">Legenda original</string>
     <string name="subtitle_role_first">Legenda 1</string>
     <string name="subtitle_role_second">Legenda 2</string>
-    <string name="settings_slot_size">Tamanho</string>
+    <string name="settings_slot_size">Tamanho no vídeo</string>
+    <string name="settings_slot_size_panel">Tamanho na transcrição</string>
+    <string name="settings_slot_reset_overlay">Redefinir tamanhos do vídeo</string>
+    <string name="settings_slot_reset_panel">Redefinir tamanhos da transcrição</string>
     <string name="settings_slot_position">Posição %1$d</string>
     <string name="settings_slot_move_up">Mover %1$s para cima</string>
     <string name="settings_slot_move_down">Mover %1$s para baixo</string>

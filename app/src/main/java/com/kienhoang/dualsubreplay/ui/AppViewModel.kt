@@ -475,6 +475,7 @@ class AppViewModel internal constructor(
                         storedTranslationPosition(preferences.getString(TRANSLATION_POSITION_PREFERENCE, null)),
                     ),
                 slotFontScale = storedSlotFontScale(preferences),
+                slotPanelFontScale = storedSlotPanelFontScale(preferences),
                 slotAlignment = storedSlotAlignment(preferences),
                 overlayHidden = preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, false),
             ),
@@ -1670,6 +1671,13 @@ class AppViewModel internal constructor(
         scale: Float,
     ) = tripleSlots.setFontScale(slot, scale)
 
+    fun setSlotPanelFontScale(
+        slot: SubtitleSlot,
+        scale: Float,
+    ) = tripleSlots.setPanelFontScale(slot, scale)
+
+    fun resetSlotFontScales(panel: Boolean) = tripleSlots.resetFontScales(panel)
+
     /** Settings → Translation → Wait for Google; the next row Google translates uses it. */
     fun setGoogleWait(wait: GoogleWait) {
         preferences.edit().putString(GOOGLE_WAIT_PREFERENCE, wait.storageValue).apply()
@@ -1827,6 +1835,7 @@ class AppViewModel internal constructor(
                 slotRtl = SlotRtl(),
                 subtitleOrder = DEFAULT_SUBTITLE_ORDER,
                 slotFontScale = SlotFontScale(),
+                slotPanelFontScale = SlotFontScale(),
                 slotAlignment = SlotAlignment(),
                 overlayHidden = false,
             )

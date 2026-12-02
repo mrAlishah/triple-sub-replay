@@ -3,7 +3,10 @@
     <string name="subtitle_role_original">Phụ đề gốc</string>
     <string name="subtitle_role_first">Phụ đề 1</string>
     <string name="subtitle_role_second">Phụ đề 2</string>
-    <string name="settings_slot_size">Cỡ chữ</string>
+    <string name="settings_slot_size">Cỡ chữ trên video</string>
+    <string name="settings_slot_size_panel">Cỡ chữ bản ghi</string>
+    <string name="settings_slot_reset_overlay">Đặt lại cỡ chữ trên video</string>
+    <string name="settings_slot_reset_panel">Đặt lại cỡ chữ bản ghi</string>
     <string name="settings_slot_position">Vị trí %1$d</string>
     <string name="settings_slot_move_up">Chuyển %1$s lên</string>
     <string name="settings_slot_move_down">Chuyển %1$s xuống</string>

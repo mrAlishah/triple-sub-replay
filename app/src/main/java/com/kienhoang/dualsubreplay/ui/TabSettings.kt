@@ -89,7 +89,9 @@ private val TAB_SETTING_KINDS: Map<String, Kind> =
             COLLAPSED_CC_VERTICAL_POSITION_PREFERENCE,
             LANDSCAPE_VIDEO_FRACTION_PREFERENCE,
             TAB_PLAYBACK_SPEED_PREFERENCE,
-        ).plus(SubtitleSlot.entries.map { it.scalePreference }).forEach { put(it, Kind.FLOAT) }
+        ).plus(SubtitleSlot.entries.map { it.scalePreference })
+            .plus(SubtitleSlot.entries.map { it.panelScalePreference })
+            .forEach { put(it, Kind.FLOAT) }
     }
 
 /** The preference keys a tab owns; everything else stays global. */
@@ -396,6 +398,7 @@ internal fun DualSubUiState.withTabSettings(preferences: SharedPreferences): Dua
         slotRtl = storedSlotRtl(preferences),
         subtitleOrder = storedSubtitleOrder(preferences.getString(SUBTITLE_ORDER_PREFERENCE, null), position),
         slotFontScale = storedSlotFontScale(preferences),
+        slotPanelFontScale = storedSlotPanelFontScale(preferences),
         slotAlignment = storedSlotAlignment(preferences),
         overlayHidden = preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, false),
         originalColorKey =

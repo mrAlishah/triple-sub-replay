@@ -639,6 +639,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             state.slotRtl,
             state.subtitleOrder,
             state.slotFontScale,
+            state.slotPanelFontScale,
             state.slotAlignment,
             state.recentThirdLanguages,
         ) {
@@ -657,6 +658,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                 onMove = viewModel::moveSubtitleSlot,
                 fontScales = state.slotFontScale,
                 onFontScaleChange = viewModel::setSlotFontScale,
+                panelFontScales = state.slotPanelFontScale,
+                onPanelFontScaleChange = viewModel::setSlotPanelFontScale,
+                onResetFontScales = viewModel::resetSlotFontScales,
                 alignment = state.slotAlignment,
                 onAlignmentChange = viewModel::setSlotAlignment,
                 recentLanguages = state.recentThirdLanguages,

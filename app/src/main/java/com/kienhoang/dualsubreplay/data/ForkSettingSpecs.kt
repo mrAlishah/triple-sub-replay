@@ -30,6 +30,7 @@ internal val FORK_SETTING_SPECS: Map<String, SettingSpec> =
         listOf("original", "second", "third").flatMap { slot ->
             listOf(
                 "font_scale_$slot" to spec(SettingScope.SHARE, SettingType.FLOAT),
+                "font_scale_panel_$slot" to spec(SettingScope.SHARE, SettingType.FLOAT),
                 "rtl_$slot" to spec(SettingScope.SHARE, SettingType.BOOLEAN),
                 "subtitle_alignment_$slot" to spec(SettingScope.SHARE, SettingType.STRING),
             )

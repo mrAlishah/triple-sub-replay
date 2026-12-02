@@ -60,7 +60,34 @@ internal class TripleSlotSettings(
         scale: Float,
     ) {
         val safe = normalizeSlotScale(scale)
-        preferences.edit().putFloat(slot.scalePreference, safe).apply()
+        // The panel must not follow the box from now on: keep what it shows before the box changes.
+        val editor = preferences.edit()
+        panelScalesToFreeze(preferences).forEach { (key, value) -> editor.putFloat(key, value) }
+        editor.putFloat(slot.scalePreference, safe).apply()
         state.update { it.copy(slotFontScale = it.slotFontScale.with(slot, safe)) }
+    }
+
+    fun setPanelFontScale(
+        slot: SubtitleSlot,
+        scale: Float,
+    ) {
+        val safe = normalizeSlotScale(scale)
+        preferences.edit().putFloat(slot.panelScalePreference, safe).apply()
+        state.update { it.copy(slotPanelFontScale = it.slotPanelFontScale.with(slot, safe)) }
+    }
+
+    /** Back to 100% for the three slots of the transcript panel, or of the box on the video; the other is left as it is. */
+    fun resetFontScales(panel: Boolean) {
+        val editor = preferences.edit()
+        if (panel) {
+            SubtitleSlot.entries.forEach { editor.putFloat(it.panelScalePreference, 1f) }
+            editor.apply()
+            state.update { it.copy(slotPanelFontScale = SlotFontScale()) }
+        } else {
+            panelScalesToFreeze(preferences).forEach { (key, value) -> editor.putFloat(key, value) }
+            SubtitleSlot.entries.forEach { editor.remove(it.scalePreference) }
+            editor.apply()
+            state.update { it.copy(slotFontScale = SlotFontScale()) }
+        }
     }
 }

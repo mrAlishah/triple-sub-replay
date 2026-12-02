@@ -3,7 +3,10 @@
     <string name="subtitle_role_original">Subjudul asli</string>
     <string name="subtitle_role_first">Subjudul 1</string>
     <string name="subtitle_role_second">Subjudul 2</string>
-    <string name="settings_slot_size">Ukuran</string>
+    <string name="settings_slot_size">Ukuran di video</string>
+    <string name="settings_slot_size_panel">Ukuran transkrip</string>
+    <string name="settings_slot_reset_overlay">Atur ulang ukuran video</string>
+    <string name="settings_slot_reset_panel">Atur ulang ukuran transkrip</string>
     <string name="settings_slot_position">Posisi %1$d</string>
     <string name="settings_slot_move_up">Naikkan %1$s</string>
     <string name="settings_slot_move_down">Turunkan %1$s</string>

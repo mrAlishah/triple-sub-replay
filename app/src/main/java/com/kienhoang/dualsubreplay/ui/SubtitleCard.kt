@@ -149,7 +149,7 @@ internal fun CompactSubtitleCard(
                                             segment,
                                             active,
                                             activeWordIndex,
-                                            fontScale * slotControls.fontScales.original,
+                                            fontScale * slotControls.panelFontScales.original,
                                             originalColor,
                                             translatedColor,
                                             highlightColor,
@@ -171,7 +171,7 @@ internal fun CompactSubtitleCard(
                                             segment,
                                             active,
                                             activeWordIndex,
-                                            fontScale * slotControls.fontScales.second,
+                                            fontScale * slotControls.panelFontScales.second,
                                             originalColor,
                                             translatedColor,
                                             highlightColor,
@@ -201,7 +201,7 @@ internal fun CompactSubtitleCard(
                                     val learn = wordLearningEnabled && tapToLearnEnabled
                                     ThirdLine(
                                         it,
-                                        fontScale * slotControls.fontScales.third,
+                                        fontScale * slotControls.panelFontScales.third,
                                         translatedColor,
                                         learn,
                                         segment,

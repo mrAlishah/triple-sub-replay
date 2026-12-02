@@ -3,7 +3,10 @@
     <string name="subtitle_role_original">元の字幕</string>
     <string name="subtitle_role_first">字幕 1</string>
     <string name="subtitle_role_second">字幕 2</string>
-    <string name="settings_slot_size">サイズ</string>
+    <string name="settings_slot_size">動画上のサイズ</string>
+    <string name="settings_slot_size_panel">字幕リストのサイズ</string>
+    <string name="settings_slot_reset_overlay">動画上のサイズをリセット</string>
+    <string name="settings_slot_reset_panel">字幕リストのサイズをリセット</string>
     <string name="settings_slot_position">位置 %1$d</string>
     <string name="settings_slot_move_up">%1$sを上へ</string>
     <string name="settings_slot_move_down">%1$sを下へ</string>

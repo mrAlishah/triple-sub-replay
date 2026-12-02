@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -18,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
@@ -50,6 +52,9 @@ internal val SubtitleSlot.stableId: String
         }
 
 internal val SubtitleSlot.scalePreference: String get() = "font_scale_$stableId"
+
+/** The transcript panel's own size of this slot; until it is saved the panel follows [scalePreference], as before. */
+internal val SubtitleSlot.panelScalePreference: String get() = "font_scale_panel_$stableId"
 
 /** The short role name: Original Subtitle, Subtitle 1, Subtitle 2. */
 @get:StringRes
@@ -140,10 +145,27 @@ internal fun storedSlotFontScale(preferences: SharedPreferences): SlotFontScale 
         scales.with(slot, preferences.getFloat(slot.scalePreference, 1f))
     }
 
+/** The transcript panel's slot sizes: the saved panel value, else the overlay value that always drove both before. */
+internal fun storedSlotPanelFontScale(preferences: SharedPreferences): SlotFontScale =
+    SubtitleSlot.entries.fold(SlotFontScale()) { scales, slot ->
+        val key = if (preferences.contains(slot.panelScalePreference)) slot.panelScalePreference else slot.scalePreference
+        scales.with(slot, preferences.getFloat(key, 1f))
+    }
+
+/**
+ * The panel values to save before the overlay sizes change, so the overlay no longer drags the panel with it: each slot
+ * without a saved panel value gets the size it shows today. Empty once every slot has its own.
+ */
+internal fun panelScalesToFreeze(preferences: SharedPreferences): Map<String, Float> =
+    SubtitleSlot.entries
+        .filter { !preferences.contains(it.panelScalePreference) }
+        .associate { it.panelScalePreference to normalizeSlotScale(preferences.getFloat(it.scalePreference, 1f)) }
+
 /** Preference keys that belong to this feature, so "Reset all settings" and settings backup carry them. */
 internal val SLOT_LAYOUT_SETTING_KEYS: List<String> =
     listOf(SUBTITLE_ORDER_PREFERENCE, LEGACY_SUBTITLE_ALIGNMENT_PREFERENCE) +
-        SubtitleSlot.entries.map { it.scalePreference } + SubtitleSlot.entries.map { it.alignmentPreference }
+        SubtitleSlot.entries.map { it.scalePreference } + SubtitleSlot.entries.map { it.panelScalePreference } +
+        SubtitleSlot.entries.map { it.alignmentPreference }
 
 /** The role name, followed by the slot's language when one is known; Auto or unresolved shows the role alone. */
 @Composable
@@ -183,25 +205,47 @@ internal fun SlotLayoutControls(
             Icon(Icons.Default.KeyboardArrowDown, contentDescription = stringResource(R.string.settings_slot_move_down, role))
         }
     }
-    val scale = controls.fontScales[slot]
-    val sizeLabel = "${stringResource(R.string.settings_slot_size)} $role"
+    SlotSizeRow(R.string.settings_slot_size, role, controls.fontScales[slot], "${tag}_size") { controls.onFontScaleChange(slot, it) }
+    SlotSizeRow(R.string.settings_slot_size_panel, role, controls.panelFontScales[slot], "${tag}_panel_size") {
+        controls.onPanelFontScaleChange(slot, it)
+    }
+    Row(Modifier.fillMaxWidth()) {
+        TextButton(onClick = { controls.onResetFontScales(false) }, modifier = Modifier.weight(1f).testTag("${tag}_reset_overlay_sizes")) {
+            Text(stringResource(R.string.settings_slot_reset_overlay), textAlign = TextAlign.Center)
+        }
+        TextButton(onClick = { controls.onResetFontScales(true) }, modifier = Modifier.weight(1f).testTag("${tag}_reset_panel_sizes")) {
+            Text(stringResource(R.string.settings_slot_reset_panel), textAlign = TextAlign.Center)
+        }
+    }
+    SlotAlignmentChips(slot, tag)
+}
+
+/** One size slider in steps of 5 percentage points: the video overlay's or the transcript panel's size of a slot. */
+@Composable
+private fun SlotSizeRow(
+    @StringRes label: Int,
+    role: String,
+    scale: Float,
+    tag: String,
+    onChange: (Float) -> Unit,
+) {
+    val sizeLabel = "${stringResource(label)} $role"
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(R.string.settings_slot_size), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(label), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.widthIn(max = 120.dp))
         Spacer(Modifier.width(8.dp))
         Slider(
             value = scale,
-            onValueChange = { controls.onFontScaleChange(slot, (it * 20).roundToInt() / 20f) },
+            onValueChange = { onChange((it * 20).roundToInt() / 20f) },
             valueRange = SLOT_SCALE_MIN..SLOT_SCALE_MAX,
             modifier =
                 Modifier
                     .weight(1f)
                     .tvArrowsLeave()
-                    .testTag("${tag}_size")
+                    .testTag(tag)
                     .semantics { contentDescription = sizeLabel },
         )
         Text(stringResource(R.string.settings_slot_size_value, (scale * 100).roundToInt()), style = MaterialTheme.typography.bodyMedium)
     }
-    SlotAlignmentChips(slot, tag)
 }
 
 /** The one global key of the first version of this setting; read as the default of every slot, never written. */

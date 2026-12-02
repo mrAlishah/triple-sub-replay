@@ -25,7 +25,7 @@ internal const val PLAY_TEST_GROUP_URL = "https://groups.google.com/g/dualsub-re
 internal const val PLAY_TEST_JOIN_URL = "https://play.google.com/apps/testing/$PLAY_APPLICATION_ID"
 
 /** The GitHub Discussion where Play testers talk and find the guide. */
-internal const val PLAY_TEST_DISCUSSION_URL = "https://github.com/$UPDATE_REPOSITORY/discussions/259"
+internal const val PLAY_TEST_DISCUSSION_URL = "https://github.com/$UPSTREAM_REPOSITORY/discussions/259"
 
 /** How long a message stays in the mailbox after the switches file last listed it. */
 internal const val MAILBOX_KEEP_MS = 180L * 24 * 60 * 60 * 1000

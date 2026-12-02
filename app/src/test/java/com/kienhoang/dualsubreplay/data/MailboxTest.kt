@@ -20,10 +20,22 @@ class MailboxTest {
     }
 
     @Test
-    fun theForkShowsNoUpstreamMessageUntilTheOwnerAllowsOne() {
-        assertEquals(emptySet<AppMessage>(), FORK_MAILBOX_MESSAGES)
-        assertEquals(emptyList<AppMessage>(), messagesForBuild(AppMessage.entries, playBuild = false))
+    fun theForkShowsEveryUpstreamMessageOnTheGitHubBuild() {
+        assertEquals(AppMessage.entries.toSet(), FORK_MAILBOX_MESSAGES)
+        assertEquals(AppMessage.entries.toList(), messagesForBuild(AppMessage.entries, playBuild = false))
         assertEquals(emptyList<AppMessage>(), messagesForBuild(AppMessage.entries, playBuild = true))
+    }
+
+    @Test
+    fun aListedMessageIsUnreadUntilTheMailboxIsOpened() {
+        val entries = updatedMailbox(emptyList(), messagesForBuild(AppMessage.entries, playBuild = false), nowMs = 10 * day)
+        assertTrue(mailboxHasUnread(entries, lastOpenedMs = 0))
+        assertFalse(mailboxHasUnread(entries, lastOpenedMs = 10 * day))
+    }
+
+    @Test
+    fun theTesterMessageLinksToUpstreamsDiscussionNotTheForks() {
+        assertEquals("https://github.com/hoangkien1703/dual-sub-replay/discussions/259", PLAY_TEST_DISCUSSION_URL)
     }
 
     @Test

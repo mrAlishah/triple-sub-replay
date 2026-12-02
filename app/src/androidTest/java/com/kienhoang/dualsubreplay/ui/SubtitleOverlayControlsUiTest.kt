@@ -1,0 +1,190 @@
+package com.kienhoang.dualsubreplay.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+/**
+ * The one control bar of the subtitle box (floating, fullscreen and Split Screen Cinema), in isolation and on the real box:
+ * hidden until a touch or the mouse, kept by the mouse or by focus, at the box's physical top-right corner, never moving the box,
+ * never blocking the page behind. Instrumented: runs on a device or emulator only.
+ */
+class SubtitleOverlayControlsUiTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private var scale by mutableFloatStateOf(1.0f)
+    private var settingsOpened by mutableIntStateOf(0)
+    private var hidden by mutableIntStateOf(0)
+    private var behindClicks by mutableIntStateOf(0)
+
+    private val content = LearningOverlayContent(originalText = "Hello world", translatedText = "Xin chao", statusText = null)
+
+    private fun show(layoutDirection: LayoutDirection = LayoutDirection.Ltr) {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+                DualSubTheme {
+                    // The page behind the box, as the video is; the left 60% is the video panel, the right is the transcript.
+                    Row(Modifier.fillMaxSize()) {
+                        Box(
+                            Modifier
+                                .weight(0.6f)
+                                .fillMaxHeight()
+                                .clickable { behindClicks++ }
+                                .testTag("video_panel"),
+                        ) {
+                            LearningSubtitleOverlay(
+                                content = content,
+                                fontScale = scale,
+                                modifier = Modifier.align(Alignment.BottomCenter),
+                                onSettings = { settingsOpened++ },
+                                onClose = { hidden++ },
+                                onFontScaleChange = { scale = it },
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .weight(0.4f)
+                                .fillMaxHeight()
+                                .background(Color.DarkGray)
+                                .testTag("transcript_panel"),
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private fun reveal() {
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { click(center) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBarIsHiddenUntilTheBoxIsTouched() {
+        show()
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
+        reveal()
+        composeRule.onNodeWithTag("subtitle_overlay_font_up").assertIsDisplayed()
+        composeRule.onNodeWithTag("subtitle_overlay_font_down").assertIsDisplayed()
+        composeRule.onNodeWithTag("subtitle_overlay_settings").assertIsDisplayed()
+        composeRule.onNodeWithTag("subtitle_overlay_hide").assertIsDisplayed()
+    }
+
+    @Test
+    fun aMouseOverTheBoxShowsTheBarAndLeavingHidesItAfterAboutTwoAndAHalfSeconds() {
+        show()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(center) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { exit() }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.waitUntil(timeoutMillis = 6_000) {
+            composeRule.onAllNodes(hasTestTag("subtitle_overlay_controls")).fetchSemanticsNodes().isEmpty()
+        }
+    }
+
+    @Test
+    fun theBarSitsAboveTheBoxAtItsRightEdgeAndTheBoxNeverMovesOrResizes() {
+        show()
+        val before = composeRule.onNodeWithTag("learning_subtitle_overlay").getUnclippedBoundsInRoot()
+        reveal()
+        val after = composeRule.onNodeWithTag("learning_subtitle_overlay").getUnclippedBoundsInRoot()
+        assertEquals(before, after)
+        val bar = composeRule.onNodeWithTag("subtitle_overlay_controls").getUnclippedBoundsInRoot()
+        assertTrue("bar $bar box $after", bar.bottom <= after.top + 1.dp)
+        assertTrue("bar $bar box $after", bar.right <= after.right + 1.dp && bar.right >= after.right - 8.dp)
+    }
+
+    @Test
+    fun theBarStaysAtThePhysicalRightInARightToLeftLanguage() {
+        show(LayoutDirection.Rtl)
+        reveal()
+        val box = composeRule.onNodeWithTag("learning_subtitle_overlay").getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag("subtitle_overlay_controls").getUnclippedBoundsInRoot()
+        assertTrue("bar $bar box $box", bar.right >= box.right - 8.dp)
+        val up = composeRule.onNodeWithTag("subtitle_overlay_font_up").getUnclippedBoundsInRoot()
+        val hide = composeRule.onNodeWithTag("subtitle_overlay_hide").getUnclippedBoundsInRoot()
+        assertTrue("the arrows come before hide from the left", up.left < hide.left)
+    }
+
+    @Test
+    fun theBoxAndItsBarStayInsideTheVideoPanelBesideTheTranscript() {
+        show()
+        reveal()
+        val panel = composeRule.onNodeWithTag("video_panel").getUnclippedBoundsInRoot()
+        val box = composeRule.onNodeWithTag("learning_subtitle_overlay").getUnclippedBoundsInRoot()
+        val bar = composeRule.onNodeWithTag("subtitle_overlay_controls").getUnclippedBoundsInRoot()
+        assertTrue("box $box panel $panel", box.left >= panel.left && box.right <= panel.right)
+        assertTrue("bar $bar panel $panel", bar.left >= panel.left && bar.right <= panel.right && bar.top >= panel.top)
+        composeRule.onNodeWithTag("transcript_panel").assertIsDisplayed()
+    }
+
+    @Test
+    fun upAndDownMoveTheScaleByFivePointsAndStopAtTheLimits() {
+        show()
+        reveal()
+        composeRule.onNodeWithTag("subtitle_overlay_font_up").performClick()
+        composeRule.runOnIdle { assertEquals(1.05f, scale, 0.0001f) }
+        composeRule.onNodeWithTag("subtitle_overlay_font_down").performClick()
+        composeRule.runOnIdle { assertEquals(1.0f, scale, 0.0001f) }
+        composeRule.runOnIdle { scale = MAX_FONT_SCALE }
+        composeRule.onNodeWithTag("subtitle_overlay_font_up").assertIsNotEnabled()
+        composeRule.onNodeWithTag("subtitle_overlay_font_down").assertIsEnabled()
+        composeRule.runOnIdle { scale = MIN_FONT_SCALE }
+        composeRule.onNodeWithTag("subtitle_overlay_font_down").assertIsNotEnabled()
+    }
+
+    @Test
+    fun theGearAndTheCrossCallTheExistingActionsOnce() {
+        show()
+        reveal()
+        composeRule.onNodeWithTag("subtitle_overlay_settings").performClick()
+        composeRule.runOnIdle { assertEquals(1, settingsOpened) }
+        composeRule.onNodeWithTag("subtitle_overlay_hide").performClick()
+        composeRule.runOnIdle { assertEquals(1, hidden) }
+    }
+
+    @Test
+    fun aPressOnTheVideoPanelOutsideTheBoxStillReachesThePage() {
+        show()
+        composeRule.onNodeWithTag("video_panel").performTouchInput {
+            click(
+                topLeft +
+                    androidx.compose.ui.geometry
+                        .Offset(20f, 20f),
+            )
+        }
+        assertEquals(1, behindClicks)
+    }
+}

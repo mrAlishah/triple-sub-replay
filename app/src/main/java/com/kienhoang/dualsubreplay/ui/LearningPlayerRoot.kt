@@ -100,23 +100,16 @@ internal val REMEMBERED_POSITION_PREFERENCES =
 internal const val DEFAULT_OVERLAY_VERTICAL_POSITION = 0.86f
 internal const val FULLSCREEN_LANDSCAPE_DEFAULT_OVERLAY_VERTICAL_POSITION = 0.08f
 internal const val DEFAULT_OVERLAY_HORIZONTAL_POSITION = 0.5f
-internal const val FULLSCREEN_OVERLAY_ESTIMATED_HEIGHT_DP = 88
+internal const val FULLSCREEN_OVERLAY_ESTIMATED_HEIGHT_DP = 136
 
 /** Like YouTube's captions, the fullscreen box is only as wide as its text, up to this much of the screen. */
 internal const val FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION = 0.80f
 internal const val OVERLAY_MAX_WIDTH_DP = 720
-private const val OVERLAY_ACTION_BUTTON_DP = 48
 
-/** Widest the fullscreen box's lines may be, leaving room for its padding and any shown buttons. */
-internal fun fullscreenOverlayTextMaxWidthDp(
-    screenWidthDp: Int,
-    actionsVisible: Boolean,
-    /** How many 48 dp action buttons the box shows: settings and close, plus Re-translate when a line uses the AI. */
-    buttons: Int = 2,
-): Int {
+/** Widest the fullscreen box's lines may be, leaving room for its padding. */
+internal fun fullscreenOverlayTextMaxWidthDp(screenWidthDp: Int): Int {
     val box = (screenWidthDp * FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION).roundToInt().coerceAtMost(OVERLAY_MAX_WIDTH_DP)
-    val actions = if (actionsVisible) buttons * OVERLAY_ACTION_BUTTON_DP - 12 else 0
-    return (box - 28 - actions).coerceAtLeast(80)
+    return (box - 28).coerceAtLeast(80)
 }
 
 internal const val PLAYER_CONTROLS_AVOIDANCE_LIFT_DP = 88
@@ -548,20 +541,30 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             position = overlayVerticalPosition,
             orientation = configuration.orientation,
         )
-    // The fullscreen box has its own size, set by the quick controls; until one is set it matches the normal size.
-    val savedFullscreenFontScale by rememberStoredSetting(FULLSCREEN_FONT_SCALE_PREFERENCE) { stored ->
-        if (stored.contains(FULLSCREEN_FONT_SCALE_PREFERENCE)) stored.getFloat(FULLSCREEN_FONT_SCALE_PREFERENCE, 1f) else null
-    }
-    val overlayFontScale = fullscreenFontScale(savedFullscreenFontScale, state.fontScale)
+    val scales = rememberOverlayFontScales(preferences, state.fontScale)
     // Fullscreen landscape defaults close to the top and still keeps the whole box on-screen.
     val fullscreenBottomPadding =
         fullscreenOverlayBottomPaddingWithControlsDp(
             position = fullscreenVerticalPosition,
             screenHeightDp = configuration.screenHeightDp,
             controlsLiftDp = controlsLiftDp,
-            fontScale = overlayFontScale,
+            fontScale = scales.fullscreen,
         ).dp
     val subtitleBoxBackgroundColor = subtitleBoxBackgroundColor(subtitleBoxBackgroundKey)
+    val overlayHost =
+        OverlayHost(
+            state,
+            viewModel,
+            movableSubtitleBox,
+            overlayVerticalPosition,
+            overlayHorizontalPosition,
+            subtitleBoxBackgroundColor,
+            ::updateOverlayPosition,
+            ::updateOverlayHorizontalPosition,
+            ::commitOverlayPosition,
+            overlayButton,
+            ::requestSubtitleSettings,
+        )
 
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
         HideFullscreenSystemBars()
@@ -574,47 +577,27 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     isFullscreen = true,
                 )
             } else {
-                LearningSubtitleOverlay(
+                HostedSubtitleOverlay(
+                    host = overlayHost,
                     content = overlayContent,
-                    fontScale = overlayFontScale,
+                    fontScale = scales.fullscreen,
                     position = fullscreenVerticalPosition,
                     orientation = configuration.orientation,
-                    movableEnabled = movableSubtitleBox,
-                    horizontalPosition = overlayHorizontalPosition,
-                    isFullscreen = true,
-                    originalColor = effectiveOriginalColor(state),
-                    translatedColor = effectiveTranslatedColor(state),
-                    highlightColor = effectiveHighlightColor(state),
-                    backgroundColor = subtitleBoxBackgroundColor,
-                    wordLearningEnabled = state.wordLearningEnabled,
-                    wordLearningTarget = state.wordLearningTarget,
-                    tapToLearnEnabled = state.tapToLearnEnabled,
-                    originalLanguageCode = state.resolvedSourceLanguage ?: state.sourcePreference,
-                    targetLanguageCode = state.targetLanguage,
-                    lockToVideo = state.lockOverlayToVideo,
-                    translationPosition = state.translationPosition,
-                    onWordClick = viewModel::selectLearningWord,
+                    onFontScaleChange = scales::setFullscreen,
                     modifier =
                         Modifier
                             .align(Alignment.BottomCenter)
                             .padding(start = 20.dp, end = 20.dp, bottom = fullscreenBottomPadding),
-                    onPositionChange = ::updateOverlayPosition,
-                    onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
-                    onPositionChangeFinished = ::commitOverlayPosition,
-                    onRetryTranscript = overlayButton,
-                    onSettings = ::requestSubtitleSettings,
-                    onClose = { viewModel.setOverlayHidden(true) },
+                    isFullscreen = true,
                 )
             }
         }
-        // Drawn last, so the draggable box never covers them; only in fullscreen, since this slot is only used there.
-        if (!youtubeDialogVisible && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
-            FullscreenQuickControls(
-                fontScale = overlayFontScale,
-                onFontScaleChange = { scale -> preferences.edit().putFloat(FULLSCREEN_FONT_SCALE_PREFERENCE, scale).apply() },
-                onSettings = ::requestSubtitleSettings,
-            )
-        }
+    }
+
+    // Split Screen Cinema: the box over the video panel, beside the transcript.
+    val cinemaOn by cinemaPageWanted.collectAsStateWithLifecycle()
+    val cinemaOverlay: @Composable BoxScope.() -> Unit = {
+        CinemaSubtitleOverlay(overlayHost, overlayContent, scales, cinemaOn, youtubeDialogVisible, navigationOpen)
     }
 
     val phraseSelection = remember { PhraseSelectionController() }
@@ -715,6 +698,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                 externalSettingsRequestId = settingsRequestId,
                 externalAiSettingsRequestId = aiSettingsRequestId,
                 fullscreenLearningOverlay = fullscreenLearningOverlay,
+                cinemaOverlay = cinemaOverlay,
                 onNavigationVisibilityChange = { navigationOpen = it },
             )
 
@@ -751,35 +735,17 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                                 .padding(
                                     start = 18.dp,
                                     end = 18.dp,
-                                    top = (baseTop - controlsLiftDp).coerceAtLeast(72).dp,
+                                    top = ((baseTop - controlsLiftDp).coerceAtLeast(72) - OVERLAY_CONTROLS_BAND_HEIGHT.value.toInt()).dp,
                                 )
                         }
-                    LearningSubtitleOverlay(
+                    HostedSubtitleOverlay(
+                        host = overlayHost,
                         content = content,
-                        fontScale = state.fontScale,
+                        fontScale = scales.box,
                         position = overlayVerticalPosition,
                         orientation = configuration.orientation,
-                        movableEnabled = movableSubtitleBox,
-                        horizontalPosition = overlayHorizontalPosition,
-                        originalColor = effectiveOriginalColor(state),
-                        translatedColor = effectiveTranslatedColor(state),
-                        highlightColor = effectiveHighlightColor(state),
-                        backgroundColor = subtitleBoxBackgroundColor,
-                        wordLearningEnabled = state.wordLearningEnabled,
-                        wordLearningTarget = state.wordLearningTarget,
-                        tapToLearnEnabled = state.tapToLearnEnabled,
-                        originalLanguageCode = state.resolvedSourceLanguage ?: state.sourcePreference,
-                        targetLanguageCode = state.targetLanguage,
-                        lockToVideo = state.lockOverlayToVideo,
-                        translationPosition = state.translationPosition,
-                        onWordClick = viewModel::selectLearningWord,
+                        onFontScaleChange = scales::setBox,
                         modifier = overlayModifier,
-                        onPositionChange = ::updateOverlayPosition,
-                        onHorizontalPositionChange = ::updateOverlayHorizontalPosition,
-                        onPositionChangeFinished = ::commitOverlayPosition,
-                        onRetryTranscript = overlayButton,
-                        onSettings = ::requestSubtitleSettings,
-                        onClose = { viewModel.setOverlayHidden(true) },
                     )
                 }
             }
@@ -838,24 +804,28 @@ internal fun LearningSubtitleOverlay(
     onSettings: () -> Unit,
     onRetryTranscript: (() -> Unit)? = null,
     onClose: () -> Unit,
+    /** The bar's larger and smaller buttons; the caller stores the new scale (per tab) for the surface it draws. */
+    onFontScaleChange: (Float) -> Unit = {},
+    /** The height the box may move in, when it is not the whole screen (the video panel of Split Screen Cinema). */
+    viewportHeightDp: Int? = null,
 ) {
-    val retranslateOffered = LocalTranslationSourceInfo.current.refresh != null
     if (content.originalText == null && content.translatedText == null && content.statusText == null) {
         Box(modifier) { TextButton(onClick = onSettings) { Text(stringResource(R.string.player_subtitle_settings)) } }
         return
     }
 
-    var overlayActionsVisible by remember { mutableStateOf(false) }
+    val controls = rememberOverlayControlsState()
     val configuration = LocalConfiguration.current
+    val heightDp = viewportHeightDp ?: configuration.screenHeightDp
     val density = LocalDensity.current
     val dragTravelPx =
         with(density) {
             if (isFullscreen) {
-                fullscreenOverlayDragTravelDp(configuration.screenHeightDp, fontScale).dp.toPx()
+                fullscreenOverlayDragTravelDp(heightDp, fontScale).dp.toPx()
             } else if (lockToVideo) {
-                (configuration.screenHeightDp.dp * 0.45f).toPx()
+                (heightDp.dp * 0.45f).toPx()
             } else {
-                (configuration.screenHeightDp.dp * 0.80f).toPx()
+                (heightDp.dp * 0.80f).toPx()
             }
         }.coerceAtLeast(1f)
     val currentPosition by rememberUpdatedState(position)
@@ -880,264 +850,262 @@ internal fun LearningSubtitleOverlay(
     val currentDragTravelPx by rememberUpdatedState(dragTravelPx)
     val currentHorizontalDragTravelPx by rememberUpdatedState(horizontalDragTravelPx)
 
-    LaunchedEffect(overlayActionsVisible) {
-        if (!overlayActionsVisible) return@LaunchedEffect
-        delay(2_500)
-        overlayActionsVisible = false
-    }
-
-    Surface(
+    // The bar sits in a strip above the box, inside this wrapper, so it moves with the box and never covers its text.
+    OverlayWithControls(
+        controls = controls,
+        bar = {
+            SubtitleOverlayControls(controls, fontScale, onFontScaleChange, onSettings, onClose, LocalTranslationSourceInfo.current.refresh)
+        },
         modifier =
             modifier
                 .then(if (isFullscreen) Modifier else Modifier.fillMaxWidth(0.90f).widthIn(max = OVERLAY_MAX_WIDTH_DP.dp))
-                .testTag("learning_subtitle_overlay")
                 .onGloballyPositioned { coordinates ->
                     selfWidthPx = coordinates.size.width
                     parentWidthPx = (coordinates.parentLayoutCoordinates?.size?.width ?: 0)
                 }.absoluteOffset { IntOffset(horizontalShiftPx, 0) }
-                // One gesture moves both ways at once, so the box follows the finger diagonally.
-                .pointerInput(movableEnabled) {
-                    if (!movableEnabled) return@pointerInput
-                    detectDragGestures(
-                        onDragEnd = { currentOnPositionChangeFinished() },
-                        onDragCancel = { currentOnPositionChangeFinished() },
-                    ) { change, dragAmount ->
-                        change.consume()
-                        if (dragAmount.y != 0f) {
-                            currentOnPositionChange(
-                                overlayPositionAfterDrag(currentPosition, dragAmount.y, currentDragTravelPx),
-                            )
-                        }
-                        if (dragAmount.x != 0f) {
-                            currentOnHorizontalPositionChange(
-                                normalizeOverlayHorizontalPosition(
-                                    currentHorizontalPosition + dragAmount.x / currentHorizontalDragTravelPx,
-                                ),
-                            )
-                        }
-                    }
-                }.clickable { overlayActionsVisible = !overlayActionsVisible },
-        shape = RoundedCornerShape(10.dp),
-        color = backgroundColor,
-        contentColor = Color(0xFFF3FAFA),
-        tonalElevation = 4.dp,
-        shadowElevation = 6.dp,
+                .tvOverlayWatch(),
     ) {
-        Row(
+        Surface(
             modifier =
                 Modifier
-                    .then(if (isFullscreen) Modifier else Modifier.fillMaxWidth())
-                    .padding(
-                        start = 14.dp,
-                        end = if (overlayActionsVisible) 2.dp else 14.dp,
-                        top = 8.dp,
-                        bottom = 8.dp,
-                    ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier =
-                    if (isFullscreen) {
-                        Modifier.widthIn(
-                            max =
-                                fullscreenOverlayTextMaxWidthDp(
-                                    configuration.screenWidthDp,
-                                    overlayActionsVisible,
-                                    if (retranslateOffered) 3 else 2,
-                                ).dp,
-                        )
-                    } else {
-                        Modifier.weight(1f)
-                    },
-                horizontalAlignment = Alignment.Start,
-            ) {
-                val slotControls = LocalTripleSubtitleControls.current
-                val slotScales = slotControls.fontScales
-                val originalLine: (@Composable () -> Unit)? =
-                    content.originalText?.let { original ->
-                        {
-                            val shouldHighlightPos =
-                                wordLearningEnabled && (wordLearningTarget == "original" || wordLearningTarget == "both")
-                            val annotated =
-                                rememberAnnotatedSubtitleText(
-                                    text = original,
-                                    words = content.words,
-                                    activeWordIndex = content.activeWordIndex,
-                                    baseColor = originalColor,
-                                    highlightColor = highlightColor,
-                                    wordLearningEnabled = shouldHighlightPos,
-                                    languageCode = originalLanguageCode,
-                                    markNewWords = true,
+                    .testTag("learning_subtitle_overlay")
+                    .tvOverlayTarget()
+                    // One gesture moves both ways at once, so the box follows the finger diagonally.
+                    .pointerInput(movableEnabled) {
+                        if (!movableEnabled) return@pointerInput
+                        detectDragGestures(
+                            onDragEnd = { currentOnPositionChangeFinished() },
+                            onDragCancel = { currentOnPositionChangeFinished() },
+                        ) { change, dragAmount ->
+                            change.consume()
+                            if (dragAmount.y != 0f) {
+                                currentOnPositionChange(
+                                    overlayPositionAfterDrag(currentPosition, dragAmount.y, currentDragTravelPx),
                                 )
-                            if (wordLearningEnabled && tapToLearnEnabled) {
-                                SelectableSubtitleText(
-                                    text = original,
-                                    annotated = annotated,
-                                    style =
-                                        TextStyle(
-                                            textAlign = slotControls.alignment.original.textAlign(),
-                                            fontSize = (17f * fontScale * slotScales.original).sp,
-                                            lineHeight = (21f * fontScale * slotScales.original).sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = originalColor,
-                                        ),
-                                    languageCode = originalLanguageCode,
-                                    segment = content.segment,
-                                    translated = false,
-                                    highlightColor = highlightColor,
-                                    onWordClick = onWordClick,
-                                    onBlankTap = { overlayActionsVisible = !overlayActionsVisible },
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                Text(
-                                    text = annotated,
-                                    modifier = Modifier.lineSide(annotated, LocalLayoutDirection.current),
-                                    style = LocalTextStyle.current.inLineDirection(),
-                                    textAlign = slotControls.alignment.original.textAlign(),
-                                    fontSize = (17f * fontScale * slotScales.original).sp,
-                                    lineHeight = (21f * fontScale * slotScales.original).sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = originalColor,
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Ellipsis,
+                            }
+                            if (dragAmount.x != 0f) {
+                                currentOnHorizontalPositionChange(
+                                    normalizeOverlayHorizontalPosition(
+                                        currentHorizontalPosition + dragAmount.x / currentHorizontalDragTravelPx,
+                                    ),
                                 )
                             }
                         }
-                    }
-                val translationLine: (@Composable () -> Unit)? =
-                    content.translatedText?.let { translated ->
-                        {
-                            val shouldHighlightPos =
-                                wordLearningEnabled && (wordLearningTarget == "translation" || wordLearningTarget == "both")
-                            val revision = tokenizerRevision()
-                            val origTokens: List<AnalyzedToken>? =
-                                remember(content.segment?.originalText, originalLanguageCode, revision) {
-                                    content.segment?.originalText?.let { LanguageAwareTokenizer.tokenize(it, originalLanguageCode) }
-                                }
-                            val annotated =
-                                if (shouldHighlightPos) {
+                    }.clickable { controls.interacted() },
+            shape = RoundedCornerShape(10.dp),
+            color = backgroundColor,
+            contentColor = Color(0xFFF3FAFA),
+            tonalElevation = 4.dp,
+            shadowElevation = 6.dp,
+        ) {
+            Row(
+                modifier =
+                    Modifier
+                        .then(if (isFullscreen) Modifier else Modifier.fillMaxWidth())
+                        .padding(
+                            start = 14.dp,
+                            end = 14.dp,
+                            top = 8.dp,
+                            bottom = 8.dp,
+                        ),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier =
+                        if (isFullscreen) {
+                            Modifier.widthIn(
+                                max =
+                                    fullscreenOverlayTextMaxWidthDp(configuration.screenWidthDp).dp,
+                            )
+                        } else {
+                            Modifier.weight(1f)
+                        },
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    val slotControls = LocalTripleSubtitleControls.current
+                    val slotScales = slotControls.fontScales
+                    val originalLine: (@Composable () -> Unit)? =
+                        content.originalText?.let { original ->
+                            {
+                                val shouldHighlightPos =
+                                    wordLearningEnabled && (wordLearningTarget == "original" || wordLearningTarget == "both")
+                                val annotated =
                                     rememberAnnotatedSubtitleText(
-                                        text = translated,
-                                        words = emptyList(),
-                                        activeWordIndex = -1,
-                                        baseColor = translatedColor,
+                                        text = original,
+                                        words = content.words,
+                                        activeWordIndex = content.activeWordIndex,
+                                        baseColor = originalColor,
                                         highlightColor = highlightColor,
-                                        wordLearningEnabled = true,
-                                        languageCode = targetLanguageCode,
-                                        alignedOriginalTokens = origTokens,
+                                        wordLearningEnabled = shouldHighlightPos,
+                                        languageCode = originalLanguageCode,
+                                        markNewWords = true,
+                                    )
+                                if (wordLearningEnabled && tapToLearnEnabled) {
+                                    SelectableSubtitleText(
+                                        text = original,
+                                        annotated = annotated,
+                                        style =
+                                            TextStyle(
+                                                textAlign = slotControls.alignment.original.textAlign(),
+                                                fontSize = (17f * fontScale * slotScales.original).sp,
+                                                lineHeight = (21f * fontScale * slotScales.original).sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = originalColor,
+                                            ),
+                                        languageCode = originalLanguageCode,
+                                        segment = content.segment,
+                                        translated = false,
+                                        highlightColor = highlightColor,
+                                        onWordClick = onWordClick,
+                                        onBlankTap = controls::interacted,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 } else {
-                                    AnnotatedString(translated)
+                                    Text(
+                                        text = annotated,
+                                        modifier = Modifier.lineSide(annotated, LocalLayoutDirection.current),
+                                        style = LocalTextStyle.current.inLineDirection(),
+                                        textAlign = slotControls.alignment.original.textAlign(),
+                                        fontSize = (17f * fontScale * slotScales.original).sp,
+                                        lineHeight = (21f * fontScale * slotScales.original).sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = originalColor,
+                                        maxLines = Int.MAX_VALUE,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
                                 }
-                            if (wordLearningEnabled && tapToLearnEnabled) {
-                                SelectableSubtitleText(
-                                    text = translated,
-                                    annotated = annotated,
-                                    style =
-                                        TextStyle(
-                                            textAlign = slotControls.alignment.second.textAlign(),
-                                            fontSize = (14f * fontScale * slotScales.second).sp,
-                                            lineHeight = (18f * fontScale * slotScales.second).sp,
-                                            color = translatedColor,
-                                        ),
-                                    languageCode = targetLanguageCode,
-                                    segment = content.segment,
-                                    translated = true,
-                                    highlightColor = highlightColor,
-                                    onWordClick = onWordClick,
-                                    onBlankTap = { overlayActionsVisible = !overlayActionsVisible },
-                                    alignedOriginalTokens = origTokens,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            } else {
-                                Text(
-                                    text = annotated,
-                                    modifier = Modifier.lineSide(annotated, LocalLayoutDirection.current),
-                                    style = LocalTextStyle.current.inLineDirection(),
-                                    textAlign = slotControls.alignment.second.textAlign(),
-                                    fontSize = (14f * fontScale * slotScales.second).sp,
-                                    lineHeight = (18f * fontScale * slotScales.second).sp,
-                                    color = translatedColor,
-                                    maxLines = Int.MAX_VALUE,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
                             }
                         }
-                    }
-                val sourceInfo = LocalTranslationSourceInfo.current
-                val refreshMarks by sourceInfo.refreshState.collectAsStateWithLifecycle()
-                // The label, or the refreshing mark of a line being re-translated (shown without the debug setting).
-                val showSource = sourceInfo.show || refreshMarks.running.isNotEmpty() || refreshMarks.failed.isNotEmpty()
-                val orderedLines =
-                    slotControls.order.arranged<@Composable () -> Unit> { slot ->
-                        val line: (@Composable () -> Unit)? =
-                            when (slot) {
-                                SubtitleSlot.ORIGINAL -> withDirection(slotControls.rtl.original, originalLine)
-                                SubtitleSlot.SECOND -> withDirection(slotControls.rtl.second, translationLine)
-                                SubtitleSlot.THIRD ->
-                                    content.thirdText?.let { third ->
-                                        @Composable {
-                                            val learn = wordLearningEnabled && tapToLearnEnabled
-                                            ThirdLine(
-                                                third,
-                                                fontScale * slotScales.third,
-                                                translatedColor,
-                                                learn,
-                                                content.segment,
-                                                highlightColor,
-                                                onWordClick,
-                                            ) {
-                                                overlayActionsVisible = !overlayActionsVisible
+                    val translationLine: (@Composable () -> Unit)? =
+                        content.translatedText?.let { translated ->
+                            {
+                                val shouldHighlightPos =
+                                    wordLearningEnabled && (wordLearningTarget == "translation" || wordLearningTarget == "both")
+                                val revision = tokenizerRevision()
+                                val origTokens: List<AnalyzedToken>? =
+                                    remember(content.segment?.originalText, originalLanguageCode, revision) {
+                                        content.segment?.originalText?.let { LanguageAwareTokenizer.tokenize(it, originalLanguageCode) }
+                                    }
+                                val annotated =
+                                    if (shouldHighlightPos) {
+                                        rememberAnnotatedSubtitleText(
+                                            text = translated,
+                                            words = emptyList(),
+                                            activeWordIndex = -1,
+                                            baseColor = translatedColor,
+                                            highlightColor = highlightColor,
+                                            wordLearningEnabled = true,
+                                            languageCode = targetLanguageCode,
+                                            alignedOriginalTokens = origTokens,
+                                        )
+                                    } else {
+                                        AnnotatedString(translated)
+                                    }
+                                if (wordLearningEnabled && tapToLearnEnabled) {
+                                    SelectableSubtitleText(
+                                        text = translated,
+                                        annotated = annotated,
+                                        style =
+                                            TextStyle(
+                                                textAlign = slotControls.alignment.second.textAlign(),
+                                                fontSize = (14f * fontScale * slotScales.second).sp,
+                                                lineHeight = (18f * fontScale * slotScales.second).sp,
+                                                color = translatedColor,
+                                            ),
+                                        languageCode = targetLanguageCode,
+                                        segment = content.segment,
+                                        translated = true,
+                                        highlightColor = highlightColor,
+                                        onWordClick = onWordClick,
+                                        onBlankTap = controls::interacted,
+                                        alignedOriginalTokens = origTokens,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                } else {
+                                    Text(
+                                        text = annotated,
+                                        modifier = Modifier.lineSide(annotated, LocalLayoutDirection.current),
+                                        style = LocalTextStyle.current.inLineDirection(),
+                                        textAlign = slotControls.alignment.second.textAlign(),
+                                        fontSize = (14f * fontScale * slotScales.second).sp,
+                                        lineHeight = (18f * fontScale * slotScales.second).sp,
+                                        color = translatedColor,
+                                        maxLines = Int.MAX_VALUE,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                        }
+                    val sourceInfo = LocalTranslationSourceInfo.current
+                    val refreshMarks by sourceInfo.refreshState.collectAsStateWithLifecycle()
+                    // The label, or the refreshing mark of a line being re-translated (shown without the debug setting).
+                    val showSource = sourceInfo.show || refreshMarks.running.isNotEmpty() || refreshMarks.failed.isNotEmpty()
+                    val orderedLines =
+                        slotControls.order.arranged<@Composable () -> Unit> { slot ->
+                            val line: (@Composable () -> Unit)? =
+                                when (slot) {
+                                    SubtitleSlot.ORIGINAL -> withDirection(slotControls.rtl.original, originalLine)
+                                    SubtitleSlot.SECOND -> withDirection(slotControls.rtl.second, translationLine)
+                                    SubtitleSlot.THIRD ->
+                                        content.thirdText?.let { third ->
+                                            @Composable {
+                                                val learn = wordLearningEnabled && tapToLearnEnabled
+                                                ThirdLine(
+                                                    third,
+                                                    fontScale * slotScales.third,
+                                                    translatedColor,
+                                                    learn,
+                                                    content.segment,
+                                                    highlightColor,
+                                                    onWordClick,
+                                                ) {
+                                                    controls.interacted()
+                                                }
+                                            }
+                                        }
+                                }
+                            // Show translation source: a small label under a line that really shows a translation.
+                            val sourceTag: (@Composable () -> Unit)? =
+                                when (slot) {
+                                    SubtitleSlot.SECOND ->
+                                        content.segment?.takeIf { it.translatedText != null }?.let { row ->
+                                            @Composable {
+                                                TranslationSourceTag(
+                                                    row.translationOrigin,
+                                                    slot,
+                                                    targetLanguageCode.orEmpty(),
+                                                    translatedColor,
+                                                )
+                                            }
+                                        }
+                                    SubtitleSlot.THIRD ->
+                                        content.thirdText?.let {
+                                            @Composable {
+                                                TranslationSourceTag(content.thirdOrigin, slot, slotControls.language, translatedColor)
+                                            }
+                                        }
+                                    SubtitleSlot.ORIGINAL -> null
+                                }.takeIf { showSource }
+                            line?.let { inner ->
+                                @Composable {
+                                    Box(Modifier.align(slotControls.alignment[slot].horizontal())) {
+                                        if (sourceTag == null) {
+                                            inner()
+                                        } else {
+                                            Column {
+                                                inner()
+                                                sourceTag()
                                             }
                                         }
                                     }
-                            }
-                        // Show translation source: a small label under a line that really shows a translation.
-                        val sourceTag: (@Composable () -> Unit)? =
-                            when (slot) {
-                                SubtitleSlot.SECOND ->
-                                    content.segment?.takeIf { it.translatedText != null }?.let { row ->
-                                        @Composable {
-                                            TranslationSourceTag(row.translationOrigin, slot, targetLanguageCode.orEmpty(), translatedColor)
-                                        }
-                                    }
-                                SubtitleSlot.THIRD ->
-                                    content.thirdText?.let {
-                                        @Composable {
-                                            TranslationSourceTag(content.thirdOrigin, slot, slotControls.language, translatedColor)
-                                        }
-                                    }
-                                SubtitleSlot.ORIGINAL -> null
-                            }.takeIf { showSource }
-                        line?.let { inner ->
-                            @Composable {
-                                Box(Modifier.align(slotControls.alignment[slot].horizontal())) {
-                                    if (sourceTag == null) {
-                                        inner()
-                                    } else {
-                                        Column {
-                                            inner()
-                                            sourceTag()
-                                        }
-                                    }
                                 }
                             }
                         }
+                    orderedLines.forEachIndexed { index, line ->
+                        if (index > 0) Spacer(Modifier.size(2.dp))
+                        line()
                     }
-                orderedLines.forEachIndexed { index, line ->
-                    if (index > 0) Spacer(Modifier.size(2.dp))
-                    line()
-                }
-                OverlayStatusAndButton(content, onRetryTranscript)
-            }
-            if (overlayActionsVisible) {
-                RetranslateButton(LocalTranslationSourceInfo.current.refresh)
-                IconButton(onClick = onSettings) {
-                    Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.player_dual_subtitle_settings))
-                }
-                IconButton(onClick = onClose) {
-                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.player_hide_dual_subtitles))
+                    OverlayStatusAndButton(content, onRetryTranscript)
                 }
             }
         }

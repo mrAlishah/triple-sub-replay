@@ -4,9 +4,9 @@
     <string name="subtitle_role_original">Orijinal altyazı</string>
     <string name="subtitle_role_first">Altyazı 1</string>
     <string name="subtitle_role_second">Altyazı 2</string>
-    <string name="settings_slot_size">Video ölçüsü</string>
+    <string name="settings_slot_size">Video altyazı ölçüsü</string>
     <string name="settings_slot_size_panel">Transkript ölçüsü</string>
-    <string name="settings_slot_reset_overlay">Video ölçülərini sıfırla</string>
+    <string name="settings_slot_reset_overlay">Video altyazı ölçülərini sıfırla</string>
     <string name="settings_slot_reset_panel">Transkript ölçülərini sıfırla</string>
     <string name="settings_slot_position">Mövqe %1$d</string>
     <string name="settings_slot_move_up">%1$s yuxarı apar</string>

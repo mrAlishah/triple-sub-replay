@@ -61,7 +61,6 @@ import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.translation.TranslationOrigin
-import com.kienhoang.dualsubreplay.ui.theme.brandBackground
 import com.kienhoang.dualsubreplay.ui.theme.brandColors
 
 @Composable
@@ -100,6 +99,8 @@ internal fun CompactSubtitleCard(
     onRevealHidden: (() -> Unit)? = null,
     /** Listening practice: a line the learner showed gets a hide icon at its end, which turns it back into dots. */
     onHideLine: (() -> Unit)? = null,
+    /** TV: OK on the line's text opens its words; the Play button keeps playing and pausing (null: the text is not a button). */
+    onOpenWords: (() -> Unit)? = null,
 ) {
     if (hiddenHint == null && !showOriginal && !showTranslation && thirdText == null) return
     val slotControls = LocalTripleSubtitleControls.current
@@ -127,18 +128,15 @@ internal fun CompactSubtitleCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (replayEnabled) {
-                Box(Modifier.width(34.dp).fillMaxHeight()) {
-                    Box(Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-5).dp)) {
-                        SegmentRetranslateMenu(segment, showTranslation, thirdText != null)
-                    }
-                    Box(Modifier.align(Alignment.Center)) { ReplayButton(active, playing, onReplay, focusModifier) }
+                Box(Modifier.width(34.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                    ReplayButton(active, playing, onReplay, focusModifier)
                 }
             }
             if (replayEnabled) Spacer(Modifier.size(9.dp))
             if (hiddenHint != null) {
                 HiddenLineText(hiddenHint, fontScale, Modifier.weight(1f), onRevealHidden)
             } else {
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).tvOpenWords(onOpenWords)) {
                     val isSentenceEligibleForPos = !wordLearningActiveOnly || active
                     slotControls.order.forEach { slot ->
                         when (slot) {
@@ -217,6 +215,8 @@ internal fun CompactSubtitleCard(
             }
             onHideLine?.let { HideLineIconButton(it) }
             loop?.let { LineLoopIconButton(it) }
+            // At the row's end, never beside Play: a press there cannot be mistaken for it.
+            if (replayEnabled) SegmentRetranslateMenu(segment, showTranslation, thirdText != null)
         }
     }
 }
@@ -341,20 +341,16 @@ private fun ReplayButton(
 ) {
     Card(
         onClick = onReplay,
-        modifier = focusModifier.size(34.dp).then(if (active) Modifier.brandBackground(brandColors(), CircleShape) else Modifier),
+        modifier = focusModifier.tvToOverlay().size(34.dp),
         shape = CircleShape,
-        colors =
-            CardDefaults.cardColors(
-                // The playing row's circle shows the logo's gradient drawn behind it.
-                containerColor = if (active) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant,
-            ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(
                 if (active && playing) Icons.Default.Pause else Icons.Default.PlayArrow,
                 contentDescription = stringResource(if (active && playing) R.string.playback_pause else R.string.player_replay_paragraph),
                 modifier = Modifier.size(22.dp),
-                tint = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                tint = MaterialTheme.colorScheme.onSurface,
             )
         }
     }

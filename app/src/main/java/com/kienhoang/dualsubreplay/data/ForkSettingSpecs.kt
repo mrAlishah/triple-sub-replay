@@ -24,6 +24,8 @@ internal val FORK_SETTING_SPECS: Map<String, SettingSpec> =
         "subtitle_order" to spec(SettingScope.SHARE, SettingType.STRING),
         // The fullscreen box's own size (quick controls); absent means "as the normal size".
         "fullscreen_font_scale" to spec(SettingScope.SHARE, SettingType.FLOAT),
+        // The box in the normal view and in Split Screen Cinema has its own size too; absent means "the global text size"; per tab.
+        "overlay_font_scale" to spec(SettingScope.SHARE, SettingType.FLOAT),
         // The box on the video is hidden (its CC bubble brings it back); per tab.
         "overlay_hidden" to spec(SettingScope.SHARE, SettingType.BOOLEAN),
         // Split Screen Cinema or the standard layout beside the transcript; per tab.

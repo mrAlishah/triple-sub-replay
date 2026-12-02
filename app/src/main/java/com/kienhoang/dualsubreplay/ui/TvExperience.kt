@@ -107,6 +107,7 @@ private fun BindTvRemote(
                     homeShown = currentHomeShown,
                     onPage = page != null,
                     onPanel = page == null && TvRemoteKeys.panelFocused,
+                    onOverlay = page == null && TvRemoteKeys.overlayFocused,
                     watchPage = currentState.activeVideoId != null,
                     pageCanGoBack = page?.canGoBack() == true,
                 )
@@ -148,6 +149,7 @@ private fun runTvRemoteAction(
             TvRemoteKeys.focusPanel?.invoke()
         }
         TvRemoteAction.FOCUS_VIDEO -> TvRemoteKeys.focusPage?.invoke()
+        TvRemoteAction.FOCUS_OVERLAY -> TvRemoteKeys.focusOverlay()
         TvRemoteAction.SHOW_HOME -> showHome()
     }
 }

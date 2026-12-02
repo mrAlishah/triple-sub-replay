@@ -15,15 +15,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -37,15 +40,19 @@ import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import com.kienhoang.dualsubreplay.R
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -56,6 +63,12 @@ import kotlin.math.roundToInt
  * The slots keep their own multipliers (`font_scale_<slot>`) on top of it.
  */
 internal const val FULLSCREEN_FONT_SCALE_PREFERENCE = "fullscreen_font_scale"
+
+/**
+ * The same for the box in the normal view and in Split Screen Cinema (owner request 2026-12-02): per tab, independent of both the
+ * transcript and the fullscreen size. Absent means "the global text size", as the box looked before this existed.
+ */
+internal const val OVERLAY_FONT_SCALE_PREFERENCE = "overlay_font_scale"
 
 /** Percentage points one press of Up or Down changes the fullscreen scale by. */
 internal const val FULLSCREEN_FONT_SCALE_STEP_PERCENT = 5
@@ -96,96 +109,173 @@ internal fun fullscreenControlsHideDelayMs(
         (FULLSCREEN_CONTROLS_HIDE_MS - (nowMs - lastActivityMs)).coerceIn(0L, FULLSCREEN_CONTROLS_HIDE_MS)
     }
 
-private val ACTIVATION_WIDTH = 160.dp
-private val ACTIVATION_HEIGHT = 64.dp
+/** The height of the strip above the box that holds the bar. It is always reserved, so showing or hiding the bar moves and resizes nothing. */
+internal val OVERLAY_CONTROLS_BAND_HEIGHT = 48.dp
+
+/** The widest the bar gets (five 40 dp buttons and their gaps); a box narrower than this is widened, so the bar never hangs out of it. */
+internal val OVERLAY_CONTROLS_MIN_WIDTH = 224.dp
+
+/** Shared by a subtitle box and its bar: whether the bar shows, and what keeps it showing. */
+@Stable
+internal class OverlayControlsState {
+    var visible by mutableStateOf(false)
+        private set
+    var pointerInside by mutableStateOf(false)
+        private set
+    var focused by mutableStateOf(false)
+        private set
+    var lastActivityMs by mutableLongStateOf(SystemClock.uptimeMillis())
+        private set
+
+    /** The Re-translate dialog is open: its window takes the focus, but the bar it came from stays. */
+    var dialogOpen by mutableStateOf(false)
+
+    fun interacted() {
+        lastActivityMs = SystemClock.uptimeMillis()
+        visible = true
+    }
+
+    fun pointer(inside: Boolean) {
+        if (pointerInside == inside) return
+        pointerInside = inside
+        interacted()
+    }
+
+    fun focus(hasFocus: Boolean) {
+        if (focused == hasFocus) return
+        focused = hasFocus
+        if (hasFocus) interacted()
+    }
+
+    fun hide() {
+        visible = false
+    }
+}
+
+@Composable
+internal fun rememberOverlayControlsState(): OverlayControlsState {
+    val state = remember { OverlayControlsState() }
+    LaunchedEffect(state.visible, state.pointerInside, state.focused, state.dialogOpen, state.lastActivityMs) {
+        if (!state.visible) return@LaunchedEffect
+        val wait =
+            fullscreenControlsHideDelayMs(
+                state.pointerInside,
+                state.focused || state.dialogOpen,
+                state.lastActivityMs,
+                SystemClock.uptimeMillis(),
+            )
+                ?: return@LaunchedEffect
+        delay(wait)
+        state.hide()
+    }
+    return state
+}
 
 /**
- * The three quick controls at the top right of the fullscreen video: larger and smaller subtitles, and the language settings.
- * Hidden until a mouse enters or a finger presses the small area they sit in; hidden, they are not in the tree, and the area only
- * watches pointers without consuming them, so the page's own controls underneath still get every press and hover.
+ * A subtitle box with its control band: [bar] sits at the physical top-right corner of [box], in a strip above it that is
+ * always reserved, whatever the interface direction. The mouse inside the box or the strip, or focus on any part, keeps the bar
+ * showing; the presses are only watched, so the page behind keeps every press.
  */
 @Composable
-internal fun BoxScope.FullscreenQuickControls(
+internal fun OverlayWithControls(
+    controls: OverlayControlsState,
+    bar: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    box: @Composable () -> Unit,
+) {
+    val bandPx = with(LocalDensity.current) { OVERLAY_CONTROLS_BAND_HEIGHT.roundToPx() }
+    val minWidthPx = with(LocalDensity.current) { OVERLAY_CONTROLS_MIN_WIDTH.roundToPx() }
+    Layout(
+        contents = listOf(bar, box),
+        modifier =
+            modifier
+                .then(PointerWatchElement(onHover = controls::pointer, onPress = controls::interacted))
+                .onFocusChanged { controls.focus(it.hasFocus) },
+    ) { (barMeasurables, boxMeasurables), constraints ->
+        val boxConstraints =
+            constraints.offset(vertical = -bandPx).copy(
+                minWidth = maxOf(constraints.minWidth, minOf(constraints.maxWidth, minWidthPx)),
+                minHeight = 0,
+            )
+        val boxes = boxMeasurables.map { it.measure(boxConstraints) }
+        val bars = barMeasurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        val width = boxes.maxOfOrNull { it.width } ?: 0
+        val height = (boxes.maxOfOrNull { it.height } ?: 0) + bandPx
+        layout(width, height) {
+            // place, not placeRelative: the bar is at the right whatever the interface direction.
+            bars.forEach { it.place((width - it.width).coerceAtLeast(0), 0) }
+            boxes.forEach { it.place(0, bandPx) }
+        }
+    }
+}
+
+/**
+ * The one bar of every surface that shows the subtitle box (floating, fullscreen, Split Screen Cinema): Re-translate where a line
+ * uses the AI, larger and smaller subtitles, the language settings, and hide. It is in the tree only while [controls] says so.
+ */
+@Composable
+internal fun SubtitleOverlayControls(
+    controls: OverlayControlsState,
     fontScale: Float,
     onFontScaleChange: (Float) -> Unit,
     onSettings: () -> Unit,
+    onHide: () -> Unit,
+    retranslate: RefreshActions?,
 ) {
-    var visible by remember { mutableStateOf(false) }
-    var inside by remember { mutableStateOf(false) }
-    var focused by remember { mutableStateOf(false) }
-    var lastActivity by remember { mutableLongStateOf(SystemClock.uptimeMillis()) }
-
-    fun interacted() {
-        lastActivity = SystemClock.uptimeMillis()
-        visible = true
-    }
-    LaunchedEffect(visible, inside, focused, lastActivity) {
-        if (!visible) return@LaunchedEffect
-        val wait = fullscreenControlsHideDelayMs(inside, focused, lastActivity, SystemClock.uptimeMillis()) ?: return@LaunchedEffect
-        delay(wait)
-        visible = false
-    }
-    // Physically at the right whatever the interface direction: the arrows come first from the left, as drawn.
-    val topRight = Alignment { size, space, _ -> IntOffset(space.width - size.width, 0) }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(
-            Modifier
-                .align(topRight)
-                .safeDrawingPadding()
-                .size(ACTIVATION_WIDTH, ACTIVATION_HEIGHT)
-                .then(
-                    PointerWatchElement(
-                        onHover = { hovering ->
-                            if (inside != hovering) {
-                                inside = hovering
-                                interacted()
-                            }
-                        },
-                        onPress = ::interacted,
-                    ),
-                ).testTag("fullscreen_controls_area"),
-            contentAlignment = Alignment.TopEnd,
+    if (!controls.visible) return
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Ltr,
+        LocalContentColor provides subtitleColor(DEFAULT_TRANSLATED_COLOR_KEY),
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .padding(bottom = 6.dp)
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+                    .padding(horizontal = 4.dp)
+                    .testTag("subtitle_overlay_controls"),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
-                Row(
-                    modifier =
-                        Modifier
-                            .padding(8.dp)
-                            .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
-                            .padding(horizontal = 4.dp)
-                            .onFocusChanged { focused = it.hasFocus }
-                            .testTag("fullscreen_controls"),
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    ControlButton(
-                        icon = Icons.Default.KeyboardArrowUp,
-                        description = stringResource(R.string.fullscreen_controls_larger),
-                        enabled = canStepFullscreenFontScale(fontScale, 1),
-                        tag = "fullscreen_controls_font_up",
-                    ) {
-                        interacted()
-                        onFontScaleChange(steppedFullscreenFontScale(fontScale, 1))
-                    }
-                    ControlButton(
-                        icon = Icons.Default.KeyboardArrowDown,
-                        description = stringResource(R.string.fullscreen_controls_smaller),
-                        enabled = canStepFullscreenFontScale(fontScale, -1),
-                        tag = "fullscreen_controls_font_down",
-                    ) {
-                        interacted()
-                        onFontScaleChange(steppedFullscreenFontScale(fontScale, -1))
-                    }
-                    ControlButton(
-                        icon = Icons.Default.Settings,
-                        description = stringResource(R.string.player_dual_subtitle_settings),
-                        enabled = true,
-                        tag = "fullscreen_controls_settings",
-                    ) {
-                        interacted()
-                        onSettings()
-                    }
-                }
+            RetranslateButton(
+                retranslate,
+                modifier = Modifier.size(40.dp).tvFocusRing(CircleShape),
+                onOpenChanged = { controls.dialogOpen = it },
+            )
+            ControlButton(
+                icon = Icons.Default.KeyboardArrowUp,
+                description = stringResource(R.string.fullscreen_controls_larger),
+                enabled = canStepFullscreenFontScale(fontScale, 1),
+                tag = "subtitle_overlay_font_up",
+            ) {
+                controls.interacted()
+                onFontScaleChange(steppedFullscreenFontScale(fontScale, 1))
             }
+            ControlButton(
+                icon = Icons.Default.KeyboardArrowDown,
+                description = stringResource(R.string.fullscreen_controls_smaller),
+                enabled = canStepFullscreenFontScale(fontScale, -1),
+                tag = "subtitle_overlay_font_down",
+            ) {
+                controls.interacted()
+                onFontScaleChange(steppedFullscreenFontScale(fontScale, -1))
+            }
+            ControlButton(
+                icon = Icons.Default.Settings,
+                description = stringResource(R.string.player_dual_subtitle_settings),
+                enabled = true,
+                tag = "subtitle_overlay_settings",
+            ) {
+                controls.interacted()
+                onSettings()
+            }
+            ControlButton(
+                icon = Icons.Default.Close,
+                description = stringResource(R.string.player_hide_dual_subtitles),
+                enabled = true,
+                tag = "subtitle_overlay_hide",
+                onClick = onHide,
+            )
         }
     }
 }

@@ -1,5 +1,6 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -133,3 +134,7 @@ internal fun TvLineWordsDialog(
         }
     }
 }
+
+/** On TV a shown line's text is its own focus stop: OK there opens the line's words (the Play button keeps playing); null is no stop. */
+internal fun Modifier.tvOpenWords(onOpenWords: (() -> Unit)?): Modifier =
+    if (onOpenWords == null) this else tvFocusRing(RoundedCornerShape(6.dp)).clickable(onClick = onOpenWords)

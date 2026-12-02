@@ -15,9 +15,9 @@ could not differ.
 
 - Six values: per slot (Original, Subtitle 1, Subtitle 2), one for the box on the video and one for the transcript panel. Changing
   one never changes the other.
-- Settings → Languages (the slot accordions; also the Subtitle languages dialog): under each slot, two sliders, "Video size" and
+- Settings → Languages (the slot accordions; also the Subtitle languages dialog): under each slot, two sliders, "Caption video size" and
   "Transcript size", 70% to 160% in steps of 5 points with the percentage shown (the existing safe limits and step), applied at once;
-  and two buttons, "Reset video sizes" and "Reset transcript sizes", which set all three slots of that surface back to 100%.
+  and two buttons, "Reset caption video sizes" and "Reset transcript sizes", which set all three slots of that surface back to 100%.
 - Rendering: the box on the video uses `font_scale_<id>` as before (`LearningSubtitleOverlay`); the panel (`SubtitleCard`) uses
   `font_scale_panel_<id>`. Each is multiplied by the text size once. In fullscreen the box still uses `fullscreen_font_scale` in place
   of the text size, with the slot size on top and the 5% quick controls unchanged; nothing is applied twice.

@@ -35,12 +35,9 @@ class OverlayDragRegressionTest {
     @Test
     fun fullscreenLinesFitTheTextUpToMostOfTheScreen() {
         // A 900dp-wide landscape phone: 80% is 720dp, minus the box's side padding.
-        assertEquals(692, fullscreenOverlayTextMaxWidthDp(900, actionsVisible = false))
-        // The settings and hide buttons take their room when shown.
-        assertEquals(608, fullscreenOverlayTextMaxWidthDp(900, actionsVisible = true))
-        // Re-translate is a third 48dp button, so the text gives up one more button's room.
-        assertEquals(560, fullscreenOverlayTextMaxWidthDp(900, actionsVisible = true, buttons = 3))
+        assertEquals(692, fullscreenOverlayTextMaxWidthDp(900))
+        // The bar sits above the box, so showing it never takes room from the text.
         // Very wide screens keep the regular 720dp cap.
-        assertEquals(692, fullscreenOverlayTextMaxWidthDp(2000, actionsVisible = false))
+        assertEquals(692, fullscreenOverlayTextMaxWidthDp(2000))
     }
 }

@@ -121,6 +121,7 @@ fun DualSubApp(
     /** The no-captions button on the box over the video: opens Settings → AI assistant to add a Gemini key. */
     externalAiSettingsRequestId: Long = 0L,
     fullscreenLearningOverlay: (@Composable BoxScope.() -> Unit)? = null,
+    cinemaOverlay: (@Composable BoxScope.() -> Unit)? = null,
     onNavigationVisibilityChange: (Boolean) -> Unit = {},
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -217,6 +218,7 @@ fun DualSubApp(
                     aiSettingsRequestId = aiSettingsRequestId + externalAiSettingsRequestId,
                     wordSettingsRequestId = wordSettingsRequestId,
                     fullscreenLearningOverlay = fullscreenLearningOverlay,
+                    cinemaOverlay = cinemaOverlay,
                     onNavigationVisibilityChange = onNavigationVisibilityChange,
                     onPageChanged = viewModel::onYouTubePageChanged,
                     onPlaybackSecond = studyRunner.afterSecond(viewModel::onWebPlaybackSecond),
@@ -370,6 +372,7 @@ private fun DualSubExperience(
     aiSettingsRequestId: Long = 0L,
     wordSettingsRequestId: Long = 0L,
     fullscreenLearningOverlay: (@Composable BoxScope.() -> Unit)?,
+    cinemaOverlay: (@Composable BoxScope.() -> Unit)?,
     onNavigationVisibilityChange: (Boolean) -> Unit,
     onPageChanged: (String) -> Unit,
     onPlaybackSecond: (String, Float, LiveCaptionSample?, String) -> Unit,
@@ -580,30 +583,31 @@ private fun DualSubExperience(
                     } else {
                         key(account) {
                             CompositionLocalProvider(LocalBrowserTabId provides activeTab.id) {
-                                SingleYouTubePage(
-                                    initialUrl = state.browserUrl,
-                                    navigationRequestId = state.browserNavigationRequestId,
-                                    controller = webController,
-                                    onPageChanged = onPageChanged,
-                                    onPlaybackSecond = onPlaybackSecond,
-                                    onPlaybackPaused = onPlaybackPaused,
-                                    liveCaptionCaptureEnabled = liveCaptionCaptureEnabled,
-                                    suppressPageCaptions =
-                                        shouldSuppressNativeCaptions(
-                                            state,
-                                            liveCaptionCaptureEnabled,
-                                            effectivePlayerMode,
-                                        ),
-                                    captionTrackTarget = captionTrackTarget(state),
-                                    fullscreenOverlay = fullscreenLearningOverlay,
-                                    modifier =
-                                        Modifier
-                                            .weight(if (sideBySide) landscapeVideoFraction else 1f)
-                                            .fillMaxHeight()
-                                            .testTag("youtube_web_app"),
-                                    account = account,
-                                    tabActions = pageTabActions,
-                                )
+                                VideoPanel(
+                                    weight = if (sideBySide) landscapeVideoFraction else 1f,
+                                    overlay = cinemaOverlay.takeIf { sideBySide },
+                                ) {
+                                    SingleYouTubePage(
+                                        initialUrl = state.browserUrl,
+                                        navigationRequestId = state.browserNavigationRequestId,
+                                        controller = webController,
+                                        onPageChanged = onPageChanged,
+                                        onPlaybackSecond = onPlaybackSecond,
+                                        onPlaybackPaused = onPlaybackPaused,
+                                        liveCaptionCaptureEnabled = liveCaptionCaptureEnabled,
+                                        suppressPageCaptions =
+                                            shouldSuppressNativeCaptions(
+                                                state,
+                                                liveCaptionCaptureEnabled,
+                                                effectivePlayerMode,
+                                            ),
+                                        captionTrackTarget = captionTrackTarget(state),
+                                        fullscreenOverlay = fullscreenLearningOverlay,
+                                        modifier = Modifier.fillMaxSize().testTag("youtube_web_app"),
+                                        account = account,
+                                        tabActions = pageTabActions,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1118,7 +1122,7 @@ internal fun SubtitleTimeline(
         enabled = state.wordLearningEnabled,
     )
 
-    // TV layout: OK on a line opens its words (no touch to select them), and text is larger.
+    // TV layout: OK on a line's text opens its words (no touch to select them), and text is larger.
     val tvLayout = LocalTvLayout.current
     val hiding = rememberPanelLineHiding(state, dictation, tvLayout)
     val showOriginal = if (hiding.active) state.originalVisibility != CaptionVisibility.NEVER else state.showOriginal()
@@ -1157,7 +1161,8 @@ internal fun SubtitleTimeline(
                     translationPosition = state.translationPosition,
                     active = active,
                     fontScale = fontScale,
-                    onReplay = panelRowTap(tvLayout, reveal, openTvWords = { tvLine = segment }, replay = { onReplay(segment) }),
+                    onReplay = panelPlayTap(tvLayout, reveal, replay = { onReplay(segment) }),
+                    onOpenWords = panelWordsTap(tvLayout, reveal, openTvWords = { tvLine = segment }),
                     focusModifier = if (active) Modifier.focusRequester(activeRowFocus) else Modifier,
                     // Only the active row draws the spoken word. Giving the others a constant lets them
                     // skip recomposition each time the highlighted word moves.
@@ -1237,18 +1242,19 @@ private fun rememberPanelLineHiding(
     return PanelLineHiding(state.activeVideoId, dictating, listening)
 }
 
-/** A tap on a panel row: on TV, OK shows a hidden line or opens a shown line's words; on a phone it replays the line. */
-private fun panelRowTap(
+/** The Play button of a panel row: it plays or pauses the line, on TV too; only a hidden Listening-practice line makes OK show it first. */
+internal fun panelPlayTap(
+    tvLayout: Boolean,
+    reveal: (() -> Unit)?,
+    replay: () -> Unit,
+): () -> Unit = if (tvLayout && reveal != null) reveal else replay
+
+/** On TV a shown line's text is its own focus stop: OK opens the line's words (no touch to select them). Null elsewhere. */
+internal fun panelWordsTap(
     tvLayout: Boolean,
     reveal: (() -> Unit)?,
     openTvWords: () -> Unit,
-    replay: () -> Unit,
-): () -> Unit =
-    when {
-        tvLayout && reveal != null -> reveal
-        tvLayout -> openTvWords
-        else -> replay
-    }
+): (() -> Unit)? = openTvWords.takeIf { tvLayout && reveal == null }
 
 /**
  * Scrolls the transcript with playback: in the middle ([TranscriptFollow.CENTER]) every line

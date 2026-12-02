@@ -112,4 +112,32 @@ class FullscreenOverlayControlsTest {
             decodeTabSettings(encodeTabSettings(TabSettingsProfile().with("font_scale", 1.4f)))!!.values[FULLSCREEN_FONT_SCALE_PREFERENCE],
         )
     }
+
+    @Test
+    fun theBoxScaleIsPerTabResetBackedUpIndependentAndStartsFromTheGlobalSize() {
+        assertTrue(OVERLAY_FONT_SCALE_PREFERENCE in TAB_SETTING_KEYS)
+        assertTrue(OVERLAY_FONT_SCALE_PREFERENCE in RESETTABLE_SETTING_KEYS)
+        val spec = FORK_SETTING_SPECS.getValue(OVERLAY_FONT_SCALE_PREFERENCE)
+        assertEquals(SettingScope.SHARE, spec.scope)
+        assertEquals(SettingType.FLOAT, spec.type)
+        // Nothing stored: the box keeps the global size, so existing users see no change.
+        assertEquals(1.3f, fullscreenFontScale(saved = null, normal = 1.3f), tolerance)
+        // The first press stores a value; the global size (the transcript's) then moves without moving the box.
+        val stored = up(fullscreenFontScale(saved = null, normal = 1.3f))
+        assertEquals(1.35f, fullscreenFontScale(saved = stored, normal = 1.0f), tolerance)
+        // Its own value next to the fullscreen one and the global one, each through the tab's saved text.
+        val profile =
+            TabSettingsProfile()
+                .with("font_scale", 1.0f)
+                .with(FULLSCREEN_FONT_SCALE_PREFERENCE, 1.25f)
+                .with(OVERLAY_FONT_SCALE_PREFERENCE, 1.6f)
+        val restored = decodeTabSettings(encodeTabSettings(profile))!!
+        assertEquals(1.0f, restored.values["font_scale"] as Float, tolerance)
+        assertEquals(1.25f, restored.values[FULLSCREEN_FONT_SCALE_PREFERENCE] as Float, tolerance)
+        assertEquals(1.6f, restored.values[OVERLAY_FONT_SCALE_PREFERENCE] as Float, tolerance)
+        // A tab that never pressed has none, so it keeps following the global size.
+        assertNull(
+            decodeTabSettings(encodeTabSettings(TabSettingsProfile().with("font_scale", 1.4f)))!!.values[OVERLAY_FONT_SCALE_PREFERENCE],
+        )
+    }
 }

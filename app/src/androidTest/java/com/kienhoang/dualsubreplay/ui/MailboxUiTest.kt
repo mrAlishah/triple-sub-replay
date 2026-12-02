@@ -40,7 +40,7 @@ class MailboxUiTest {
 
     @Test
     fun aNewMessageShowsADotUntilTheMailboxIsOpened() {
-        // The fork allows no upstream message (FORK_MAILBOX_MESSAGES), so the test lets this one in directly.
+        // The test lets the message in directly, whatever FORK_MAILBOX_MESSAGES allows.
         MailboxState.update(context, listOf(AppMessage.PLAY_TESTERS), allowed = AppMessage.entries.toSet())
         compose.setContent { DualSubTheme { AppNavigation(onPractice = {}, onSettings = {}) { menu -> menu() } } }
         compose.onNodeWithTag("menu_unread_dot", useUnmergedTree = true).assertIsDisplayed()

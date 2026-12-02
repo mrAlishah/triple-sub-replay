@@ -15,9 +15,9 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -84,10 +84,13 @@ internal fun RetranslateButton(
     actions: RefreshActions?,
     initial: SubtitleSlot = SubtitleSlot.SECOND,
     modifier: Modifier = Modifier,
+    /** Tells a host that may hide this button (the subtitle box's bar) while its dialog is open. */
+    onOpenChanged: (Boolean) -> Unit = {},
 ) {
     if (actions == null) return
     val state by actions.state.collectAsState()
     var open by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(open) { onOpenChanged(open) }
     // The button keeps its name while a refresh runs, so a screen reader still finds it.
     val name = stringResource(R.string.retranslate_title)
     IconButton(onClick = { open = true }, modifier = modifier.testTag("retranslate_button").semantics { contentDescription = name }) {
@@ -344,8 +347,8 @@ internal fun PanelHeaderActions(
 }
 
 /**
- * The small triangle above a segment's Play button: its menu re-translates only this segment with the AI, for the lines the card
- * shows that the current run translates with the AI. It never seeks or plays; the Play button alone does.
+ * The three dots at the end of a segment's row, away from its Play button: the menu re-translates only this segment with the AI, for
+ * the lines the card shows that the current run translates with the AI. It never seeks or plays; the Play button alone does.
  */
 @Composable
 internal fun SegmentRetranslateMenu(
@@ -365,14 +368,14 @@ internal fun SegmentRetranslateMenu(
     Box {
         Box(
             Modifier
-                .size(width = 20.dp, height = 18.dp)
+                .size(width = 32.dp, height = 40.dp)
                 .clickable(role = Role.Button, onClick = { open = !open })
                 .semantics { contentDescription = name }
                 .testTag("segment_retranslate_menu"),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Default.ArrowDropDown,
+                Icons.Default.MoreVert,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,

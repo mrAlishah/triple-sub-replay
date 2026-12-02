@@ -3,9 +3,9 @@
     <string name="subtitle_role_original">원본 자막</string>
     <string name="subtitle_role_first">자막 1</string>
     <string name="subtitle_role_second">자막 2</string>
-    <string name="settings_slot_size">영상 위 크기</string>
+    <string name="settings_slot_size">영상 자막 크기</string>
     <string name="settings_slot_size_panel">대본 크기</string>
-    <string name="settings_slot_reset_overlay">영상 위 크기 초기화</string>
+    <string name="settings_slot_reset_overlay">영상 자막 크기 초기화</string>
     <string name="settings_slot_reset_panel">대본 크기 초기화</string>
     <string name="settings_slot_position">위치 %1$d</string>
     <string name="settings_slot_move_up">%1$s 위로 이동</string>

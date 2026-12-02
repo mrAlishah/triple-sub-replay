@@ -242,4 +242,24 @@ class TvLayoutTest {
         val words = tvLineWords(listOf(token("今日"), token("、"), token("rain"), token("!"), token("42")))
         assertEquals(listOf("今日", "rain", "42"), words.map { it.text })
     }
+
+    @Test
+    fun theRemotesCcKeyFocusesTheSubtitleBoxAndBackLeavesItForTheVideo() {
+        // The CC key works wherever the focus is (the box and its bar are not on the page, so the page's arrow keys never take them).
+        for (place in listOf(TvKeyPlace(onPage = true, watchPage = true), TvKeyPlace(onPanel = true, watchPage = true), TvKeyPlace())) {
+            assertEquals(TvRemoteAction.FOCUS_OVERLAY, tvRemoteAction(android.view.KeyEvent.KEYCODE_CAPTIONS, place))
+        }
+        val onBox = TvKeyPlace(onOverlay = true, watchPage = true)
+        // Arrows and OK are left to the bar's own focus; Back returns to the video like it does from the panel.
+        for (key in listOf(
+            android.view.KeyEvent.KEYCODE_DPAD_UP,
+            android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT,
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT,
+            android.view.KeyEvent.KEYCODE_DPAD_CENTER,
+        )) {
+            assertNull(tvRemoteAction(key, onBox))
+        }
+        assertEquals(TvRemoteAction.FOCUS_VIDEO, tvRemoteAction(android.view.KeyEvent.KEYCODE_BACK, onBox))
+    }
 }

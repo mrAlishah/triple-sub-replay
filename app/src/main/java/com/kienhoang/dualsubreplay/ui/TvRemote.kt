@@ -3,6 +3,7 @@ package com.kienhoang.dualsubreplay.ui
 import android.view.KeyEvent
 import android.view.View
 import android.webkit.WebView
+import androidx.compose.ui.focus.FocusRequester
 
 // A TV remote in the TV layout (spec 2026-10-30-android-tv-layout.md). Keys reach the activity
 // before any view, so the video page never sees the keys used here.
@@ -19,6 +20,9 @@ internal enum class TvRemoteAction {
     FOCUS_PANEL,
     FOCUS_VIDEO,
     SHOW_HOME,
+
+    /** The remote's CC key: focus on the subtitle box (its bar shows) or, when it is hidden, on its CC bubble. */
+    FOCUS_OVERLAY,
 }
 
 /** Where the remote's focus is when a key comes. */
@@ -29,6 +33,8 @@ internal data class TvKeyPlace(
     val onPage: Boolean = false,
     /** Focus is on a line of the subtitle panel. */
     val onPanel: Boolean = false,
+    /** Focus is on the subtitle box, its bar or its CC bubble. */
+    val onOverlay: Boolean = false,
     /** The page shows a video. */
     val watchPage: Boolean = false,
     /** The page has an earlier page to go back to. */
@@ -52,7 +58,7 @@ internal fun tvRemoteAction(
         place.homeShown -> null
         place.onPage && place.watchPage -> videoKeyAction(keyCode)
         keyCode != KeyEvent.KEYCODE_BACK -> null
-        place.onPanel && place.watchPage -> TvRemoteAction.FOCUS_VIDEO
+        (place.onPanel || place.onOverlay) && place.watchPage -> TvRemoteAction.FOCUS_VIDEO
         place.onPage && !place.pageCanGoBack -> TvRemoteAction.SHOW_HOME
         else -> null
     }
@@ -66,6 +72,7 @@ private fun mediaKeyAction(keyCode: Int): TvRemoteAction? =
         KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> TvRemoteAction.SEEK_FORWARD
         KeyEvent.KEYCODE_MEDIA_PREVIOUS -> TvRemoteAction.PREVIOUS_LINE
         KeyEvent.KEYCODE_MEDIA_NEXT -> TvRemoteAction.NEXT_LINE
+        KeyEvent.KEYCODE_CAPTIONS -> TvRemoteAction.FOCUS_OVERLAY
         else -> null
     }
 
@@ -126,6 +133,15 @@ internal object TvRemoteKeys {
 
     /** True while the remote's focus is in the subtitle panel. */
     var panelFocused = false
+
+    /** Where the subtitle box, or its CC bubble while it is hidden, takes the remote's focus (only one of them is on screen). */
+    val overlayEntry = FocusRequester()
+
+    /** Moves the remote's focus to the subtitle box or its CC bubble; false when neither is on screen. */
+    fun focusOverlay(): Boolean = runCatching { overlayEntry.requestFocus() }.getOrDefault(false)
+
+    /** True while the remote's focus is on the subtitle box or its bar; the CC bubble takes the focus when the box goes away. */
+    var overlayFocused = false
 
     private val taken = mutableSetOf<Int>()
 

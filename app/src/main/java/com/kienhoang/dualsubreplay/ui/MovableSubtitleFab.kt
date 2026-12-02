@@ -309,6 +309,7 @@ internal fun MovableSubtitleFab(
                 onClick()
             },
             modifier = Modifier
+                .tvOverlayTarget(takeFocusFromBox = true)
                 .graphicsLayer {
                     translationX = offsetXPx
                     translationY = offsetYPx
@@ -348,18 +349,25 @@ internal fun MovableSubtitleFab(
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
         ) {
-            // The app logo (owner request 2026-11-15): its play triangle is cut out, so it shows the bubble's
-            // color, filled with the launcher icon's gradient (owner pick 2026-11-21).
-            Box(
-                Modifier.size(SUBTITLE_BUBBLE_SIZE).brandBackground(brandColors(), androidx.compose.foundation.shape.CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painterResource(R.drawable.ic_app_logo_mark),
-                    contentDescription = stringResource(R.string.player_show_dual_subtitles),
-                )
-            }
+            BubbleLogo()
         }
+    }
+}
+
+/**
+ * The app logo (owner request 2026-11-15): its play triangle is cut out, so it shows the bubble's color, filled with the launcher
+ * icon's gradient (owner pick 2026-11-21).
+ */
+@Composable
+private fun BubbleLogo() {
+    Box(
+        Modifier.size(SUBTITLE_BUBBLE_SIZE).brandBackground(brandColors(), androidx.compose.foundation.shape.CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_app_logo_mark),
+            contentDescription = stringResource(R.string.player_show_dual_subtitles),
+        )
     }
 }
 

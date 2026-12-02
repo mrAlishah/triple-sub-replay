@@ -3,9 +3,9 @@
     <string name="subtitle_role_original">原文字幕</string>
     <string name="subtitle_role_first">字幕 1</string>
     <string name="subtitle_role_second">字幕 2</string>
-    <string name="settings_slot_size">视频上的大小</string>
+    <string name="settings_slot_size">视频字幕大小</string>
     <string name="settings_slot_size_panel">字幕列表大小</string>
-    <string name="settings_slot_reset_overlay">重置视频上的大小</string>
+    <string name="settings_slot_reset_overlay">重置视频字幕大小</string>
     <string name="settings_slot_reset_panel">重置字幕列表大小</string>
     <string name="settings_slot_position">位置 %1$d</string>
     <string name="settings_slot_move_up">上移%1$s</string>

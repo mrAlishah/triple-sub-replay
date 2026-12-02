@@ -236,8 +236,8 @@ class LearningPlayerRootTest {
 
     @Test
     fun fullscreenDragTravelMatchesVisibleVerticalTravel() {
-        assertEquals(712, fullscreenOverlayDragTravelDp(800))
-        assertEquals(152, fullscreenOverlayDragTravelDp(240))
+        assertEquals(664, fullscreenOverlayDragTravelDp(800))
+        assertEquals(104, fullscreenOverlayDragTravelDp(240))
     }
 
     @Test

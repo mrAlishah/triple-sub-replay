@@ -566,7 +566,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
         HideFullscreenSystemBars()
         if (!youtubeDialogVisible && overlayContent != null && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
-            if (state.subtitlesClosedByUser || overlayContent.isEmpty()) {
+            if (state.subtitlesClosedByUser || state.overlayHidden || overlayContent.isEmpty()) {
                 MovableSubtitleFab(
                     onClick = ::reopenSubtitlesFromBubble,
                     modifier = Modifier.fillMaxSize(),
@@ -603,7 +603,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     onPositionChangeFinished = ::commitOverlayPosition,
                     onRetryTranscript = overlayButton,
                     onSettings = ::requestSubtitleSettings,
-                    onClose = viewModel::closeSubtitles,
+                    onClose = { viewModel.setOverlayHidden(true) },
                 )
             }
         }
@@ -719,7 +719,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     state.guideCompleted && state.dailyGoalPromptCompleted &&
                     state.activeVideoId != null &&
                     effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY
-            if (videoOverlayShown && state.subtitlesClosedByUser) {
+            if (videoOverlayShown && (state.subtitlesClosedByUser || state.overlayHidden)) {
                 // Closed earlier (often in fullscreen): the box stays closed until the bubble is tapped.
                 // Fullscreen draws its own bubble above this window.
                 if (overlayContent != null && !youtubeFullscreen) {
@@ -775,9 +775,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                         onPositionChangeFinished = ::commitOverlayPosition,
                         onRetryTranscript = overlayButton,
                         onSettings = ::requestSubtitleSettings,
-                        onClose = {
-                            selectMode(PlayerExperienceMode.TRANSCRIPT_PANEL)
-                        },
+                        onClose = { viewModel.setOverlayHidden(true) },
                     )
                 }
             }

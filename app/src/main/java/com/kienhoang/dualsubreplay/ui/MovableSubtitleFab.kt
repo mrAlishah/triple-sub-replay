@@ -43,6 +43,9 @@ import kotlin.math.roundToInt
 
 internal const val COLLAPSED_CC_HORIZONTAL_POSITION_PREFERENCE = "collapsed_cc_horizontal_position"
 internal const val COLLAPSED_CC_VERTICAL_POSITION_PREFERENCE = "collapsed_cc_vertical_position"
+
+/** Per tab: the box on the video is hidden and only this CC bubble shows. */
+internal const val OVERLAY_HIDDEN_PREFERENCE = "overlay_hidden"
 internal const val DEFAULT_COLLAPSED_CC_HORIZONTAL_POSITION = 1f
 internal const val DEFAULT_COLLAPSED_CC_VERTICAL_POSITION = 0.72f
 internal const val FULLSCREEN_LANDSCAPE_DEFAULT_COLLAPSED_CC_VERTICAL_POSITION = 0.08f

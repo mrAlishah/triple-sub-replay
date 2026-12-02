@@ -94,6 +94,15 @@ Mostly upstream-owned. Fork hunks: (1) in `DualSubApp`, the `CompositionLocalPro
 
 Upstream code keeps reading and writing `dual_sub_preferences` as before: it is the open tab's effective settings, and a preference listener copies the whitelisted keys into the open tab's profile. When merging, keep the additive seams in `AppViewModel` (`tabSettings` bootstrap and listener, `showActiveTabWithSettings`, `changeTabs`) and the `next_tab_id` field of `BrowserTabs`. If upstream adds a setting that should differ per tab, add its key to `TAB_SETTING_KINDS` and its reader to `withTabSettings` in `ui/TabSettings.kt`; do not duplicate the setting.
 
+## Sync of upstream PR #298 (2026-12-02)
+
+- Taken: the mailbox, lyrics-language detection, the Japanese meaning query, Google's untranslated-echo fix, the `.play` package and the Play bundle workflow, Compose BOM 2026.11.01 (material3 1.5.0), AGP 9.5.3, Gradle 9.9.2, compile SDK 37.2, the Privacy policy link.
+- Adapted: the menu button keeps the fork's TV focus ring and focus requester and gains upstream's unread dot (`ui/AppNavigation.kt`); `translateSelection` keeps its `language` parameter and translates `selection.meaningQuery()`; `ExposedDropdownMenu` is imported as the material3 1.5 extension (`ui/AiTranslationSettings.kt`).
+- Excluded: upstream's "See the GitHub repo" label (the fork's labeled links stay) and every mailbox message: `data/ForkMailboxPolicy.kt` allows none, because upstream's only message invites people to DualSub Replay's Play test. The Privacy policy link (both builds) points at this fork's `PRIVACY.md`, rewritten as the TripleSub Replay policy.
+- Play: `play-bundle.yml` runs only on `hoangkien1703/dual-sub-replay`; nothing in it is enabled for the fork. The Play build is `com.kienhoang.dualsubreplay.play`; the debug build keeps `.triple`.
+- Support: Report a problem and Report this answer go to the fork's GitHub issues (`data/ForkSupport.kt`); upstream's support email, its helpers (`problemEmailUri`, `aiAnswerReportEmailUri`), the email buttons and `report_problem_email`, `report_problem_no_email`, `ai_report_no_email` are removed in all locales. Hotspots next time also include `data/ProblemLog.kt`, `ui/AppNotices.kt`, `ui/AiAnswerReport.kt`.
+- Hotspots next time: `ui/AppNavigation.kt` (menu button), `ui/AppViewModel.kt` (`translateSelection`), `data/Mailbox.kt` (`messagesForBuild`), `ui/DrawerFooter.kt`.
+
 ## Data contracts read from source (Stage 11, read-only)
 
 Do not change any of these in a sync without a migration plan and owner approval.

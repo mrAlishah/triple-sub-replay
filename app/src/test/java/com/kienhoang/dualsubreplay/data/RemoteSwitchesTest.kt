@@ -17,9 +17,12 @@ class RemoteSwitchesTest {
     ) = parseRemoteSwitches("""{"schema":$schema,"rules":[$rules]}""", versionCode, addresses)
 
     @Test
-    fun theCommittedFileChangesNothing() {
+    fun theCommittedFileOnlyListsMailboxMessages() {
         val committed = listOf(File("remote-config/switches.json"), File("../remote-config/switches.json")).first { it.exists() }
-        assertEquals(RemoteSwitches(), parseRemoteSwitches(committed.readText(), 50, addresses))
+        assertEquals(
+            RemoteSwitches(messages = listOf(AppMessage.PLAY_TESTERS)),
+            parseRemoteSwitches(committed.readText(), 50, addresses),
+        )
     }
 
     @Test
@@ -42,6 +45,14 @@ class RemoteSwitchesTest {
         assertTrue(switches.skipAdsOff && switches.skipSponsorsOff && switches.pageTokenOff)
         assertEquals(RemoteNotice.YOUTUBE_CHANGED, switches.notice)
         assertEquals("2026-11-02", switches.noticeKey)
+    }
+
+    @Test
+    fun messagesNameOnlyKnownIdsAndALaterRuleCanClearThem() {
+        val listed = parse("""{"switches":{"messages":["play_testers","unknown"]}}""")
+        assertEquals(listOf(AppMessage.PLAY_TESTERS), listed.messages)
+        val cleared = parse("""{"switches":{"messages":["play_testers"]}},{"switches":{"messages":[]}}""")
+        assertEquals(emptyList<AppMessage>(), cleared.messages)
     }
 
     @Test

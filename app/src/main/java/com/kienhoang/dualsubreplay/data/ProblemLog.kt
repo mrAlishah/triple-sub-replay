@@ -107,21 +107,6 @@ internal fun problemReport(
     }.trimEnd()
 
 /**
- * Report a problem → Send by email goes here (owner decision 2026-10-30: most people have no GitHub
- * account). The project's own inbox for app reports, not a personal one; it is in every APK, so keep it.
- */
-internal const val PROBLEM_REPORT_EMAIL = "dualsubreplay.help@gmail.com"
-
-/** A `mailto:` address with the report as subject and body, for mail apps that ignore the intent's extras. */
-internal fun problemEmailUri(
-    report: String,
-    appVersion: String,
-): String = "mailto:$PROBLEM_REPORT_EMAIL?subject=${urlEncoded(problemEmailSubject(appVersion))}&body=${urlEncoded(report)}"
-
-/** English, like the report: it is for the project, not the person sending it. */
-internal fun problemEmailSubject(appVersion: String): String = "DualSub Replay problem report ($appVersion)"
-
-/**
  * Report this answer (Google Play's rules for AI apps, owner pick 2026-11-21): the AI answer the person
  * flagged, at most [MAX_REPORTED_ANSWER_CHARS] of it, and why. English, like a problem report.
  */
@@ -134,15 +119,7 @@ internal fun aiAnswerReportBody(
     return "Reason: $reason\nApp version: $appVersion\n\nAI answer:\n$shown"
 }
 
-internal fun aiAnswerReportSubject(appVersion: String): String = "DualSub Replay AI answer report ($appVersion)"
-
-/** A `mailto:` address for an AI answer report, for mail apps that ignore the intent's extras. */
-internal fun aiAnswerReportEmailUri(
-    body: String,
-    appVersion: String,
-): String = "mailto:$PROBLEM_REPORT_EMAIL?subject=${urlEncoded(aiAnswerReportSubject(appVersion))}&body=${urlEncoded(body)}"
-
-/** Keeps the `mailto:` address short enough for every mail app. */
+/** Keeps the GitHub address of the report short enough for every browser. */
 internal const val MAX_REPORTED_ANSWER_CHARS = 1_500
 
 private fun urlEncoded(value: String): String = URLEncoder.encode(value, "UTF-8").replace("+", "%20")
@@ -157,7 +134,7 @@ internal fun problemIssueUrl(
     device: String,
 ): String {
     val base =
-        "https://github.com/$UPSTREAM_REPOSITORY/issues/new?template=bug_report.yml" +
+        "https://github.com/$SUPPORT_REPOSITORY/issues/new?template=bug_report.yml" +
             "&app-version=${urlEncoded(appVersion)}&device=${urlEncoded(device)}&evidence="
     val lines = report.lines().toMutableList()
     while (base.length + urlEncoded(lines.joinToString("\n")).length > MAX_PROBLEM_REPORT_URL_CHARS) {

@@ -254,9 +254,8 @@
     <!-- Report this answer (Google Play build spec 2026-11-21). -->
     <string name="ai_report_answer">Denunciar</string>
     <string name="ai_report_title">Denunciar esta respuesta</string>
-    <string name="ai_report_intro">Avísanos si esta respuesta de la IA fue ofensiva, dañina o incorrecta. Tu app de correo se abre con la respuesta ya escrita; no se envía nada hasta que la envíes tú.</string>
+    <string name="ai_report_intro">Avísanos si esta respuesta de la IA fue ofensiva, dañina o incorrecta. Abrir GitHub inicia un informe público en la página de GitHub de esta app con la respuesta ya escrita; lo lees primero y no se envía nada hasta que lo publiques tú.</string>
     <string name="ai_report_offensive">Ofensiva o dañina</string>
     <string name="ai_report_wrong">Incorrecta o engañosa</string>
     <string name="ai_report_other">Otro motivo</string>
-    <string name="ai_report_no_email">No hay ninguna app de correo configurada en este teléfono. Puedes escribir a %1$s.</string>
 </resources>

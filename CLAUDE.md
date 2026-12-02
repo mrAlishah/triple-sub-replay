@@ -17,6 +17,7 @@ This file is a derived core of `AGENTS.md`, enforced by a CI drift check: `pytho
 | Strings, theme, dialogs, settings page, backup and sharing (`res/values*`, `ui/theme/`, `ui/Settings*`) | `.claude/rules/ui-settings.md` |
 | Writing or changing tests (`app/src/test`, `app/src/androidTest`, `tools/tests`) | `.claude/rules/testing.md` |
 | Subtitle slots, order, size, alignment (`ui/SubtitleSlot*`, `ui/TripleSubtitle*`) | `.claude/rules/subtitle-slots.md` |
+| Chrome extension (`browser-extension/`) | `.claude/rules/browser-extension.md` |
 | Opening, updating, reviewing or handing off a PR; release label or version; CI status; preview link | skill `pr-handoff-release` (Skill tool) |
 
 ## Personal SoT bootstrap
@@ -37,7 +38,7 @@ If canonical instructions are unavailable, report and stop dependent mutations.
 
 ## Project
 
-Android app (`:app`, package `com.kienhoang.dualsubreplay`) with a separate test-only `:benchmark` module: Kotlin, Jetpack Compose / Material 3 and the Android Gradle Plugin (versions in the root `build.gradle.kts`, raised monthly by Dependabot), committed Gradle wrapper (no local Gradle needed), JDK 17, compile SDK 37, target SDK 36, minSdk 26.
+Android app (`:app`, package `com.kienhoang.dualsubreplay`) with a separate test-only `:benchmark` module: Kotlin, Jetpack Compose / Material 3 and the Android Gradle Plugin (versions in the root `build.gradle.kts`, raised monthly by Dependabot), committed Gradle wrapper (no local Gradle needed), JDK 17, compile SDK 37.2, target SDK 36, minSdk 26.
 
 ## Commands
 
@@ -62,7 +63,7 @@ Before any upstream sync or fork refactor, read [fork-customizations.md](docs/de
 1. Before significant work, read [mission](docs/project/mission.md), [technical context](docs/project/tech-stack.md), [ROADMAP.md](ROADMAP.md), relevant specs, and relevant source/tests. Stable intent belongs in the repository, not only chat history.
 2. Create/update a [feature spec](docs/specs/README.md) with acceptance criteria, a small plan, and validation scenarios **before coding**. New features, significant/risky fixes, architecture, migrations, CI/release changes, and measurable performance work need specs; trivial changes need only a clear PR and acceptance criteria.
 3. Record release intent before implementation where possible and resolve it before opening the PR. Existing owner authorization covers the agreed implementation; do not add a redundant approval round or invent approval. Ask about unresolved material scope/product decisions.
-4. Implement the smallest coherent solution and validate against the criteria. Record actual implementation, deviations, and passed/failed/unverified checks in the spec. Offline tests do not establish physical-device or live-YouTube success.
+4. Implement the smallest coherent solution and validate against the criteria. Back claims (in specs, PRs and replies) with something you ran or checked, and say what was only assumed. Record actual implementation, deviations, and passed/failed/unverified checks in the spec. Offline tests do not establish physical-device or live-YouTube success.
 5. Update relevant permanent docs in the same PR when an authorized decision changes architecture or conventions. Keep ROADMAP.md directional and each implementation plan inside its feature spec; keep QA evidence in docs/qa/.
 6. Open a focused PR against `main` linking the spec (or explaining why none is needed). Open it ready for review, never as a draft: the owner wants to test and merge without extra GitHub steps, and a draft needs an extra click before merging (CI does not re-run on ready for review). The owner remains final merge authority; do not merge, enable auto-merge, or publish releases unless explicitly instructed.
 
@@ -104,7 +105,7 @@ When `main` (or any upstream) is merged into `mydevelop`:
 - One focused change per PR, from its own branch, opened ready for review (never a draft).
 - Never commit or paste secrets (API keys, tokens, `*.jks`/`*.keystore`, `ANDROID_RELEASE_*` values, `local.properties`, personal YouTube data, caption or video dumps).
 - Do not bump the Gradle version constants, create tags or releases, or edit `.github/workflows/**`, `tools/automatic_release.py` or signing setup unless that is the agreed change.
-- Release label or `Release-Version:` line, preview-page handoff (never a direct `.apk` link) and final-head CI (`verify-build` and `managed-device-tests` both green) follow skill `pr-handoff-release`: load it before opening, updating or handing off a PR.
+- Release label or `Release-Version:` line, preview-page handoff (never a direct `.apk` link) and final-head CI (`verify-build` and `managed-device-tests` both green) follow skill `pr-handoff-release`: load it before opening, updating or handing off a PR. Never run or edit the signing, Play upload or Discussions workflows (`play-bundle.yml`, `discussion-post.yml`) unless that is the agreed change; they run on the upstream repository only.
 
 ## Invariants (digests; the rule file has the verbatim text)
 
@@ -117,7 +118,7 @@ Before changing an area, read its section in the [technical context](docs/projec
 - **Captions and translation:** caption discovery stays behind `CaptionProvider` (host allowlist, 8 MiB cap); the page token never leaves the page and `webPageTranscriptScript` keeps its one `fetch(`. Translation defaults to Google's unofficial web endpoint or on-device ML Kit; no user- or developer-provided service key is ever required.
 
 <!-- digest:AI -->
-- **AI assistant:** acts only through the fixed tool list in `assistant/AiActions.kt`; keys are AES-GCM sealed and, like chats and memory, excluded from backups (`BackupRulesTest`); never add a project server or a shared key.
+- **AI assistant:** acts only through the fixed tool list in `assistant/AiActions.kt`; keys are AES-GCM sealed and, like chats and memory, excluded from backups (`BackupRulesTest`); Chat thinking and Subtitle translation thinking are two independent levels per service; never add a project server or a shared key.
 
 <!-- digest:CHATGPT -->
 - **ChatGPT Subscription:** only OpenAI's official Sign in with ChatGPT plan-usage path; never ChatGPT's website, cookies, `backend-api` or any undocumented endpoint; no project client secret; never fall back from it to a keyed service. Live sign-in is UNVERIFIED on a device: never report it as working (status: `docs/specs/2026-10-29-chatgpt-subscription-translation.md`).
@@ -132,10 +133,10 @@ Before changing an area, read its section in the [technical context](docs/projec
 - **Send to and Anki:** one Send to button (the word card's Anki button, Export's split Send all), never one per app; AnkiConnect is `http://127.0.0.1:8765` and nothing else may be cleartext; known words stay in `files/known-words/`.
 
 <!-- digest:UPDATES -->
-- **App updates and remote switches:** downloads only from GitHub hosts, matching GitHub's SHA-256 and newer than the installed version; never add a project server or a store. Remote config carries switches only, never code, scripts, selectors or addresses.
+- **App updates and remote switches:** downloads only from GitHub hosts, matching GitHub's SHA-256 and newer than the installed version; never add a project server or another store; the Google Play build never updates itself (Play does). Remote config carries switches only, never code, scripts, selectors or addresses.
 
 <!-- digest:ADS -->
-- **Ads and sponsors:** skip, never block ad requests or edit YouTube's replies; SponsorBlock data keeps its credit in `THIRD_PARTY_NOTICES.md` and the licence screen.
+- **Ads and sponsors:** skip, never block ad requests or edit YouTube's replies; the Google Play build skips neither and has no screen-off playback or Bilibili beta (`data/PlayBuild.kt`); SponsorBlock data keeps its credit in `THIRD_PARTY_NOTICES.md` and the licence screen.
 
 <!-- digest:SETTINGS -->
 - **Settings keys:** every key in `dual_sub_preferences` and `ai_assistant` needs a scope and type in `SETTING_SPECS`; anything that uses an API key stays out of SHARE (`BackupSharingTest`).

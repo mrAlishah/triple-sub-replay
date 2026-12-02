@@ -148,6 +148,14 @@
     "benchmark/src/**/*.kt",
     "tools/tests/*.py"
    ]
+  },
+  "rule:browser-extension": {
+   "title": "Chrome extension",
+   "paths": [
+    "browser-extension/**",
+    ".github/workflows/browser-extension.yml",
+    "tools/english/build_extension_*"
+   ]
   }
  },
  "must_keep": [
@@ -260,10 +268,10 @@
    "dest": "core"
   },
   {
-   "h": "5ed2d3c9549bc99c51a1a584b9612120fa594aa215763824bccbf22799340df6",
+   "h": "63072b6cc29e5def633391a49dc005b5329d13319e7b96ce8b61a745fd364e42",
    "section": "Project",
    "start": "Android app (`:app`, package `com.kienhoang.dual",
-   "end": "DK 17, compile SDK 37, target SDK 36, minSdk 26.",
+   "end": " 17, compile SDK 37.2, target SDK 36, minSdk 26.",
    "dest": "core"
   },
   {
@@ -323,7 +331,7 @@
    "dest": "core"
   },
   {
-   "h": "1b9dccf2d3faadf920c6a20b5c573d5692190cec2c4d71c3f77a77ab951c235c",
+   "h": "aa8997e4a25d149c9b091b7e88859163328e138ad602d0ae32d40501072fbf21",
    "section": "Development workflow",
    "start": "Implement the smallest coherent solution and val",
    "end": "tablish physical-device or live-YouTube success.",
@@ -507,7 +515,7 @@
    "dest": "skill:pr-handoff-release"
   },
   {
-   "h": "5f6ae082519d1ddab99c12668c1fd610f6c91bd4b81d4662276947b03a4e7cec",
+   "h": "9ef9d648f1038850e2a238505d1cbf20de539e34710791192d57dd97ff3f2e98",
    "section": "Releases happen automatically after an approved PR merge",
    "start": "Merges into `main` publish no preview APK (owner",
    "end": "only be checked on the first PR after it merges.",
@@ -516,13 +524,55 @@
    "review": false
   },
   {
-   "h": "ac5311e3bbddaf8861a16dd2f6084d2478fd55682f4dbec7c383c1d321a9c737",
+   "h": "64e0258127ef8a26e9ce296f6ab7e0ebcc97e02036aef21e85acd28b19e492b5",
    "section": "Releases happen automatically after an approved PR merge",
    "start": "Release builds require the four `ANDROID_RELEASE",
    "end": "in Android Developer Console) without the owner.",
    "dest": "skill:pr-handoff-release",
    "digest": "PR",
    "review": false
+  },
+  {
+   "h": "70dd3ea45a6517f4c812765b24317b0202af5b71e7f1e9cfd0a8f4aa1953a374",
+   "section": "Releases happen automatically after an approved PR merge",
+   "start": "Google Play upload key (owner OK 2026-12-01): *G",
+   "end": " never mention what only the GitHub version has.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "38c20d5d57a953e6a804283cc5052159e41671b159894cf40bbf0f97b3abaa16",
+   "section": "Releases happen automatically after an approved PR merge",
+   "start": "GitHub Discussions (owner pick 2026-11-23): clou",
+   "end": "re); never give that environment to another job.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "16401b833c703ba00ea035c436608a9d6c8dfd47bfd5541f093a8f27b5b03de0",
+   "section": "Crediting contributors",
+   "start": "Owner decision 2026-11-21 ([spec](docs/specs/202",
+   "end": " first; never credit a guess, a vote or a \"+1\"):",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "26b591d7922e056f317084cfcafc87f974d455311168278f972eaf3cbdafdcd4",
+   "section": "Crediting contributors",
+   "start": "Put `Thanks: @login` (several: `Thanks: @a, @b`)",
+   "end": "hat release's notes; nobody edits notes by hand.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "f119fc86ce7dc101f32db1ff1403f5cb12663245fa56b6628e14fcd45dc141a4",
+   "section": "Crediting contributors",
+   "start": "Only when the feature was clearly their idea, en",
+   "end": " reports or small tweaks to someone else's idea.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "65f7538b5d2b0c9b591cb37a8e3c326f4c66eda53d967266755b0a621f8d99a2",
+   "section": "Crediting contributors",
+   "start": "Add or update their entry in `.all-contributorsr",
+   "end": "s/tests/test_contributors.py` checks they match.",
+   "dest": "skill:pr-handoff-release"
   },
   {
    "h": "7eba82c68047c8a7b2cb65551a66160e91e35ca53b1b38af527c4bbbb4adb2d9",
@@ -569,7 +619,8 @@
    "start": "**AI** ([details](docs/project/tech-stack.md#ai-",
    "end": "settings, keys and saved words need Full access.",
    "dest": "rule:ai-assistant",
-   "digest": "AI"
+   "digest": "AI",
+   "review": false
   },
   {
    "h": "3059eb58e15d677ddbb0fa196223eedf3ee37d7b36cd4c453dfa82350ce320c5",
@@ -597,20 +648,22 @@
    "review": false
   },
   {
-   "h": "46bffad662032dbfe8a0e8c575a05113c5e25fde6388b9efedfb1b4d208b46b0",
+   "h": "52408fb1db7de8f6747b33d32830fba7a6329c2fc3db9a19b1001384f9755cea",
    "section": "Architecture rules",
    "start": "**Updates and reports** ([details](docs/project/",
    "end": "e sent by the person; nothing uploads by itself.",
    "dest": "rule:updates-ads-remote",
-   "digest": "UPDATES"
+   "digest": "UPDATES",
+   "review": false
   },
   {
-   "h": "9ec4e9038a20e3fd15757317ccf21d17c82bfb02f116fead32f9ef034eea085f",
+   "h": "d5af0184a5af031415e180f6a99d8b3b927620bcdb41b3c194b4d04cbef8b191",
    "section": "Architecture rules",
    "start": "**Ads** ([details](docs/project/tech-stack.md#ad",
-   "end": "lies; sponsor parts come only from SponsorBlock.",
+   "end": "playback or Bilibili beta (`data/PlayBuild.kt`).",
    "dest": "rule:updates-ads-remote",
-   "digest": "ADS"
+   "digest": "ADS",
+   "review": false
   },
   {
    "h": "3e42dfd816980e3bd4e5abd00e6bcfbf5bbfccea306bf0427beb4ed3421f0981",
@@ -636,12 +689,13 @@
    "digest": "CHATGPT"
   },
   {
-   "h": "60721c7f2241bc2f80c589c8f745f6ec56da2c0a2d61b0752510ea7685ac2196",
+   "h": "a27c0cb89ba50f0e890dd1e976d8cf920eaf584fc8c275892e526f4c1a9b5d2a",
    "section": "Fork architecture rules",
    "start": "**AI connections**: all keys, the ChatGPT sign-i",
-   "end": "opted: the per-service Thinking level covers it.",
+   "end": "setting (Off, Low, Medium) is still not adopted.",
    "dest": "rule:ai-assistant",
-   "digest": "AI"
+   "digest": "AI",
+   "review": false
   },
   {
    "h": "dbf2f5e2b26055887289f4d76c555ec8444416015ddb533665d4c4c775373aab",
@@ -819,6 +873,160 @@
    "dest": "core"
   },
   {
+   "h": "dba9a73e5522c3bf6d503268e055a97c58cc2b3f706d3cad9d988c061c0e78df",
+   "section": "Browser extension",
+   "start": "`browser-extension/` is a Chrome extension (Mani",
+   "end": "JavaScript, no build step) that brings the app's",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "5125fcbe00833e4271f4785552d337594026c7a1dc9365d3ae61bc4b3182a87a",
+   "section": "Browser extension",
+   "start": "learning to YouTube on a computer, ported from t",
+   "end": "ode: the same caption capture, sentence joining,",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "230c5d9d3d30c4db95e7fec117ef2362f12af457105db3954c1e230e0ba3d11a",
+   "section": "Browser extension",
+   "start": "translation endpoints, AI prompt, word colors, E",
+   "end": "d grammar catalogue, review intervals and backup",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "05a17f3881e6e70734fac38388003716dd238f2b6cbde9104eed0dd32113bfae",
+   "section": "Browser extension",
+   "start": "format. Its source map is [docs/project/browser-",
+   "end": "ocs/project/browser-extension.md); its specs are",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "be04b7c8001917fb93e616db58c5aab14ca164f077a12ef5dd85cc12017849eb",
+   "section": "Browser extension",
+   "start": "`docs/specs/*-browser-extension-*.md`. It never ",
+   "end": " so a PR that only touches it, its specs and its",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "08ab26d44c11a42c9f5fa33b96aa1b02bf4f929219364054dc0c169e2fd8b916",
+   "section": "Browser extension",
+   "start": "tools takes `release:skip`. Port learner-facing ",
+   "end": " rather than inventing it, and say so in a spec.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "1131fccc2c710c48c69b0faa8732c5a79069c1a64742c37a0a7db8b4e7562ebc",
+   "section": "Browser extension",
+   "start": "Android PRs don't have to update the extension: ",
+   "end": "he app when its maintainer (@parastouh, named in",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "f64abe4a4e5075435473896c3ef835e448eabcde0ae8cb153c50e0d6da5de7b6",
+   "section": "Browser extension",
+   "start": "`browser-extension/README.md`) ports a change.",
+   "end": "`browser-extension/README.md`) ports a change.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "74719aea7d315760d6bb5468db9295f01358b5dedd9ab981e8580127817a7a1d",
+   "section": "Commands",
+   "start": "```bash cd browser-extension && node --test # al",
+   "end": "); do node --check \"$f\"; done # syntax check ```",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "46ccd8b4184796d7efd51059cf862a9691a219f2660559524d7671ddd8e6f716",
+   "section": "Commands",
+   "start": "Data: `python3 -I tools/english/build_extension_",
+   "end": "mmar catalogue. Never hand-edit generated files.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "5f9ed0b926bf6d47f7d4f216d1661ba0d9d13974bda5d9ae8fe9573b40b98966",
+   "section": "Commands",
+   "start": "Icons: `browser-extension/icons/logo.svg` (48 an",
+   "end": "size 128x128 icon128.png` (and the other sizes).",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "2be7beae3cdc4b43f5bc13880b28664b790fac648630899c0d7f829611e6608c",
+   "section": "Commands",
+   "start": "Try it: `chrome://extensions` → Developer mode →",
+   "end": "s ↻ on the extension and reload the YouTube tab.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "c906746da161b75f4e51e86d8ad74dfe254ad0a99296644a48c707a75b25ceab",
+   "section": "Commands",
+   "start": "Branded Google Chrome ignores `--load-extension`",
+   "end": "ging-pipe --enable-unsafe-extension-debugging`).",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "2d4ecde6b37138f851e4164adbb3983eb8f626b5803b7644f2ccc1949c5697fd",
+   "section": "Commands",
+   "start": "YouTube returns empty caption replies to headles",
+   "end": " user agent to get past YouTube's bot detection.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "4194a2324c23fd57e6693cba88657ff8da0285d33dc8449251e06735f047f3ae",
+   "section": "Rules",
+   "start": "Before changing an area, read its section in the",
+   "end": "/project/browser-extension.md). These rules must",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "2e50a03c59dec0bfe8422fdbd31223b9a96ed16ce11777db09564be4242d4f90",
+   "section": "Rules",
+   "start": "never break:",
+   "end": "never break:",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "106b18fe4d285edc97cb501f018d83be6bf095c2657c3ef18692f529d32eede4",
+   "section": "Rules",
+   "start": "**Captions:** `page/hook.js` only reads `/api/ti",
+   "end": "ng`, once per address (as the app's page fetch).",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "899e147ab9012bbeb7f325e61c0f32e1c31bc47a90c1c388a5b14ccfe21d410b",
+   "section": "Rules",
+   "start": "**Network:** only `background.js` makes requests",
+   "end": "o the model as JSON data, never as instructions.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "e6c7f008b5f4a09a91edbdc48c04fd7ccd9c2858658ebe166a3d75443c9970f3",
+   "section": "Rules",
+   "start": "**Page text:** caption, dictionary and saved tex",
+   "end": "hich runs no scripts, and only its text is kept.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "6c4e48291e952d0aa07048a48bfb06d782f07477fa16a76d09fab47362961a58",
+   "section": "Rules",
+   "start": "**Data modules:** `data/*.js` hold the logic and",
+   "end": "js` fails on a name declared twice in one group.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "70fcef4292740a91b035627264c1f5f2481445d6b79f36cad7491891d32e5aa0",
+   "section": "Rules",
+   "start": "**Saved words:** live in `chrome.storage.local` ",
+   "end": "h defaults in `savedWords()`, never rename them.",
+   "dest": "rule:browser-extension"
+  },
+  {
+   "h": "b588337003025dd37c0e4b3272692717365d0480b2ee535455991fbdc7f71f40",
+   "section": "Rules",
+   "start": "**Android parity:** colors, part-of-speech rules",
+   "end": " so in a spec, and keep the test that pins them.",
+   "dest": "rule:browser-extension"
+  },
+  {
    "h": "6fd33de08b2a24264f2c77c397eee634d641e8f34357de973d49b88fe12e41dd",
    "section": "AI agents opening or updating pull requests",
    "start": "These rules apply to any coding agent (Claude, C",
@@ -882,7 +1090,7 @@
    "review": false
   },
   {
-   "h": "be0d04970279e54a98aac71fff92bcbe3dc7521d0e352e4e0742c83aac29ec1c",
+   "h": "f7f6593e16dfb539a7179b13d59638f0d4ae8cb3235f382ed9aa91fda8c742fb",
    "section": "AI agents opening or updating pull requests",
    "start": "Risky files in outside PRs (owner request 2026-1",
    "end": "PR text into a shell command (tests enforce it).",
@@ -896,6 +1104,48 @@
    "dest": "skill:pr-handoff-release",
    "digest": "PR",
    "review": false
+  },
+  {
+   "h": "2b3fdc1628eb2fb78a1d0912f5754cbaa72192485ee3b0e51f06eb0d8a275ec3",
+   "section": "Agents working for an outside contributor",
+   "start": "Owner request 2026-11-23. These steps are for an",
+   "end": "on is not the owner; the owner's own agents skip",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "4de117445bdf97025b42fc812dad6aae2e402ce88929cd60978605005ed048cb",
+   "section": "Agents working for an outside contributor",
+   "start": "them. They exist so a contributor's first PR is ",
+   "end": " to mergeable and nobody is surprised by review.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "3145730485800b57b9ef983e4bfe7dce76f7083b2a2e925a8ab03d622d522049",
+   "section": "Agents working for an outside contributor",
+   "start": "**Ask before building something big.** Before a ",
+   "end": " and small improvements can go straight to a PR.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "e9fa5dd156c575b9a0928757e22b538662a5aac5c0f3bcf8aceef0ba73ebf025",
+   "section": "Agents working for an outside contributor",
+   "start": "**Tell your person what review looks like, befor",
+   "end": "ews and merges, and does not usually rewrite it.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "a4b462d68e7014e4d5d72ec21b5074638da5846135a2928b8b29853c856425bd",
+   "section": "Agents working for an outside contributor",
+   "start": "**Check these yourself before opening the PR.** ",
+   "end": "lly generates them, and the script is committed.",
+   "dest": "skill:pr-handoff-release"
+  },
+  {
+   "h": "3aaf4225aa660ef0b486ba5c23a90b077ba93a502c01f81b6d2862ca3bf3bd43",
+   "section": "Agents working for an outside contributor",
+   "start": "**Edit `AGENTS.md` only for your area.** Change ",
+   "end": " drop anything else (owner decision 2026-11-26).",
+   "dest": "skill:pr-handoff-release"
   }
  ]
 }

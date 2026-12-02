@@ -53,21 +53,13 @@ class ProblemLogTest {
     }
 
     @Test
-    fun theEmailGoesToTheProjectInboxWithTheReport() {
-        val uri = problemEmailUri("App: 1.9.0\nPhone: Pixel & co", "1.9.0")
-        assertTrue(uri.startsWith("mailto:dualsubreplay.help@gmail.com?subject=DualSub%20Replay%20problem%20report%20%281.9.0%29&body="))
-        assertEquals("App: 1.9.0\nPhone: Pixel & co", URLDecoder.decode(uri.substringAfter("&body="), "UTF-8"))
-        assertFalse(uri.substringAfter("&body=").contains("&"))
-    }
-
-    @Test
-    fun theIssueAddressFitsAndFillsTheBugReportForm() {
+    fun theIssueAddressFitsAndFillsTheForksBugReportForm() {
         val many = (1..50).map { ProblemEntry(time + it, ProblemArea.CAPTIONS, "number $it " + " x".repeat(70)) }
         val url = problemIssueUrl(problemReport("1.9.0", "16", "Pixel", many), "1.9.0", "Pixel 8")
         assertTrue(url.length <= MAX_PROBLEM_REPORT_URL_CHARS)
         assertTrue(
             url.startsWith(
-                "https://github.com/hoangkien1703/dual-sub-replay/issues/new?template=bug_report.yml&app-version=1.9.0&device=Pixel%208&evidence=",
+                "https://github.com/mrAlishah/triple-sub-replay/issues/new?template=bug_report.yml&app-version=1.9.0&device=Pixel%208&evidence=",
             ),
         )
         val evidence = URLDecoder.decode(url.substringAfter("&evidence="), "UTF-8")

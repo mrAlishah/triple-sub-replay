@@ -123,7 +123,8 @@ class AppNoticesUiTest {
             ).assertIsDisplayed()
         composeRule.onNodeWithTag("report_problem_open").assertIsDisplayed()
         composeRule.onNodeWithTag("report_problem_copy").assertIsDisplayed()
-        composeRule.onNodeWithTag("report_problem_email").assertIsDisplayed()
+        // TripleSub has no support email: a report goes to this fork's GitHub page only.
+        composeRule.onNodeWithTag("report_problem_email").assertDoesNotExist()
         Thread.sleep(DIALOG_FADE_IN_MS)
         saveUiEvidence("report-a-problem")
         composeRule.onNodeWithTag(DIALOG_CLOSE_TAG).performClick()

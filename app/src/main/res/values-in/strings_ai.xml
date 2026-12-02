@@ -253,9 +253,8 @@
     <!-- Report this answer (Google Play build spec 2026-11-21). -->
     <string name="ai_report_answer">Laporkan</string>
     <string name="ai_report_title">Laporkan jawaban ini</string>
-    <string name="ai_report_intro">Beri tahu kami jika jawaban AI ini menyinggung, berbahaya, atau salah. Aplikasi email terbuka dengan jawaban yang sudah terisi; tidak ada yang terkirim sampai Anda mengirimnya.</string>
+    <string name="ai_report_intro">Beri tahu kami jika jawaban AI ini menyinggung, berbahaya, atau salah. Buka GitHub memulai laporan publik di halaman GitHub aplikasi ini dengan jawaban yang sudah terisi; Anda membacanya dulu, dan tidak ada yang terkirim sampai Anda mengirimkannya.</string>
     <string name="ai_report_offensive">Menyinggung atau berbahaya</string>
     <string name="ai_report_wrong">Salah atau menyesatkan</string>
     <string name="ai_report_other">Alasan lain</string>
-    <string name="ai_report_no_email">Belum ada aplikasi email di ponsel ini. Anda bisa menulis ke %1$s.</string>
 </resources>

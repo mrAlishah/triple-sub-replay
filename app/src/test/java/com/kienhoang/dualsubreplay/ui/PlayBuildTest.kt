@@ -5,9 +5,12 @@ import com.kienhoang.dualsubreplay.assistant.AiSetting
 import com.kienhoang.dualsubreplay.assistant.aiSettingsInBuild
 import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 import com.kienhoang.dualsubreplay.data.MAX_REPORTED_ANSWER_CHARS
+import com.kienhoang.dualsubreplay.data.OFFICIAL_APPLICATION_ID
+import com.kienhoang.dualsubreplay.data.PLAY_APPLICATION_ID
+import com.kienhoang.dualsubreplay.data.PLAY_STORE_PAGE_URL
 import com.kienhoang.dualsubreplay.data.UpdateChannel
 import com.kienhoang.dualsubreplay.data.aiAnswerReportBody
-import com.kienhoang.dualsubreplay.data.aiAnswerReportEmailUri
+import com.kienhoang.dualsubreplay.data.problemIssueUrl
 import com.kienhoang.dualsubreplay.data.updateChannelFor
 import com.kienhoang.dualsubreplay.update.canUpdateItself
 import org.junit.Assert.assertEquals
@@ -23,8 +26,26 @@ class PlayBuildTest {
     }
 
     @Test
+    fun thePlayBuildHasItsOwnPackageAndStorePage() {
+        assertEquals("com.kienhoang.dualsubreplay.play", PLAY_APPLICATION_ID)
+        assertEquals("https://play.google.com/store/apps/details?id=com.kienhoang.dualsubreplay.play", PLAY_STORE_PAGE_URL)
+    }
+
+    @Test
+    fun bothBuildsLinkTheForksOwnPrivacyPolicy() {
+        assertEquals("https://github.com/mrAlishah/triple-sub-replay/blob/mydevelop/PRIVACY.md", PRIVACY_POLICY_URL)
+    }
+
+    @Test
+    fun theDebugAndPlayPackagesStayApart() {
+        assertEquals("com.kienhoang.dualsubreplay", OFFICIAL_APPLICATION_ID)
+        assertEquals("$OFFICIAL_APPLICATION_ID.play", PLAY_APPLICATION_ID)
+        assertFalse(PLAY_APPLICATION_ID.endsWith(".triple"))
+    }
+
+    @Test
     fun playUpdatesThePlayBuild() {
-        val channel = updateChannelFor("com.kienhoang.dualsubreplay", debuggable = false, versionName = "1.9.16", playStore = true)
+        val channel = updateChannelFor("com.kienhoang.dualsubreplay.play", debuggable = false, versionName = "1.9.16", playStore = true)
         assertEquals(UpdateChannel.GooglePlay, channel)
         assertFalse(canUpdateItself(channel))
         assertEquals(UpdateChannel.Official, updateChannelFor("com.kienhoang.dualsubreplay", false, "1.9.16", playStore = false))
@@ -78,8 +99,8 @@ class PlayBuildTest {
         assertTrue(body, body.startsWith("Reason: Wrong or misleading\nApp version: 1.9.16\n\nAI answer:\n"))
         assertTrue(body.endsWith("a…"))
         assertTrue(body.length < MAX_REPORTED_ANSWER_CHARS + 100)
-        val uri = aiAnswerReportEmailUri(aiAnswerReportBody("Something else", "Hi & bye", "1.9.16"), "1.9.16")
-        assertTrue(uri, uri.startsWith("mailto:dualsubreplay.help@gmail.com?subject=DualSub%20Replay%20AI%20answer%20report"))
-        assertTrue(uri, "Hi%20%26%20bye" in uri)
+        val url = problemIssueUrl(aiAnswerReportBody("Something else", "Hi & bye", "1.9.16"), "1.9.16", "Pixel 8")
+        assertTrue(url, url.startsWith("https://github.com/mrAlishah/triple-sub-replay/issues/new?template=bug_report.yml"))
+        assertTrue(url, "Hi%20%26%20bye" in url)
     }
 }

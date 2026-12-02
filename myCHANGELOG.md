@@ -39,6 +39,10 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Changed
 
+- **Synced with upstream (PR #298).** The menu gains upstream's unread dot and mailbox, kept visible and focusable on TV; the mailbox shows no upstream message (its only one invites people to DualSub Replay's Play test). Also taken: lyrics-language detection, the Japanese verb meaning fix for every meaning language, Google's untranslated-echo fix, the `.play` package for the Play build, and a Privacy policy link in the menu that opens this fork's `PRIVACY.md`. Google Play uploads stay off for the fork.
+
+- **Reports go to this fork.** Report a problem and Report this answer now open a prefilled bug report on `mrAlishah/triple-sub-replay` (you read and submit it yourself) instead of upstream's email and issue form; the email buttons are gone. `PRIVACY.md` is now the TripleSub Replay privacy policy, with a section for each build and for the Chrome extension.
+
 - **Backup file names say TripleSub.** The settings backup is saved as `TripleSub-Backup-<date>.json` and the Practice backup as `TripleSub-Practice.json` (was `DualSub-…`). The backup format value inside the file is unchanged, so old backups still restore.
 
 - **Smaller Codex instruction context.** Codex uses a generated core and reads the existing area rules when needed; the shared drift check detects stale instructions.

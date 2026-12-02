@@ -253,9 +253,8 @@
     <!-- Report this answer (Google Play build spec 2026-11-21). -->
     <string name="ai_report_answer">報告</string>
     <string name="ai_report_title">この回答を報告</string>
-    <string name="ai_report_intro">このAIの回答が不快・有害・誤りだった場合はお知らせください。回答を入力した状態でメールアプリが開きます。送信するまで何も送られません。</string>
+    <string name="ai_report_intro">このAIの回答が不快・有害・誤りだった場合はお知らせください。「GitHub を開く」を押すと、このアプリの GitHub ページに回答を入力した公開の報告が作成されます。先に内容を確認でき、あなたが送信するまで何も送られません。</string>
     <string name="ai_report_offensive">不快または有害</string>
     <string name="ai_report_wrong">誤りまたは誤解を招く</string>
     <string name="ai_report_other">その他</string>
-    <string name="ai_report_no_email">このスマートフォンにはメールアプリが設定されていません。%1$s 宛てにご連絡ください。</string>
 </resources>

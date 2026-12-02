@@ -1,9 +1,8 @@
 package com.kienhoang.dualsubreplay.ui
 
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
-import android.content.Intent
+import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,14 +51,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.assistant.formatAiReply
-import com.kienhoang.dualsubreplay.data.PROBLEM_REPORT_EMAIL
 import com.kienhoang.dualsubreplay.data.aiAnswerReportBody
-import com.kienhoang.dualsubreplay.data.aiAnswerReportEmailUri
-import com.kienhoang.dualsubreplay.data.aiAnswerReportSubject
+import com.kienhoang.dualsubreplay.data.problemIssueUrl
 import kotlinx.coroutines.launch
 
 /**
@@ -139,7 +135,7 @@ private fun AiReportAnswerDialog(
 ) {
     val context = LocalContext.current
     var reason by remember { mutableStateOf(AiAnswerReportReason.OFFENSIVE) }
-    var noEmailApp by remember { mutableStateOf(false) }
+    var noBrowser by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onClose,
         title = { DialogTitle(stringResource(R.string.ai_report_title), onClose = onClose) },
@@ -162,12 +158,12 @@ private fun AiReportAnswerDialog(
                         }
                     }
                 }
-                if (noEmailApp) {
+                if (noBrowser) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        stringResource(R.string.ai_report_no_email, PROBLEM_REPORT_EMAIL),
+                        stringResource(R.string.navigation_no_browser),
                         style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.testTag("ai_report_no_email"),
+                        modifier = Modifier.testTag("ai_report_no_browser"),
                     )
                 }
             }
@@ -175,30 +171,24 @@ private fun AiReportAnswerDialog(
         confirmButton = {
             TextButton(
                 onClick = {
-                    if (sendAiAnswerReport(context, reason, answer)) onClose() else noEmailApp = true
+                    if (sendAiAnswerReport(context, reason, answer)) onClose() else noBrowser = true
                 },
                 modifier = Modifier.testTag("ai_report_send"),
-            ) { Text(stringResource(R.string.report_problem_email)) }
+            ) { Text(stringResource(R.string.report_problem_open)) }
         },
     )
 }
 
-/** The phone's mail app with the project's address, subject and report filled in; false when there is none. */
+/**
+ * A new bug report on this fork's GitHub page with the answer and the reason filled in, for the person to
+ * read and submit themselves; false when no browser can open it.
+ */
 private fun sendAiAnswerReport(
     context: Context,
     reason: AiAnswerReportReason,
     answer: String,
 ): Boolean {
     val body = aiAnswerReportBody(reason.english, answer, BuildConfig.VERSION_NAME)
-    val email =
-        Intent(Intent.ACTION_SENDTO, aiAnswerReportEmailUri(body, BuildConfig.VERSION_NAME).toUri())
-            .putExtra(Intent.EXTRA_EMAIL, arrayOf(PROBLEM_REPORT_EMAIL))
-            .putExtra(Intent.EXTRA_SUBJECT, aiAnswerReportSubject(BuildConfig.VERSION_NAME))
-            .putExtra(Intent.EXTRA_TEXT, body)
-    return try {
-        context.startActivity(email)
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    }
+    val device = "${Build.MANUFACTURER} ${Build.MODEL}"
+    return openInBrowser(context, problemIssueUrl(body, BuildConfig.VERSION_NAME, device))
 }

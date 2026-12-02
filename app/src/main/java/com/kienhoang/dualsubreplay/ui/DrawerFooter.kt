@@ -26,12 +26,18 @@ internal val LICENSE_ASSETS =
 internal const val PROJECT_REPOSITORY_URL = "https://github.com/hoangkien1703/dual-sub-replay"
 internal const val FORK_SOURCE_URL = "https://github.com/mrAlishah/triple-sub-replay/tree/mydevelop"
 
+/**
+ * The one privacy policy of this fork, for the GitHub and the Google Play build alike: it has a section for each build and
+ * for the Chrome extension. It is `PRIVACY.md` on `mydevelop`, so it is online once that branch is pushed.
+ */
+internal const val PRIVACY_POLICY_URL = "https://github.com/mrAlishah/triple-sub-replay/blob/mydevelop/PRIVACY.md"
+
 @Composable
 private fun FooterLinkText(text: String) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** The bottom of the drawer: Check for updates, Report a problem, then the open-source licences and the GitHub link in small text. */
+/** The bottom of the drawer: Check for updates, Report a problem, Privacy policy, then the open-source licences and the GitHub link in small text. */
 @Composable
 internal fun DrawerFooter(beforeOpen: suspend () -> Unit = {}) {
     val context = LocalContext.current
@@ -53,6 +59,17 @@ internal fun DrawerFooter(beforeOpen: suspend () -> Unit = {}) {
         FooterLinkText(stringResource(R.string.report_problem_title))
     }
     if (showReport) ReportProblemDialog(onDismiss = { showReport = false })
+    TextButton(
+        onClick = {
+            scope.launch {
+                beforeOpen()
+                uriHandler.openUri(PRIVACY_POLICY_URL)
+            }
+        },
+        modifier = Modifier.padding(start = 4.dp).testTag("privacy_policy_link"),
+    ) {
+        FooterLinkText(stringResource(R.string.navigation_privacy_policy))
+    }
     Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         TextButton(
             onClick = {

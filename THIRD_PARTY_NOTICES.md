@@ -188,3 +188,6 @@ The Chrome extension carries these data files (the first two are copies of the a
 - **English grammar points** (`browser-extension/data/english-grammar.js`): the Android app's catalogue and explanations,
   generated from its source (MIT). Their CEFR levels follow the CEFR-J Grammar Profile Version 20180315 (only the
   levels are used).
+
+- **Vazirmatn font** (`browser-extension/fonts/Vazirmatn-wght.woff2`), copyright The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn), SIL Open Font License 1.1; license text in `browser-extension/fonts/OFL.txt`. Tahoma is never redistributed.
+- **German tagger model and word lists in the browser extension** (`browser-extension/data/learner-data/de-pos.model`, `de-verbs.txt`, `de-words.txt`): the model is Apache OpenNLP's `opennlp-de-ud-gsd-pos-1.3-2.5.4` (Apache License 2.0, from `org.apache.opennlp:opennlp-models-pos-de:1.3.0`, SHA-1 0b00020bbccb20a14c67c3fb20326dc0ca2c6808); the word lists are the Android app's, from Wiktionary (via Wiktextract) and FrequencyWords, CC BY-SA 4.0, copied unchanged.

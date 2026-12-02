@@ -1,22 +1,57 @@
-// Watch-page UI: a dual-subtitle overlay on the player, a clickable transcript beside it, and a word card.
-const state = { videoId: null, lang: '', trackKey: null, lines: [], rows: [], active: -1, ccTried: false, since: 0, gen: 0 };
-let target = 'en';
+// Watch-page UI: a subtitle overlay on the player (the original and up to two translations), a clickable transcript beside it,
+// and a word card.
+const state = { videoId: null, lang: '', trackKey: null, lines: [], rows: [], active: -1, ccTried: false, since: 0, requested: new Set(), splitDone: false };
+let target = 'en'; // Subtitle 1's language: what the word card explains an original word in
 let translator = 'google'; // or 'ai'
+let settings = DualSub.normalizeSlots(null); // the three subtitle slots (data/slots.js)
+const jobs = DualSub.jobBoard(); // translation requests; an answer that is no longer wanted is dropped
+let overlaySettings = DualSub.normalizeOverlay(null); // whether the subtitles over the video are shown, and where (data/overlay.js)
 let overlay;
+let ccButton; // restores the overlay when it is hidden
+let resizeWatch;
 let panel;
 let card;
 
-// Until the user picks one, translate into the browser's language (or English), as the app follows the phone's.
-chrome.storage.sync.get({ target: '', translator: 'google' }, (v) => {
-  target = v.target ? DualSub.targetCode(v.target) : DualSub.defaultTarget(chrome.i18n.getUILanguage());
+// Until the person picks a language, Subtitle 1 is the browser's language (or English), as the app follows the phone's.
+const browserTarget = () => DualSub.defaultTarget(chrome.i18n.getUILanguage());
+const slotLang = (id) => DualSub.targetCode(DualSub.slotLanguage(settings, id, browserTarget()) || '');
+const neededNow = () => DualSub.neededTargets(settings, state.lang, browserTarget(), DualSub.targetCode);
+function applySettings(slots, legacyTarget) {
+  settings = DualSub.normalizeSlots(slots, legacyTarget ? DualSub.targetCode(legacyTarget) : '');
+  target = slotLang('second') || browserTarget();
+  document.documentElement.style.setProperty('--ds-font-fa', DualSub.persianFontStack(settings.persianFont));
+}
+chrome.storage.sync.get({ target: '', translator: 'google', slots: null, overlay: null }, (v) => {
+  applySettings(v.slots, v.target);
+  overlaySettings = DualSub.normalizeOverlay(v.overlay);
+  applyOverlay();
   translator = v.translator;
+  if (state.lines.length) {
+    renderPanel();
+    translateAll();
+  }
 });
-chrome.storage.onChanged.addListener((change) => {
-  if (!change.target && !change.translator && !change.ai) return;
-  if (change.target) target = DualSub.targetCode(change.target.newValue);
-  if (change.target && panel && state.lines.length) panel.querySelector('.dualsub-title').textContent = `${DualSub.languageName(state.lang)} → ${DualSub.languageName(target)}`;
+chrome.storage.onChanged.addListener((change, area) => {
+  if (area === 'local') {
+    if (change.videoTitles) {
+      customTitles = change.videoTitles.newValue || {}; // a title typed in another tab of the video; nothing is translated
+      refreshTitle();
+    }
+    return void (change.ai && translateAll());
+  }
+  if (change.overlay) {
+    overlaySettings = DualSub.normalizeOverlay(change.overlay.newValue); // shown, hidden or moved: nothing is translated or reloaded
+    applyOverlay();
+  }
+  if (!change.target && !change.translator && !change.slots) return;
   if (change.translator) translator = change.translator.newValue;
-  translateAll();
+  if (change.slots) applySettings(change.slots.newValue);
+  else if (change.target) applySettings(DualSub.withSlot(settings, 'second', { lang: DualSub.targetCode(change.target.newValue) }));
+  if (change.translator) return void translateAll();
+  // Appearance, order and visibility apply at once; only a language that is not translated yet is asked for.
+  renderPanel();
+  state.active = -1;
+  ensureTranslations();
 });
 
 const currentVideoId = () => (location.pathname === '/watch' ? new URLSearchParams(location.search).get('v') : null);
@@ -43,15 +78,20 @@ async function ask(message) {
   }
 }
 
+// What a word card is about: the word's language, and the language it is explained in. An original word is explained in
+// Subtitle 1's language; a word of a translation is explained in the caption language (as the Android app does).
+const origCtx = () => ({ lang: state.lang, into: target });
+const slotCtx = (lang) => ({ lang, into: DualSub.targetCode(lang) === DualSub.targetCode(state.lang) ? target : state.lang || 'en' });
+
 // Word lookups by "type|language|word", kept as promises so a hover or line prefetch and a click share one request.
 const lookups = new Map();
 function remember(key, reply) {
   lookups.set(key, reply.then((r) => (r.error && lookups.delete(key), r))); // a failure is asked again next time
   return lookups.get(key);
 }
-function lookup(type, word) {
-  const key = `${type}|${target}|${word}`;
-  return lookups.get(key) || remember(key, ask(type === 'define' ? { type, word } : { type, texts: [word], target, source: state.lang }));
+function lookup(type, word, ctx = origCtx()) {
+  const key = `${type}|${ctx.into}|${word}${ctx.lang === state.lang ? '' : `|${ctx.lang}`}`;
+  return lookups.get(key) || remember(key, ask(type === 'define' ? { type, word } : { type, texts: [word], target: ctx.into, source: ctx.lang }));
 }
 
 // Translates every word of [line] in one request, so a click on any of them shows its translation at once.
@@ -84,15 +124,15 @@ window.addEventListener('message', (event) => {
   state.active = -1;
   renderPanel();
   translateAll();
-  analyzeEnglish();
+  analyzeLines(state.lang);
   // Opening the dictionary connection takes seconds through slow networks; do it now, not on the first click.
   const first = DualSub.tokens(lines[0].text, state.lang).find((t) => t.word);
   if (first) lookup('define', first.text);
 });
 
 function reset(videoId) {
-  Object.assign(state, { videoId, lang: '', trackKey: null, pieces: null, lines: [], rows: [], active: -1, ccTried: false, ccRetried: false, since: Date.now(), status: null });
-  state.gen++;
+  Object.assign(state, { videoId, lang: '', trackKey: null, pieces: null, lines: [], rows: [], active: -1, ccTried: false, ccRetried: false, since: Date.now(), status: null, requested: new Set(), splitDone: false });
+  jobs.reset();
   lookups.clear();
   closeCard();
   document.documentElement.classList.remove('dualsub-on');
@@ -100,22 +140,68 @@ function reset(videoId) {
   if (panel) renderPanel();
 }
 
-// English lines are tagged in context by the service worker (Android's EnglishMorphology), which recolors their words
-// and gives the word card its dictionary form, level and grammar points.
-async function analyzeEnglish(lines = state.lines) {
-  if (!/^en\b/.test(state.lang) || !lines.length) return;
-  const reply = await ask({ type: 'englishLines', texts: lines.map((l) => l.text) });
-  if (!state.lines.includes(lines[0]) || !reply.lines) return; // replaced meanwhile by a newer track or the AI's sentences
-  reply.lines.forEach((en, i) => (lines[i].en = en));
+// English and German lines are tagged in context by the service worker (Android's EnglishMorphology and GermanMorphology), which recolors
+// their words and gives the word card its dictionary form, level and grammar. Any slot in such a language is tagged: the original with its
+// own text, a translation with its translated text. An answer applies only while the line still has the text it was asked about.
+const LEARNER_LANGS = ['en', 'de'];
+const learnerBase = (lang) => String(lang || '').split('-')[0].toLowerCase();
+// The text of [line] in the slot language [lang]: the caption line itself, or its translation.
+const slotText = (line, lang) => (DualSub.targetCode(lang) === DualSub.targetCode(state.lang) ? line.text : DualSub.lineTranslation(line, DualSub.targetCode(lang)));
+
+async function analyzeLines(lang, lines = state.lines) {
+  const base = learnerBase(lang);
+  if (!LEARNER_LANGS.includes(base) || !lines.length) return;
+  const pending = lines.filter((l) => {
+    const text = slotText(l, lang);
+    return text && l.an?.[lang]?.text !== text;
+  });
+  if (!pending.length) return;
+  const texts = pending.map((l) => slotText(l, lang));
+  const reply = await ask({ type: 'learnerLines', lang: base, texts });
+  if (!reply.lines || !state.lines.includes(lines[0])) return; // replaced meanwhile by a newer track or the AI's sentences
+  reply.lines.forEach((analysis, i) => {
+    if (slotText(pending[i], lang) !== texts[i]) return; // the line changed meanwhile
+    (pending[i].an ||= {})[lang] = { text: texts[i], ...analysis };
+    if (base === 'en' && DualSub.targetCode(lang) === DualSub.targetCode(state.lang)) pending[i].en = pending[i].an[lang]; // the English card reads it
+  });
   renderPanel();
   state.active = -1; // redraw the overlay in the new colors
+}
+
+// A translation language is tagged shortly after its lines arrive, in one request for the lines that came together.
+const analysisTimers = new Map();
+function scheduleAnalysis(lang) {
+  if (!LEARNER_LANGS.includes(learnerBase(lang))) return;
+  clearTimeout(analysisTimers.get(lang));
+  analysisTimers.set(lang, setTimeout(() => analyzeLines(lang), 400));
 }
 
 function replay(index) {
   const v = video();
   if (!v || !state.lines[index]) return;
   v.currentTime = state.lines[index].start;
-  v.play();
+  v.play().catch(() => {}); // a quick Pause right after Play rejects the first request
+}
+
+// A row's Play button as on Android (replayOrPause): it pauses when this row's line is the one playing now, otherwise it plays the line from its start.
+function replayOrPause(index) {
+  const v = video();
+  if (v && !v.paused && index === state.active) v.pause();
+  else replay(index);
+}
+
+// The button of the playing row shows Pause while the video plays; every other row shows Play.
+function syncPlayButtons(v) {
+  const playing = !!v && !v.paused;
+  state.rows.forEach((row, i) => {
+    const button = row.firstChild;
+    const pause = playing && i === state.active;
+    if (button.dataset.pause === String(pause)) return;
+    button.dataset.pause = String(pause);
+    button.textContent = pause ? '⏸' : '▶';
+    button.title = pause ? 'Pause' : `Play from ${clock(state.lines[i].start)}`;
+    button.setAttribute('aria-label', button.title);
+  });
 }
 
 // The word the open card started from, so a click on another word of the same line selects the phrase between them.
@@ -126,7 +212,8 @@ function original(line) {
   const node = el('div', 'dualsub-orig');
   const tokens = DualSub.tokens(line.text, state.lang);
   const times = DualSub.wordTimes(line, tokens);
-  const tagged = line.en && new Map(line.en.words.map((w) => [w.start, w]));
+  const found = line.an?.[state.lang];
+  const tagged = found && found.text === line.text && new Map(found.words.map((w) => [w.start, w]));
   let offset = 0;
   tokens.forEach((token, index) => {
     token.start = offset;
@@ -142,17 +229,17 @@ function original(line) {
     if (times && times[index] != null) word.dataset.t = times[index];
     word.onmouseenter = () => lookup('define', token.text); // gets a head start on the slow dictionary
     word.onclick = (event) => {
-      event.stopPropagation(); // a word opens its card instead of replaying the line
+      event.stopPropagation();
       if (card && picked && picked.line === line && picked.index !== index) {
         // A second word in the same line selects the phrase from the first to it, as on Android.
         const [from, to] = [Math.min(picked.index, index), Math.max(picked.index, index)];
         const text = tokens.slice(from, to + 1).map((t) => t.text).join('').trim();
         const start = picked.index;
-        openCard(word, { text, word: true, pos: 'other', start: tokens[from].start, end: tokens[to].end }, line);
+        openCard(word, { text, word: true, pos: 'other', start: tokens[from].start, end: tokens[to].end }, line, origCtx());
         picked = { line, index: start };
         return;
       }
-      openCard(word, token, line);
+      openCard(word, token, line, origCtx());
       picked = { line, index };
     };
     node.append(word);
@@ -161,13 +248,13 @@ function original(line) {
 }
 
 // Google's voice, as on Android; the browser's own voice when Google cannot be reached or the page refuses the audio.
-async function speak(text) {
-  const reply = await ask({ type: 'speech', text, lang: state.lang });
+async function speak(text, lang = state.lang) {
+  const reply = await ask({ type: 'speech', text, lang });
   try {
     if (reply.url) return await new Audio(reply.url).play();
   } catch {}
   const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = state.lang || 'en';
+  utterance.lang = lang || 'en';
   speechSynthesis.cancel();
   speechSynthesis.speak(utterance);
 }
@@ -175,9 +262,15 @@ async function speak(text) {
 function mount() {
   const player = document.querySelector('#movie_player');
   if (player && !player.contains(overlay)) {
-    overlay = overlay || el('div', 'dualsub-overlay');
-    overlay.onclick = () => state.active >= 0 && replay(state.active);
+    if (!overlay) {
+      overlay = el('div', 'dualsub-overlay');
+      enableDrag(overlay);
+    }
     player.appendChild(overlay);
+    resizeWatch?.disconnect();
+    resizeWatch = new ResizeObserver(placeOverlay); // theater mode, fullscreen and window changes resize the player
+    resizeWatch.observe(player);
+    applyOverlay();
   }
   const column = document.querySelector('#secondary-inner') || document.querySelector('#secondary');
   if (column && !column.contains(panel)) {
@@ -196,88 +289,255 @@ function status(text, link) {
   line.textContent = text;
   if (link) {
     const a = el('a', null, link.label);
-    a.onclick = () => ask({ type: link.open });
+    a.onclick = () => ask({ type: link.open, page: link.page });
     line.append(' · ', a);
   }
 }
 
-// The panel as on Android: a header with the language pair, a status line, settings and the guide, then one card
-// per sentence with its play button.
-function renderPanel() {
-  if (!panel) return;
-  const head = el('div', 'dualsub-head');
-  const text = el('div', 'dualsub-head-text');
-  text.append(
-    el('div', 'dualsub-title', state.lang ? `${DualSub.languageName(state.lang)} → ${DualSub.languageName(target)}` : 'DualSub Replay'),
-    el('div', 'dualsub-status', state.lines.length ? `${state.lines.length} lines` : 'Waiting for captions…'),
-  );
-  const settings = el('button', 'dualsub-icon', '⚙');
-  settings.title = 'Settings';
-  settings.onclick = () => ask({ type: 'openSettings' });
-  const guide = el('button', 'dualsub-icon', '?');
-  guide.title = 'Guide: how to use DualSub Replay and AI translation';
-  guide.onclick = () => ask({ type: 'openGuide' });
-  const logo = document.createElement('img');
-  logo.className = 'dualsub-logo';
-  logo.src = chrome.runtime.getURL('icons/icon32.png');
-  logo.alt = 'DualSub Replay';
-  head.append(logo, text, settings, guide);
+// The panel's title: the caption language and the languages of the shown translation slots.
+function panelTitle() {
+  if (!state.lang) return 'TripleSub Replay';
+  const names = [...new Set(DualSub.shownSlots(settings, browserTarget()).filter((id) => id !== 'original').map((id) => DualSub.languageName(slotLang(id))))];
+  return `${DualSub.languageName(state.lang)} → ${names.join(' + ') || '…'}`;
+}
 
+// One slot of [line] as it is shown: the original with its words, or a translation with its words, in the slot's direction,
+// alignment and size, and tagged with its language so its font fits.
+function slotNode(line, id, surface = 'overlay') {
+  const slot = settings.slots[id];
+  const lang = id === 'original' ? state.lang : slotLang(id);
+  const node = id === 'original' ? original(line) : translation(line, lang);
+  node.classList.add('dualsub-slot', `dualsub-slot-${id}`);
+  node.dataset.slot = id;
+  const look = DualSub.slotAppearance(slot, surface);
+  node.dir = look.dir; // 'auto' lets the browser take the line's direction from its first letter; never reverse text by hand
+  if (look.textAlign) node.style.textAlign = look.textAlign;
+  if (look.scale !== 1) node.style.setProperty('--ds-scale', look.scale);
+  if (lang) node.lang = lang;
+  return node;
+}
+const slotsOf = (line, surface = 'overlay') => DualSub.shownSlots(settings, browserTarget()).map((id) => slotNode(line, id, surface));
+
+// A translation with each word clickable: its card is in the translation's language, explained in the caption language.
+function translation(line, lang) {
+  const node = el('div', 'dualsub-tr');
+  const text = DualSub.lineTranslation(line, lang);
+  if (!text) return node;
+  // The words of a translation are analysed for their cards but keep the slot's own color: only the Original shows parts of speech.
+  const found = line.an?.[lang];
+  const tagged = found && found.text === text && new Map(found.words.map((w) => [w.start, w]));
+  let offset = 0;
+  for (const token of DualSub.tokens(text, lang)) {
+    token.start = offset;
+    token.end = offset += token.text.length;
+    if (!token.word) {
+      node.append(token.text);
+      continue;
+    }
+    const analysis = tagged && tagged.get(token.start);
+    const known = analysis && analysis.end === token.end;
+    if (known) token.pos = analysis.pos;
+    const word = el('span', 'dualsub-word dualsub-trword', token.text);
+    word.onmouseenter = () => lookup('define', token.text, slotCtx(lang));
+    word.onclick = (event) => {
+      event.stopPropagation();
+      openCard(word, { text: token.text, word: true, pos: token.pos || 'other', start: token.start, end: token.end }, line, slotCtx(lang));
+    };
+    node.append(word);
+  }
+  return node;
+}
+
+// ---- The source title of this video: the video's own title, or the one the learner typed (kept per video id) ----
+// It is what a saved word carries as its source (Android's ManualVideoTitles and retitleVideo); the page's own title never changes.
+let customTitles = {};
+let titleBox = null;
+const pageTitle = () => DualSub.sourceTitleFromPage(document.title);
+const effectiveTitle = () => (state.videoId && customTitles[state.videoId]) || pageTitle();
+
+function refreshTitle() {
+  if (!titleBox) return;
+  const { input, save, reset } = titleBox;
+  if (document.activeElement !== input) input.value = effectiveTitle(); // never overwrites what is being typed
+  save.hidden = input.value.trim() === effectiveTitle();
+  reset.hidden = !(state.videoId && customTitles[state.videoId]);
+}
+
+function titleControls() {
+  if (titleBox) return titleBox.node;
+  const input = el('input', 'dualsub-source-input');
+  input.type = 'text';
+  input.maxLength = 200;
+  input.placeholder = 'Source title';
+  input.title = 'The title saved words keep as their source (Enter saves, Esc undoes)';
+  input.setAttribute('aria-label', 'Source title of this video');
+  const save = el('button', 'dualsub-source-btn', '✓');
+  save.title = 'Save this source title (also for the words already saved from this video)';
+  const reset = el('button', 'dualsub-source-btn', '↺');
+  reset.title = "Back to the video's own title";
+  const commit = async () => {
+    const clean = await DualSub.setVideoTitle(state.videoId, input.value);
+    if (clean) customTitles = { ...customTitles, [state.videoId]: clean };
+    input.blur();
+    refreshTitle();
+  };
+  save.onclick = commit;
+  reset.onclick = async () => {
+    await DualSub.resetVideoTitle(state.videoId, pageTitle());
+    const { [state.videoId]: _gone, ...rest } = customTitles;
+    customTitles = rest;
+    input.blur();
+    refreshTitle();
+  };
+  input.oninput = refreshTitle;
+  // YouTube's shortcuts (space, k, f, arrows…) listen on the page: keys typed here stay here.
+  for (const type of ['keydown', 'keyup', 'keypress']) input.addEventListener(type, (event) => event.stopPropagation());
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') commit();
+    else if (event.key === 'Escape') {
+      input.value = effectiveTitle();
+      input.blur();
+      refreshTitle();
+    }
+  });
+  const node = el('div', 'dualsub-source-edit');
+  node.dir = 'ltr';
+  node.append(input, save, reset);
+  titleBox = { node, input, save, reset };
+  refreshTitle();
+  return node;
+}
+chrome.storage.local.get('videoTitles', (v) => {
+  customTitles = v.videoTitles || {};
+  refreshTitle();
+});
+
+// One card per sentence with its play button.
+function panelList() {
   const list = el('ol', 'dualsub-list');
   state.rows = state.lines.map((line, i) => {
     const row = el('li', 'dualsub-row');
     const play = el('button', 'dualsub-play', '▶');
     play.title = `Play from ${clock(line.start)}`;
+    play.setAttribute('aria-label', play.title);
+    play.onclick = (event) => {
+      event.stopPropagation();
+      replayOrPause(i);
+    };
     const body = el('div', 'dualsub-text');
-    body.append(original(line), el('div', 'dualsub-tr', line.tr || ''));
+    body.append(...slotsOf(line, 'panel'));
     row.append(play, body);
-    row.onclick = () => replay(i);
     line.row = row; // kept on the line, so a translation for a line the AI has since replaced finds no row
     list.appendChild(row);
     return row;
   });
-  panel.replaceChildren(head, list);
+  return list;
+}
+
+// The panel as on Android: a header with the languages, a status line, the languages and appearance settings and the guide,
+// then one card per sentence with its play button.
+function renderPanel() {
+  if (!panel) return;
+  // A redraw (a new analysis, a translation) must not take the keyboard from the source title being typed: moving the field would blur it.
+  if (titleBox && document.activeElement === titleBox.input && panel.contains(titleBox.input)) {
+    panel.querySelector('.dualsub-title').textContent = panelTitle();
+    panel.querySelector('.dualsub-list').replaceWith(panelList());
+    if (state.status && state.lines.length) status(state.status.text, state.status.link);
+    return;
+  }
+  const head = el('div', 'dualsub-head');
+  const text = el('div', 'dualsub-head-text');
+  text.append(
+    el('div', 'dualsub-title', panelTitle()),
+    el('div', 'dualsub-status', state.lines.length ? `${state.lines.length} lines` : 'Waiting for captions…'),
+    titleControls(),
+  );
+  const settingsButton = el('button', 'dualsub-icon', '⚙');
+  settingsButton.title = 'Languages and appearance';
+  settingsButton.onclick = () => ask({ type: 'openSettings', page: 'languages' });
+  const guide = el('button', 'dualsub-icon', '?');
+  guide.title = 'Guide: how to use TripleSub Replay and AI translation';
+  guide.onclick = () => ask({ type: 'openGuide' });
+  const logo = document.createElement('img');
+  logo.className = 'dualsub-logo';
+  logo.src = chrome.runtime.getURL('icons/icon32.png');
+  logo.alt = 'TripleSub Replay';
+  head.append(logo, text, settingsButton, guide);
+
+  panel.replaceChildren(head, panelList());
   if (state.status && state.lines.length) status(state.status.text, state.status.link);
 }
 
-function setTranslation(line, tr) {
-  line.tr = tr;
-  const cell = line.row && line.row.isConnected && line.row.querySelector('.dualsub-tr');
-  if (cell) cell.textContent = tr;
+function setTranslation(line, lang, tr) {
+  DualSub.setLineTranslation(line, lang, tr);
+  scheduleAnalysis(lang);
+  if (line.row && line.row.isConnected) {
+    // Only the translation slots are drawn again; the original's words stay.
+    for (const cell of line.row.querySelectorAll('.dualsub-slot:not(.dualsub-slot-original)')) cell.replaceWith(slotNode(line, cell.dataset.slot, 'panel'));
+  }
   state.active = -1; // redraw the overlay with its translation
 }
 
-// Google translates every line; with AI translation chosen the AI runs at the same time and replaces Google's
-// lines as its requests answer, as the Android app does. Captions without punctuation are split into sentences by
-// the AI in the same requests, when the track has word timing (docs/specs/2026-11-21-browser-extension-ai-sentence-splitting.md).
+// Starts every translation a slot needs that has not been asked for yet, for the whole video: Google translates every line; with AI
+// translation chosen the AI runs at the same time and replaces Google's lines as its requests answer, as the Android app does.
+// Captions without punctuation are split into sentences by the AI in the same requests, when the track has word timing
+// (docs/specs/2026-11-21-browser-extension-ai-sentence-splitting.md). Subtitle 1 and 2 are each translated from the Original.
 async function translateAll() {
-  const gen = ++state.gen;
+  jobs.reset();
+  state.requested = new Set();
+  state.splitDone = false;
   state.lines.forEach((l) => delete l.ai);
-  // Captions already in the language picked (an English browser on an English video, say): one line, no requests.
-  if (state.lang && DualSub.targetCode(state.lang) === target) {
-    state.lines.forEach((l) => setTranslation(l, ''));
-    return status(`The captions are already in ${DualSub.languageName(target)}`, { label: 'Pick your language', open: 'openSettings' });
-  }
   if (state.status) {
     // A note about an earlier language or a failed try no longer applies.
     state.status = null;
     const line = panel && panel.querySelector('.dualsub-status');
     if (line) line.textContent = `${state.lines.length} lines`;
   }
-  const pieces = state.pieces;
-  const split = translator === 'ai' && pieces && DualSub.isUnpunctuated(pieces) && DualSub.captionWords(pieces);
-  await Promise.all([translateWithGoogle(gen), translator === 'ai' && (split ? splitWithAi(gen, pieces) : translateWithAi(gen))]);
+  await ensureTranslations();
 }
 
-async function translateWithGoogle(gen) {
+async function ensureTranslations() {
+  if (!state.lines.length) return;
+  const langs = neededNow();
+  // Captions already in the language picked (an English browser on an English video, say): no requests.
+  if (!langs.length) {
+    const shown = DualSub.shownSlots(settings, browserTarget()).filter((id) => id !== 'original');
+    if (shown.length) status(`The captions are already in ${DualSub.languageName(state.lang)}`, { label: 'Pick your language', open: 'openSettings', page: 'languages' });
+    return;
+  }
+  const fresh = langs.filter((lang) => !state.requested.has(lang));
+  if (!fresh.length) return;
+  fresh.forEach((lang) => state.requested.add(lang));
+  const pieces = state.pieces;
+  const split = translator === 'ai' && pieces && !state.splitDone && DualSub.isUnpunctuated(pieces) && DualSub.captionWords(pieces);
+  if (!split) return void (await Promise.all(fresh.map((lang) => translateLanguage(lang, false))));
+  // The AI makes the sentences once, translating them into the first language; every other language is then translated from those
+  // sentences, so all tracks share the same boundaries and times.
+  const [first, ...rest] = fresh;
+  await translateLanguage(first, true);
+  state.splitDone = true;
+  await Promise.all(rest.map((lang) => translateLanguage(lang, false)));
+}
+
+async function translateLanguage(lang, split) {
+  const job = jobs.start(lang);
+  await Promise.all([translateWithGoogle(job, lang), translator === 'ai' && (split ? splitWithAi(job, lang, state.pieces) : translateWithAi(job, lang))]);
+  // An answer nobody wanted any more leaves the language free to be asked for again.
+  if (job.epoch === jobs.epoch && !jobs.valid(job, neededNow())) state.requested.delete(lang);
+}
+
+// A language's name after a status when several languages are being translated.
+const langNote = (lang) => (neededNow().length > 1 ? ` (${DualSub.languageName(lang)})` : '');
+
+async function translateWithGoogle(job, lang) {
   const lines = state.lines;
   let offset = 0;
   const batches = DualSub.batches(lines.map((l) => l.text)).map((texts) => ({ texts, from: (offset += texts.length) - texts.length }));
   for (const { texts, from } of playingFirst(batches, lines)) {
-    const reply = await ask({ type: 'translate', texts, target, source: state.lang });
-    if (gen !== state.gen) return; // a newer video, track or language took over
-    if (reply.error) return status(`Translation failed: ${reply.error}`);
-    reply.texts.forEach((tr, i) => lines[from + i].ai || setTranslation(lines[from + i], tr));
+    const reply = await ask({ type: 'translate', texts, target: lang, source: state.lang });
+    if (!jobs.valid(job, neededNow())) return; // a newer video, track or language took over
+    if (reply.error) return status(`Translation failed${langNote(lang)}: ${reply.error}`);
+    reply.texts.forEach((tr, i) => lines[from + i].ai?.[lang] || setTranslation(lines[from + i], lang, tr));
   }
 }
 
@@ -301,26 +561,26 @@ const AI_REST_MS = 30_000;
 
 // Sends an AI [message], resting 30 s while the service stays busy after its quick retries (Android's
 // AI_FAILURE_REST_MS), Google's lines showing meanwhile; null when a newer video, track or language took over.
-async function askAi(message, gen) {
+async function askAi(message, job) {
   for (;;) {
-    status('AI translating…');
+    status(`AI translating…${langNote(job.lang)}`);
     const reply = await ask(message);
-    if (gen !== state.gen) return null;
+    if (!jobs.valid(job, neededNow())) return null;
     if (!reply.busy) return reply;
     status(`AI is busy (${reply.error}). Showing Google; trying again in 30 s.`);
     await new Promise((r) => setTimeout(r, AI_REST_MS));
-    if (gen !== state.gen) return null;
+    if (!jobs.valid(job, neededNow())) return null;
   }
 }
 
 function aiStopped(reply, count) {
-  if (reply.noKey) status(`${count} lines · Google translation (AI has no key yet)`, { label: 'Set up AI', open: 'openGuide' });
+  if (reply.noKey) status(`${count} lines · Google translation (AI has no key yet)`, { label: 'Set up AI', open: 'openSettings', page: 'ai' });
   else status(`AI translation failed: ${reply.error}. Showing Google.`, { label: 'Help', open: 'openGuide' });
 }
 
 // The AI splits the track's timed words into sentences and translates them, a chunk at a time from the part being
 // played; each chunk's lines replace the ones in its time range.
-async function splitWithAi(gen, pieces) {
+async function splitWithAi(job, lang, pieces) {
   const words = DualSub.captionWords(pieces);
   const trackEnd = pieces.at(-1).end;
   const chunkEnd = (to) => (to < words.length ? words[to].time : Math.max(trackEnd, words.at(-1).time + 1));
@@ -331,19 +591,24 @@ async function splitWithAi(gen, pieces) {
     const start = words[from].time;
     const end = chunkEnd(to);
     const context = state.lines.filter((l) => l.end <= start).slice(-3).map((l) => l.text);
-    const reply = await askAi({ type: 'aiSegment', source: state.lang || 'en', target, words: words.slice(from, to).map((w) => w.text), context }, gen);
+    const reply = await askAi({ type: 'aiSegment', source: state.lang || 'en', target: lang, words: words.slice(from, to).map((w) => w.text), context }, job);
     if (!reply) return;
     if (reply.error || reply.noKey) return aiStopped(reply, state.lines.length);
     const fresh = DualSub.segmentLines(reply.sentences, words.slice(from, to), end);
+    fresh.forEach((l) => {
+      DualSub.setLineTranslation(l, lang, l.tr); // the AI's translation of the new sentence, in the language it was asked for
+      delete l.tr;
+      l.ai = { [lang]: true };
+    });
     state.lines = [...state.lines.filter((l) => !(l.start < end && l.end > start)), ...fresh].sort((a, b) => a.start - b.start);
     renderPanel();
     state.active = -1;
-    analyzeEnglish(fresh);
+    analyzeLines(state.lang, fresh);
   }
   status(`${state.lines.length} sentences · AI translation`);
 }
 
-async function translateWithAi(gen) {
+async function translateWithAi(job, lang) {
   const lines = state.lines;
   const texts = lines.map((l) => l.text);
   const ranges = DualSub.aiBatches(texts);
@@ -352,13 +617,13 @@ async function translateWithAi(gen) {
   const first = Math.max(0, ranges.findIndex(([, to]) => lines[to - 1].end > now));
   for (const [from, to] of [...ranges.slice(first), ...ranges.slice(0, first)]) {
     const context = texts.slice(Math.max(0, from - DualSub.AI_CONTEXT_SENTENCES), from);
-    const reply = await askAi({ type: 'aiTranslate', source: state.lang || 'en', target, sentences: texts.slice(from, to), context }, gen);
+    const reply = await askAi({ type: 'aiTranslate', source: state.lang || 'en', target: lang, sentences: texts.slice(from, to), context }, job);
     if (!reply) return;
     if (reply.error || reply.noKey) return aiStopped(reply, lines.length);
     reply.texts.forEach((tr, i) => {
       if (!tr) return; // Google keeps what the AI leaves out
-      lines[from + i].ai = true;
-      setTranslation(lines[from + i], tr);
+      (lines[from + i].ai ||= {})[lang] = true;
+      setTranslation(lines[from + i], lang, tr);
     });
   }
   status(`${lines.length} lines · AI translation`);
@@ -370,7 +635,75 @@ function closeCard() {
   picked = null;
 }
 
-async function openCard(anchor, token, line) {
+// The German sections of the card: the word's form, its job in the sentence, the verb's tables and the grammar points.
+function renderGermanHelp(help, grammar, info) {
+  const sections = [];
+  if (help.formLines.length) {
+    const form = el('div', 'dualsub-german-form');
+    help.formLines.forEach((line) => form.append(el('div', null, line)));
+    info.after(form);
+  }
+  if (help.role) {
+    const role = el('div', 'dualsub-german-role');
+    role.append(el('div', 'dualsub-section', help.role.heading), el('div', 'dualsub-german-title', help.role.title));
+    help.role.lines.forEach((line) => role.append(el('div', null, line)));
+    if (help.role.tentative) role.append(el('div', 'dualsub-note-text', help.role.tentative));
+    sections.push(role);
+  }
+  if (help.conjugation) sections.push(germanConjugation(help.conjugation));
+  const points = help.grammar.points;
+  const heading = help.grammar.own ? 'Grammar' : points.length ? 'Grammar in this sentence' : 'Grammar';
+  const list = el('div', 'dualsub-german-grammar');
+  list.append(el('div', 'dualsub-section', heading));
+  if (!points.length) list.append(el('div', 'dualsub-note-text', 'No grammar point found in this sentence.'));
+  for (const p of points) {
+    const item = el('div', 'dualsub-grammar-point');
+    const form = el('div', 'dualsub-grammar-form', p.form);
+    form.append(el('span', `dualsub-level dualsub-level-${p.level[0]}`, p.level));
+    item.append(form, el('div', null, p.text));
+    if (p.tentative) item.append(el('div', 'dualsub-note-text', DualSub.germanText('german_why_tentative')));
+    list.append(item);
+  }
+  sections.push(list);
+  grammar.replaceChildren(...sections);
+}
+
+// The verb's tables, closed at first (they are long); the buttons pick the tense, and the row this sentence uses is marked.
+function germanConjugation(model) {
+  const box = document.createElement('details');
+  box.className = 'dualsub-german-conj';
+  const summary = el('summary', null, `${model.heading} (${model.tables.length})`);
+  const tabs = el('div', 'dualsub-german-tabs');
+  const table = el('div', 'dualsub-german-table');
+  const show = (tense) => {
+    tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tense === tense)));
+    const current = model.tables.find((x) => x.tense === tense);
+    table.replaceChildren(
+      ...current.rows.map((row, i) => {
+        const marked = model.selectedTense === tense && model.selectedRow === i;
+        const line = el('div', `dualsub-german-row${marked ? ' dualsub-german-used' : ''}`);
+        if (marked) line.title = model.thisForm;
+        line.append(el('span', 'dualsub-german-pronoun', row.pronoun), el('span', null, row.forms.join(' / ')));
+        line.lang = 'de';
+        return line;
+      }),
+    );
+  };
+  for (const t of model.tables) {
+    const button = el('button', null, t.label);
+    button.dataset.tense = t.tense;
+    button.onclick = () => show(t.tense);
+    tabs.append(button);
+  }
+  box.append(summary, el('div', null, model.kind));
+  if (model.reflexive) box.append(el('div', 'dualsub-note-text', model.reflexive));
+  box.append(tabs, table);
+  if (model.ersatz) box.append(el('div', 'dualsub-note-text', model.ersatz));
+  show(model.first);
+  return box;
+}
+
+async function openCard(anchor, token, line, ctx = origCtx()) {
   const word = token.text;
   closeCard();
   const v = video();
@@ -383,7 +716,7 @@ async function openCard(anchor, token, line) {
   title.style.setProperty('--pos', posColor);
   const pronounce = el('button', 'dualsub-icon', '🔊');
   pronounce.title = 'Pronounce';
-  pronounce.onclick = () => speak(word);
+  pronounce.onclick = () => speak(word, ctx.lang);
   const close = el('button', 'dualsub-icon', '✕');
   close.title = 'Close (Esc)';
   close.onclick = closeCard;
@@ -392,7 +725,22 @@ async function openCard(anchor, token, line) {
   if (token.pos !== 'other') info.append(el('span', 'dualsub-pos-label', posLabel));
   const meaning = el('div', 'dualsub-meaning');
   const translation = el('div', 'dualsub-card-tr', '…');
-  meaning.append(el('span', 'dualsub-meaning-label', `Meaning (${target})`), translation);
+  meaning.append(el('span', 'dualsub-meaning-label', `Meaning (${ctx.into})`), translation);
+  title.lang = ctx.lang;
+  translation.lang = ctx.into;
+  // The Android rules: the main meaning is in ctx.into, and every other subtitle language that is on gets its own meaning; the sentence
+  // keeps Subtitle 1's translation and each other shown language's, so nothing of Subtitle 2 is lost.
+  const shown = neededNow();
+  const extras = DualSub.extraMeaningLanguages(ctx.lang, ctx.into, state.lang, shown, DualSub.targetCode);
+  const { sentenceTr, sentenceTranslations } = DualSub.savedSentenceTexts(line, target, shown, DualSub.lineTranslation);
+  // Further subtitle languages: one meaning block each, filled as the lookups arrive.
+  const extraBlocks = extras.map((lang) => {
+    const block = el('div', 'dualsub-meaning');
+    const text = el('div', 'dualsub-card-tr', '…');
+    text.lang = lang;
+    block.append(el('span', 'dualsub-meaning-label', `Meaning (${lang})`), text);
+    return { lang, block, text };
+  });
   const grammar = el('div', 'dualsub-card-grammar');
   const defs = el('div', 'dualsub-card-defs');
   const save = el('button', 'dualsub-save', 'Save to vocabulary');
@@ -406,7 +754,7 @@ async function openCard(anchor, token, line) {
   save.disabled = toAnki.disabled = true;
   const actions = el('div', 'dualsub-card-actions');
   actions.append(copy, toAnki);
-  card.append(top, info, meaning, grammar, el('div', 'dualsub-section', 'Dictionary'), defs, save, actions, note);
+  card.append(top, info, meaning, ...extraBlocks.map((x) => x.block), grammar, el('div', 'dualsub-section', 'Dictionary'), defs, save, actions, note);
   // In fullscreen only the player's subtree is drawn.
   (document.fullscreenElement || document.body).appendChild(card);
 
@@ -419,13 +767,15 @@ async function openCard(anchor, token, line) {
   card.style.maxHeight = `min(60vh, ${above ? box.top - 16 : innerHeight - box.bottom - 16}px)`;
 
   const entry = {
-    word, pos: token.pos, translation: '', meanings: [], sentence: line.text, sentenceTr: line.tr || '',
-    lang: state.lang, target, videoId: state.videoId, title: document.title.replace(/ - YouTube$/, ''), time: line.start, end: line.end,
+    word, pos: token.pos, translation: '', meanings: [], sentence: line.text, sentenceTr,
+    lang: ctx.lang, target: ctx.into, videoId: state.videoId, title: effectiveTitle(), time: line.start, end: line.end,
+    translated: DualSub.targetCode(ctx.lang) !== DualSub.targetCode(state.lang), meaningTexts: {},
+    ...(Object.keys(sentenceTranslations).length && { sentenceTranslations }),
   };
   // English: dictionary form (went → go), IPA, CEFR-J level and the grammar points of this word in its sentence,
   // from the tagged line (Android's word card for English). When the word itself is part of no point, the points of
   // the whole sentence are listed, so the card always says what grammar the sentence uses.
-  if (/^en\b/.test(state.lang) && token.start != null) {
+  if (/^en\b/.test(ctx.lang) && token.start != null) {
     grammar.replaceChildren(el('div', 'dualsub-section', 'Grammar'), el('div', 'dualsub-note-text', 'Reading the sentence…'));
     (line.en ? Promise.resolve({ lines: [line.en] }) : ask({ type: 'englishLines', texts: [line.text] })).then((reply) => {
       if (card !== current) return;
@@ -455,18 +805,39 @@ async function openCard(anchor, token, line) {
       );
     });
   }
+  if (learnerBase(ctx.lang) === 'de' && token.start != null) {
+    // German: dictionary form, case, tense, the word's role, the verb's tables and the grammar points, all worked out in the browser from
+    // the bundled model and word lists (no request leaves for it), as on Android.
+    grammar.replaceChildren(el('div', 'dualsub-section', 'Grammar'), el('div', 'dualsub-note-text', 'Reading the sentence…'));
+    ask({ type: 'germanWord', text: slotText(line, ctx.lang), start: token.start, end: token.end }).then((help) => {
+      if (card !== current) return;
+      if (help.error || !help.grammar) return grammar.replaceChildren(el('div', 'dualsub-section', 'Grammar'), el('div', 'dualsub-note-text', `German help is not available: ${help.error || 'no reply'}`));
+      renderGermanHelp(help, grammar, info);
+      if (help.base && help.base !== word.toLowerCase()) entry.base = help.base;
+      entry.grammar = help.grammar.own ? help.grammar.points.map(({ form, level, text }) => ({ form, level, text })) : [];
+    });
+  }
   defs.textContent = 'Looking up…';
   // The translation shows as soon as it arrives; the dictionary is usually much slower.
-  const translated = lookup('translate', word).then((tr) => {
+  const translated = lookup('translate', word, ctx).then((tr) => {
     if (card !== current) return;
     entry.translation = tr.texts ? tr.texts[0] : '';
     translation.textContent = entry.translation || `Translation failed: ${tr.error}`;
   });
-  const dict = await lookup('define', word);
+  const extraLookups = extraBlocks.map(({ lang, text }) =>
+    lookup('translate', word, { lang: ctx.lang, into: lang }).then((reply) => {
+      if (card !== current) return;
+      const real = DualSub.realMeaning(reply);
+      if (real) entry.meaningTexts[lang] = real; // only real text is saved, never an error or a placeholder
+      text.textContent = real || `Translation failed: ${reply.error || 'no text'}`;
+    }),
+  );
+  const dict = await lookup('define', word, ctx);
   await translated;
+  await Promise.all(extraLookups);
   if (card !== current) return;
   defs.replaceChildren();
-  entry.meanings = dict.entries ? DualSub.meanings(dict.entries, state.lang, htmlText) : [];
+  entry.meanings = dict.entries ? DualSub.meanings(dict.entries, ctx.lang, htmlText) : [];
   for (const m of entry.meanings) {
     defs.append(el('div', 'dualsub-card-pos', m.pos));
     const list = el('ol');
@@ -474,7 +845,9 @@ async function openCard(anchor, token, line) {
     defs.append(list);
   }
   if (!entry.meanings.length) defs.textContent = dict.error ? `Dictionary failed: ${dict.error}` : 'No dictionary entry.';
-  save.disabled = toAnki.disabled = false;
+  // A word is saved with its real meaning only: when the translation failed there is nothing to save yet.
+  save.disabled = toAnki.disabled = !entry.translation;
+  if (!entry.translation) note.textContent = 'There is no meaning to save: the translation failed. Close the card and tap the word again.';
 
   save.onclick = async () => {
     await DualSub.saveWord(entry);
@@ -492,7 +865,7 @@ async function openCard(anchor, token, line) {
     toAnki.disabled = true;
     note.textContent = 'Sending…';
     const reply = await ask({ type: 'anki', card: entry });
-    note.textContent = reply.error ? `Anki: ${reply.error}` : 'Added to the DualSub deck.';
+    note.textContent = reply.error ? `Anki: ${reply.error}` : reply.sent ? `Added to Anki (${reply.noteType}, deck ${reply.deck}).` : 'Already in Anki, so it was not added again.';
     toAnki.disabled = !reply.error;
   };
 }
@@ -514,6 +887,7 @@ function tick() {
   if (id !== state.videoId) reset(id);
   if (!id) return;
   mount();
+  refreshTitle();
   // During an ad the page's video is the ad: no subtitle for its time, and the wait for captions starts after it.
   if (document.querySelector('#movie_player.ad-showing')) {
     if (overlay) overlay.replaceChildren();
@@ -542,8 +916,118 @@ function tick() {
   const v = video();
   const active = v ? DualSub.activeLine(state.lines, v.currentTime) : -1;
   if (active !== state.active) showLine(active);
+  syncPlayButtons(v);
   if (v) highlightSpoken(v.currentTime); // after a redraw too, so the new line's spoken word shows at once
 }
+
+// A gear in the corner of the subtitles, for the languages and appearance settings.
+function overlayGear() {
+  const gear = el('button', 'dualsub-gear', '⚙');
+  gear.title = 'Languages and appearance';
+  gear.onclick = (event) => {
+    event.stopPropagation();
+    ask({ type: 'openSettings', page: 'languages' });
+  };
+  return gear;
+}
+
+// ---- The subtitle box over the video: hide and restore, drag, reset ----
+const overlayMode = () => (document.fullscreenElement ? 'fullscreen' : 'normal');
+
+function saveOverlay(next) {
+  overlaySettings = next;
+  applyOverlay();
+  chrome.storage.sync.set({ overlay: next });
+}
+
+// Shows or hides the box (a small CC button brings it back) and puts it where the person left it in this mode.
+function applyOverlay() {
+  if (!overlay) return;
+  overlay.classList.toggle('dualsub-overlay-hidden', overlaySettings.hidden);
+  if (!ccButton) {
+    ccButton = el('button', 'dualsub-cc', 'CC');
+    ccButton.title = 'Show subtitles';
+    ccButton.setAttribute('aria-label', 'Show TripleSub Replay subtitles');
+    ccButton.onclick = (event) => {
+      event.stopPropagation();
+      saveOverlay(DualSub.withOverlayHidden(overlaySettings, false));
+    };
+  }
+  const player = overlay.parentElement;
+  if (overlaySettings.hidden && player && !player.contains(ccButton)) player.appendChild(ccButton);
+  if (!overlaySettings.hidden) ccButton.remove();
+  placeOverlay();
+}
+
+function placeOverlay() {
+  if (!overlay || !overlay.parentElement || !overlay.firstChild) return;
+  const parent = overlay.parentElement;
+  const position = overlaySettings.positions[overlayMode()];
+  overlay.classList.toggle('dualsub-placed', !!position);
+  const spot = position && DualSub.overlayPlacement(position, { w: overlay.offsetWidth, h: overlay.offsetHeight }, { w: parent.clientWidth, h: parent.clientHeight });
+  overlay.style.left = spot ? `${spot.left}px` : '';
+  overlay.style.top = spot ? `${spot.top}px` : '';
+}
+document.addEventListener('fullscreenchange', () => setTimeout(placeOverlay, 50)); // the player has its new size a moment later
+window.addEventListener('resize', placeOverlay);
+
+// Dragging with the mouse from the box itself; a press on a word, a button or a link is theirs, and a short press is a click.
+function enableDrag(box) {
+  let justDragged = false;
+  box.addEventListener('click', (event) => {
+    if (!justDragged) return;
+    justDragged = false;
+    event.stopImmediatePropagation(); // a click that ends a drag does nothing
+    event.preventDefault();
+  }, true);
+  box.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || event.target.closest('.dualsub-word, button, a')) return;
+    const parent = box.parentElement;
+    const rect = box.getBoundingClientRect();
+    const origin = parent.getBoundingClientRect();
+    const start = { x: event.clientX, y: event.clientY, left: rect.left - origin.left, top: rect.top - origin.top };
+    let moved = null;
+    const move = (e) => {
+      const dx = e.clientX - start.x;
+      const dy = e.clientY - start.y;
+      if (!moved && !DualSub.isDrag(dx, dy)) return;
+      if (!moved) box.classList.add('dualsub-dragging');
+      moved = DualSub.overlayPositionFrom(start.left + dx, start.top + dy, { w: box.offsetWidth, h: box.offsetHeight }, { w: parent.clientWidth, h: parent.clientHeight });
+      overlaySettings = DualSub.withOverlayPosition(overlaySettings, overlayMode(), moved);
+      placeOverlay();
+    };
+    const end = () => {
+      document.removeEventListener('pointermove', move, true);
+      document.removeEventListener('pointerup', end, true);
+      document.removeEventListener('pointercancel', end, true);
+      box.classList.remove('dualsub-dragging');
+      if (!moved) return;
+      justDragged = true;
+      setTimeout(() => (justDragged = false), 0);
+      chrome.storage.sync.set({ overlay: overlaySettings }); // saved once, when the box is dropped
+    };
+    // On the document, not the box: the pointer leaves a small box on the first quick move.
+    document.addEventListener('pointermove', move, true);
+    document.addEventListener('pointerup', end, true);
+    document.addEventListener('pointercancel', end, true);
+  });
+}
+
+function overlayButton(cls, text, title, action) {
+  const button = el('button', `dualsub-gear ${cls}`, text);
+  button.title = title;
+  button.setAttribute('aria-label', title);
+  button.onclick = (event) => {
+    event.stopPropagation();
+    action();
+  };
+  return button;
+}
+const overlayTools = () => [
+  overlayButton('dualsub-reset', '⤺', 'Reset subtitle position', () => saveOverlay(DualSub.withOverlayPosition(overlaySettings, overlayMode(), null))),
+  overlayButton('dualsub-hide', '✕', 'Hide subtitles (the CC button brings them back)', () => saveOverlay(DualSub.withOverlayHidden(overlaySettings, true))),
+  overlayGear(),
+];
 
 function showLine(active) {
   const previous = panel && panel.querySelector('.dualsub-active');
@@ -551,7 +1035,8 @@ function showLine(active) {
   state.active = active;
   const line = state.lines[active];
   if (line) prefetchWords(line);
-  overlay.replaceChildren(...(line ? [original(line), el('div', 'dualsub-tr', line.tr || '')] : []));
+  overlay.replaceChildren(...(line ? [...slotsOf(line), ...overlayTools()] : []));
+  placeOverlay();
   const row = state.rows[active];
   if (row) {
     row.classList.add('dualsub-active');

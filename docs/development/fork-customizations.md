@@ -111,6 +111,12 @@ Ownership: **Fork** = file exists only here. **Shared** = upstream file with for
 - Fork files: `data/ForkSettingSpecs.kt` (`FORK_SETTING_SPECS`); the one hook is `+ FORK_SETTING_SPECS` at the end of `SETTING_SPECS` in `data/SettingsTransfer.kt`.
 - Invariants: a new fork setting is added to `FORK_SETTING_SPECS`, not to upstream's map; anything that uses an API key or a session stays out of SHARE; `BackupSharingTest` fails for a key left out.
 
+## FC-11 Chrome extension (`browser-extension/`)
+
+Three subtitle slots with per-slot appearance, Settings pages with shared navigation, bundled Vazirmatn font and the TripleSub Replay name
+(`data/slots.js`, `data/nav.js`, `ui/options.*`, `ui/nav.*`, `fonts/`). Preserve on upstream sync: storage keys, the `DualSub` namespace,
+upstream credits, and `slotsForStorage` mirroring `target`; the `DualSub.androidWord` mapping and Android ids of saved words; the German ports (`data/german*.js`) and their Android golden fixtures (`test/fixtures/german`); the overlay and per-surface sizes (`data/overlay.js`, `slots.panelSize`). Spec: `docs/specs/2026-11-30-chrome-extension-triplesub.md`.
+
 ## Hotspots by remaining fork churn against `main` (Shared files)
 
 Measured 2026-10-30 after Stage 4, working tree vs `main` (`git diff --numstat main`, insertions/deletions): `ui/AppViewModel.kt` +297/-92, `ui/AiAssistantSettings.kt` +155/-44, `ui/SubtitleSettingsDialog.kt` +160/-67, `ui/DualSubApp.kt` +86/-103, `translation/AiSubtitleTranslator.kt` +202/-3, `assistant/AiAssistantController.kt` +134/-31, `ui/SavedWordsScreen.kt` +86/-20. Earlier figures in this file and the spec were insertions plus deletions or pre-stage values.

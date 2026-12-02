@@ -33,6 +33,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
 .rating.good { background: #81c784; }
 .rating.easy { background: #4fc3f7; }
 .done, #empty { color: var(--muted); text-align: center; }
+#source-search { max-width: 160px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; font: inherit; }
 #video { max-width: 260px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; font: inherit; }
 .transfer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .transfer button { padding: 6px 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }

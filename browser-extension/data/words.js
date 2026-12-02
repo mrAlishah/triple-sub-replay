@@ -1,6 +1,6 @@
 // Words of a caption line: splitting, part of speech and dictionary meanings.
 // Port of the Android app's data/LanguageAwareTokenizer.kt fallback rules (word lists and suffixes);
-// its OpenNLP, Kuromoji and jieba analyzers are not ported (see docs/project/browser-extension.md).
+// English and German are tagged in context in data/english*.js and data/german*.js; Kuromoji and jieba are not ported (see docs/project/browser-extension.md).
 
 // Label and color of each part of speech, as Android's PartOfSpeech. Colors are made for dark backgrounds.
 const PARTS_OF_SPEECH = {
@@ -63,8 +63,27 @@ function partOfSpeech(word, lang) {
   return 'other';
 }
 
-// Splits a line into [{text, word, pos}] with the browser's own word breaker (also handles Japanese and Chinese).
+// German is cut where the tagger cuts it (and where the Android app's spaced-language tokenizer does): hyphen and apostrophe words stay one
+// word (E-Mail, Geht's), so every word has exactly one tag.
+const SPACED_TOKEN = /([\p{L}\p{M}\p{N}_]+(?:['’-]+[\p{L}\p{M}\p{N}_]+)*)|[^\s\p{L}\p{M}\p{N}_]/gu;
+
+function spacedTokens(text, lang) {
+  const out = [];
+  let at = 0;
+  for (const m of text.matchAll(SPACED_TOKEN)) {
+    if (m.index > at) out.push({ text: text.slice(at, m.index), word: false, pos: null });
+    const word = m[1] != null;
+    out.push({ text: m[0], word, pos: word ? partOfSpeech(m[0], lang) : null });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), word: false, pos: null });
+  return out;
+}
+
+// Splits a line into [{text, word, pos}] with the browser's own word breaker (also handles Japanese and Chinese), or the tagger's
+// boundaries for German.
 function tokens(text, lang) {
+  if ((lang || '').split('-')[0].toLowerCase() === 'de') return spacedTokens(text, lang);
   let segmenter;
   try {
     segmenter = new Intl.Segmenter(lang || undefined, { granularity: 'word' });

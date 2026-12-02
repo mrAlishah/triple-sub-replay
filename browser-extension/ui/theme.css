@@ -11,6 +11,16 @@
   --mint: #75e7c1;
   color-scheme: dark;
 }
+@font-face {
+  font-family: 'DualSub Vazirmatn';
+  src: url('../fonts/Vazirmatn-wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+/* Persian text on our pages (saved words, Practice, the settings preview): Vazirmatn, Tahoma when the person asked for it. */
+:lang(fa) { font-family: var(--ds-font-fa, 'DualSub Vazirmatn', Tahoma, sans-serif); line-height: 1.8; font-kerning: normal; text-rendering: optimizeLegibility; }
+/* Each Persian block takes its direction from its own first letter; inline spans stay plain so they never split a line's word order. */
+:is(div, p, li, td):lang(fa) { unicode-bidi: plaintext; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 Roboto, system-ui, sans-serif; }
 a { color: var(--accent); }
 input, select, textarea { box-sizing: border-box; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TripleSub Replay · Settings</title>
+<link rel="icon" href="../icons/icon32.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="options.css">
+<main>
+  <section id="section-settings" data-section="settings" aria-labelledby="h-settings">
+    <h1 id="h-settings">Settings</h1>
+    <p class="lead">TripleSub Replay shows the original subtitle and up to two translations under YouTube videos.</p>
+    <label for="translator">Translate subtitles with</label>
+    <select id="translator">
+      <option value="google">Google</option>
+      <option value="ai">AI translation (best quality)</option>
+    </select>
+    <p class="hint">AI translation uses your own key: set it up in <a href="#ai">AI connection</a>.</p>
+    <h2>Anki</h2>
+    <label for="anki-deck">Deck for Send to Anki</label>
+    <input id="anki-deck" spellcheck="false" placeholder="DualSub Replay">
+    <p class="hint">Used while a deck of this name exists in Anki; otherwise the DualSub Replay deck is made. Cards use the TripleSub Replay v5 note type, made once if missing; your other decks and note types are never changed. Needs Anki open with AnkiConnect.</p>
+    <h2>Your subtitles</h2>
+    <ul id="overview" class="overview"></ul>
+    <p><a href="#languages" class="button">Languages and appearance</a></p>
+  </section>
+
+  <section id="section-languages" data-section="languages" aria-labelledby="h-languages" hidden>
+    <h1 id="h-languages">Languages</h1>
+    <p class="lead">Three subtitle lines, each with its own language, direction, alignment and size. Subtitle 1 and Subtitle 2 are both translated from the original. Changes apply at once.</p>
+    <div id="slots"></div>
+  </section>
+
+  <section id="section-appearance" data-section="appearance" aria-labelledby="h-appearance" hidden>
+    <h1 id="h-appearance">Appearance</h1>
+    <h2>Persian font</h2>
+    <label for="persian-font">Font for Persian text</label>
+    <select id="persian-font">
+      <option value="vazirmatn">Vazirmatn (built in)</option>
+      <option value="tahoma">Tahoma (the one installed on this computer)</option>
+      <option value="system">System default</option>
+    </select>
+    <p class="hint">Used for Persian text in the subtitles, the transcript, the word card, saved words and Practice, never for YouTube's own text. Vazirmatn is bundled with the extension. Tahoma is not: if this computer has none, Vazirmatn is used.</p>
+    <div class="sample" lang="fa" dir="rtl" id="sample">این یک نمونهٔ زیرنویس است: «سلام، حال شما چطور است؟» ۱۲۳ — YouTube 2026.</div>
+    <h2>Subtitles over the video</h2>
+    <label class="check"><input type="checkbox" id="overlay-shown"> Show the subtitle box over the video</label>
+    <p class="hint">Drag the box with the mouse to move it; normal mode and fullscreen remember their own place. When hidden, a small CC button on the video brings it back. The transcript beside the video is not affected.</p>
+    <p><button class="secondary" id="reset-position">Reset overlay position</button></p>
+    <h2>Font size: video overlay</h2>
+    <p class="hint">Also used in fullscreen.</p>
+    <div id="sizes-overlay" class="sizes"></div>
+    <p><button class="secondary" id="reset-sizes-overlay">Reset overlay font sizes</button></p>
+    <h2>Font size: transcript panel</h2>
+    <div id="sizes-panel" class="sizes"></div>
+    <p><button class="secondary" id="reset-sizes-panel">Reset transcript font sizes</button></p>
+    <h2>Per-line appearance</h2>
+    <p>Direction and alignment are set for each line in <a href="#languages">Languages</a>.</p>
+    <p><button class="secondary" id="reset-look">Reset direction, alignment, sizes and order</button></p>
+    <p id="reset-note" class="hint" role="status"></p>
+  </section>
+
+  <section id="section-ai" data-section="ai" aria-labelledby="h-ai" hidden>
+    <h1 id="h-ai">AI connection</h1>
+    <p class="lead">AI translation reads the sentences around each line, so it follows the speaker. It uses your own key; it is never synced and goes only to the service you pick.</p>
+    <label for="service">AI service</label>
+    <select id="service"></select>
+    <label for="key">API key · <a id="get-key" target="_blank" rel="noopener">Get a key</a> · <a href="guide.html#ai">How?</a></label>
+    <input id="key" type="password" autocomplete="off" spellcheck="false">
+    <label for="model">Model</label>
+    <input id="model" spellcheck="false">
+    <p class="hint" id="key-note"></p>
+    <h2>ChatGPT Subscription</h2>
+    <p class="hint">Not available in the browser yet. OpenAI's sign-in for open-source apps needs a small local listener that a Chrome extension cannot open. See the <a href="guide.html#chatgpt">guide</a> for the details and the options.</p>
+  </section>
+</main>
+<script src="../data/languages.js"></script>
+<script src="../data/language-codes.js"></script>
+<script src="../data/slots.js"></script>
+<script src="../data/overlay.js"></script>
+<script src="../data/nav.js"></script>
+<script src="../translation/ai.js"></script>
+<script src="nav.js"></script>
+<script src="options.js"></script>
+</html>

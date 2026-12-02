@@ -10,19 +10,21 @@ const el = (tag, cls, text) => {
 };
 let words = [];
 let revealed = false;
-let videoFilter = ''; // a video id, or '' for all videos (Android's "Video: All videos")
+let sourceFilter = null; // a source key (data/vocabulary.js sourceKeyOf), or null for All sources, as on Android
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const intervalLabel = (ms) =>
   ms < DualSub.DAY_MS ? '10 min' : ms < 30 * DualSub.DAY_MS ? `${Math.round(ms / DualSub.DAY_MS)} d` : ms < 365 * DualSub.DAY_MS ? `${Math.round(ms / 30 / DualSub.DAY_MS)} mo` : `${(ms / 365 / DualSub.DAY_MS).toFixed(1)} y`;
-const inVideo = (w) => !videoFilter || w.videoId === videoFilter;
+const inVideo = (w) => DualSub.sourceMatches(w, sourceFilter);
 const due = () => words.filter((w) => inVideo(w) && w.dueAt <= Date.now()).sort((a, b) => a.dueAt - b.dueAt);
 
 function head(w) {
   const node = el('div', 'head');
   const [label, color] = DualSub.PARTS_OF_SPEECH[w.pos] || DualSub.PARTS_OF_SPEECH.other;
   node.style.setProperty('--pos', color);
-  node.append(el('span', 'word', w.word));
+  const text = el('span', 'word', w.word);
+  if (w.lang) text.lang = w.lang;
+  node.append(text);
   if (w.pos !== 'other') node.append(el('span', 'tag', label));
   if (w.level) node.append(el('span', `level level-${w.level[0]}`, w.level));
   const extra = [w.ipa && `/${w.ipa}/`, w.base && w.base !== w.word.toLowerCase() && `→ ${w.base}`].filter(Boolean).join('  ');
@@ -33,6 +35,7 @@ function head(w) {
 // The sentence with the saved word marked.
 function sentence(w) {
   const node = el('p', 'sentence');
+  if (w.lang) node.lang = w.lang;
   const at = w.sentence.indexOf(w.word);
   if (at < 0) node.textContent = w.sentence;
   else node.append(w.sentence.slice(0, at), el('mark', null, w.word), w.sentence.slice(at + w.word.length));
@@ -40,6 +43,7 @@ function sentence(w) {
 }
 
 function source(w) {
+  if (!w.videoId) return el('span', 'source', w.title || 'Unknown source'); // an older or imported word: no video to open
   const link = el('a', 'source', `▶ ${w.title || 'YouTube'} · ${clock(w.time)}`);
   link.href = `https://www.youtube.com/watch?v=${encodeURIComponent(w.videoId)}&t=${Math.floor(w.time)}s`;
   link.target = '_blank';
@@ -58,9 +62,31 @@ function meaningList(w) {
   return node;
 }
 
+// A saved translation is in the word's target language.
+function inTarget(w, node) {
+  if (w.target) node.lang = w.target;
+  return node;
+}
+
+// One line per language of a map {language: text}, each tagged so its font and direction fit.
+function languageLines(map, cls) {
+  return Object.entries(map || {}).map(([lang, text]) => {
+    const node = el('p', cls, text);
+    node.lang = lang;
+    return node;
+  });
+}
+
+// Every field the Android app keeps, in its order: the word, Subtitle 1's and the other meanings, the reading, the sentence with its
+// translations, the notes, the source.
+const allText = (w) =>
+  [w.word, w.reading, w.translation, ...Object.values(w.meaningTexts || {}), w.sentence, w.sentenceTr, ...Object.values(w.sentenceTranslations || {}), w.notes, w.title, w.deck].filter(Boolean).join('\n').toLowerCase();
+
+const readingNode = (w) => (w.reading ? [el('div', 'word-info', w.reading)] : []);
+
 function renderList() {
   const query = $('search').value.trim().toLowerCase();
-  const shown = words.filter((w) => inVideo(w) && (!query || [w.word, w.translation, w.sentence, w.sentenceTr, w.notes].join('\n').toLowerCase().includes(query)));
+  const shown = words.filter((w) => inVideo(w) && (!query || allText(w).includes(query)));
   $('empty').hidden = words.length > 0;
   $('words').replaceChildren(
     ...shown.map((w) => {
@@ -77,7 +103,7 @@ function renderList() {
       notes.value = w.notes || '';
       notes.maxLength = 5000;
       notes.onchange = () => DualSub.updateWord(w.id, { notes: notes.value });
-      item.append(remove, head(w), el('div', 'translation', w.translation), sentence(w), el('p', 'sentence-tr', w.sentenceTr), notes, foot);
+      item.append(remove, head(w), ...readingNode(w), inTarget(w, el('div', 'translation', w.translation)), ...languageLines(w.meaningTexts, 'translation'), sentence(w), inTarget(w, el('p', 'sentence-tr', w.sentenceTr)), ...languageLines(w.sentenceTranslations, 'sentence-tr'), notes, foot);
       return item;
     }),
   );
@@ -114,20 +140,28 @@ function renderPractice() {
     button.onclick = () => rate(w, rating);
     ratings.append(button);
   });
-  box.replaceChildren(...front, el('div', 'translation', w.translation), meaningList(w), el('p', 'sentence-tr', w.sentenceTr), ...(w.notes ? [el('p', 'notes-text', w.notes)] : []), source(w), ratings);
+  box.replaceChildren(...front, ...readingNode(w), inTarget(w, el('div', 'translation', w.translation)), ...languageLines(w.meaningTexts, 'translation'), meaningList(w), inTarget(w, el('p', 'sentence-tr', w.sentenceTr)), ...languageLines(w.sentenceTranslations, 'sentence-tr'), ...(w.notes ? [el('p', 'notes-text', w.notes)] : []), source(w), ratings);
 }
 
-function renderVideos() {
-  const videos = new Map();
-  for (const w of words) if (w.videoId && !videos.has(w.videoId)) videos.set(w.videoId, w.title || w.videoId);
-  if (videoFilter && !videos.has(videoFilter)) videoFilter = '';
-  $('video').replaceChildren(new Option('All videos', ''), ...[...videos].map(([id, title]) => new Option(title, id)));
-  $('video').value = videoFilter;
+// The source picker: All sources, then each video (or title) with its word count; two videos with one title are told apart by their id.
+// A search box appears once there are many sources, as on Android.
+const ALL = 'all';
+function renderSources() {
+  const all = DualSub.sourceOptionsOf(words);
+  if (sourceFilter != null && !all.some((o) => o.key === sourceFilter)) sourceFilter = null;
+  $('source-search').hidden = all.length < 8;
+  const found = DualSub.filterSourceOptions(all, $('source-search').value);
+  const label = (o) => `${o.title ? o.title + (o.sharesTitle && o.videoId ? ` · ${o.videoId}` : '') : o.videoId || 'Unknown source'} (${o.count})`;
+  const options = found.map((o) => Object.assign(new Option(label(o), o.key || '-'), { title: o.title || '' }));
+  if (sourceFilter != null && !found.some((o) => o.key === sourceFilter)) options.push(new Option(label(all.find((o) => o.key === sourceFilter)), sourceFilter || '-'));
+  $('video').replaceChildren(new Option('All sources', ALL), ...options);
+  $('video').value = sourceFilter == null ? ALL : sourceFilter || '-';
 }
 
 async function load() {
+  await DualSub.applyVideoTitles(); // titles typed for a video win, also for words imported or saved another way
   words = await DualSub.savedWords();
-  renderVideos();
+  renderSources();
   $('count').textContent = words.filter(inVideo).length;
   $('due').textContent = due().length;
   renderList();
@@ -144,8 +178,10 @@ function show(practice) {
 $('tab-list').onclick = () => show(false);
 $('tab-practice').onclick = () => show(true);
 $('search').oninput = renderList;
+$('source-search').oninput = renderSources;
 $('video').onchange = () => {
-  videoFilter = $('video').value;
+  const value = $('video').value;
+  sourceFilter = value === ALL ? null : value === '-' ? '' : value;
   revealed = false;
   load();
 };
@@ -168,11 +204,27 @@ $('import-file').onchange = async () => {
   if (!file) return;
   try {
     if (file.size > 8 * 1024 * 1024) throw new Error('Import is larger than 8 MiB.');
-    const result = await DualSub.importBackup(await file.text(), DualSub.partOfSpeech);
+    const { slots, target } = await chrome.storage.sync.get({ slots: null, target: '' });
+    const subtitle1 = DualSub.normalizeSlots(slots, target).slots.second.lang || DualSub.defaultTarget(chrome.i18n.getUILanguage());
+    // A tab file with no language columns takes English as the word's language and Subtitle 1's language as the meaning's.
+    const result = await DualSub.importBackup(await file.text(), DualSub.partOfSpeech, { wordLanguage: 'en', meaningLanguage: DualSub.targetCode(subtitle1) });
     $('transfer-note').textContent = `Imported ${result.added} words. ${result.duplicates} already saved, kept as they were. ${result.invalid} invalid, skipped.`;
   } catch (error) {
     $('transfer-note').textContent = `Import failed: ${error.message}`;
   }
+};
+// Send the words shown to Anki (through the extension's background, which talks to AnkiConnect at 127.0.0.1:8765).
+$('send-anki').onclick = async () => {
+  const shown = words.filter((w) => inVideo(w) && w.translation);
+  $('send-anki').disabled = true;
+  $('transfer-note').textContent = 'Sending…';
+  try {
+    const reply = await chrome.runtime.sendMessage({ type: 'anki', cards: shown });
+    $('transfer-note').textContent = reply.error ? `Anki: ${reply.error}` : `Anki: ${reply.sent} added, ${reply.skipped} already there or sent before (${reply.noteType}, deck ${reply.deck || 'unchanged'}).`;
+  } catch (error) {
+    $('transfer-note').textContent = `Anki: ${error.message}`;
+  }
+  $('send-anki').disabled = false;
 };
 // Space shows the answer, 1–4 rate it.
 document.addEventListener('keydown', (e) => {
@@ -187,4 +239,5 @@ document.addEventListener('keydown', (e) => {
 });
 chrome.storage.onChanged.addListener((change, area) => area === 'local' && change.words && load()); // also words saved in a YouTube tab
 if (location.hash === '#practice') show(true);
+window.addEventListener('hashchange', () => show(location.hash === '#practice'));
 load();

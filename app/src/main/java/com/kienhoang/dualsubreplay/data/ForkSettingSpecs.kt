@@ -26,6 +26,8 @@ internal val FORK_SETTING_SPECS: Map<String, SettingSpec> =
         "fullscreen_font_scale" to spec(SettingScope.SHARE, SettingType.FLOAT),
         // The box on the video is hidden (its CC bubble brings it back); per tab.
         "overlay_hidden" to spec(SettingScope.SHARE, SettingType.BOOLEAN),
+        // Split Screen Cinema or the standard layout beside the transcript; per tab.
+        "screen_layout_mode" to spec(SettingScope.SHARE, SettingType.STRING),
         "subtitle_alignment" to spec(SettingScope.SHARE, SettingType.STRING),
         "show_translation_source" to spec(SettingScope.SHARE, SettingType.BOOLEAN),
     ) +

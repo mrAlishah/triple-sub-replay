@@ -149,6 +149,12 @@ internal enum class SearchableSetting(
         "landscape_split_switch",
         setOf("landscape_split_enabled"),
     ),
+    SCREEN_LAYOUT(
+        R.string.screen_layout_title,
+        MoreSettingsSection.LAYOUT,
+        "screen_layout",
+        setOf(SCREEN_LAYOUT_PREFERENCE),
+    ),
     TRANSLATOR(
         R.string.settings_translator_title,
         MoreSettingsSection.TRANSLATION,

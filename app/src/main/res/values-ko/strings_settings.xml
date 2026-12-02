@@ -211,4 +211,10 @@
     <string name="listening_practice_title">듣기 연습</string>
     <string name="listening_show_line">이 줄 보기</string>
     <string name="listening_hide_line">이 줄 숨기기</string>
+    <string name="screen_layout_title">가로 동영상 레이아웃</string>
+    <string name="screen_layout_standard">표준</string>
+    <string name="screen_layout_cinema">분할 화면 시네마</string>
+    <string name="screen_layout_description">분할 화면 시네마는 동영상을 왼쪽 전체로 키우고 대본을 옆에 둡니다. 가로 분할 보기와 그 구분선을 사용하며, 전체 화면과는 별개입니다.</string>
+    <string name="screen_layout_enter">분할 화면 시네마 켜기</string>
+    <string name="screen_layout_exit">표준 레이아웃으로 돌아가기</string>
 </resources>

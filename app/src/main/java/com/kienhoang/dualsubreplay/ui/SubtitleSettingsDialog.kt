@@ -1014,6 +1014,7 @@ internal fun SubtitleSettingsDialog(
                     onCheckedChange = onLandscapeSplitChange,
                     testTag = "landscape_split_switch",
                 )
+                ScreenLayoutSetting()
                 SettingsHint(
                     stringResource(R.string.settings_hide_transcript_hint),
                 )

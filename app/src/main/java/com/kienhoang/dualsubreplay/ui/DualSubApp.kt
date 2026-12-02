@@ -499,6 +499,7 @@ private fun DualSubExperience(
                 hasActiveVideo = state.activeVideoId != null,
                 orientation = configuration.orientation,
             )
+    PublishCinemaState(sideBySide)
     val contentInsets =
         if (configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
             WindowInsets(0, 0, 0, 0)
@@ -542,6 +543,7 @@ private fun DualSubExperience(
                 Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.Top) {
                     Box(Modifier.clearOfCornerCutout(start = true, TOP_BAR_BUTTON_WIDTH, TOP_BAR_BUTTON_HEIGHT)) { menuButton() }
                     Spacer(Modifier.weight(1f))
+                    CinemaToggleButton(visible = sideBySide)
                     // Translation problems show here instead of interrupting the video: in the
                     // assistant panel when the assistant is on, otherwise in their own icon.
                     val tryGoogleAgain = LocalTranslationEngineActions.current?.tryGoogleAgain ?: {}

@@ -92,7 +92,13 @@ internal fun storedSlotRtl(preferences: SharedPreferences): SlotRtl {
 }
 
 internal val TRIPLE_SETTING_KEYS =
-    listOf(TRIPLE_SUBTITLES_PREFERENCE, THIRD_LANGUAGE_PREFERENCE, FULLSCREEN_FONT_SCALE_PREFERENCE, OVERLAY_HIDDEN_PREFERENCE) +
+    listOf(
+        TRIPLE_SUBTITLES_PREFERENCE,
+        THIRD_LANGUAGE_PREFERENCE,
+        FULLSCREEN_FONT_SCALE_PREFERENCE,
+        OVERLAY_HIDDEN_PREFERENCE,
+        SCREEN_LAYOUT_PREFERENCE,
+    ) +
         SubtitleSlot.entries.map { it.rtlPreference } +
         SLOT_LAYOUT_SETTING_KEYS
 

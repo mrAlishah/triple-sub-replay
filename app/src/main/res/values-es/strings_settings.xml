@@ -211,4 +211,10 @@
     <string name="listening_practice_title">Práctica de escucha</string>
     <string name="listening_show_line">Mostrar esta línea</string>
     <string name="listening_hide_line">Ocultar esta línea</string>
+    <string name="screen_layout_title">Diseño del vídeo en horizontal</string>
+    <string name="screen_layout_standard">Estándar</string>
+    <string name="screen_layout_cinema">Cine en pantalla dividida</string>
+    <string name="screen_layout_description">El cine en pantalla dividida amplía el vídeo a todo el lado izquierdo y deja la transcripción al lado. Usa la vista dividida horizontal y su divisor; la pantalla completa es independiente.</string>
+    <string name="screen_layout_enter">Activar cine en pantalla dividida</string>
+    <string name="screen_layout_exit">Volver al diseño estándar</string>
 </resources>

@@ -755,6 +755,7 @@ internal fun SingleYouTubePage(
         pageView = { fullscreenSession?.view ?: webView },
     )
     TvPageScripts(webView, tvLayout = LocalTvLayout.current, active = pageActive)
+    CinemaPageScript(webView, wanted = cinemaPageWanted, active = pageActive)
     DisposableEffect(webView) {
         val focusPage: () -> Unit = { webView.requestFocus() }
         TvRemoteKeys.focusPage = focusPage
@@ -986,7 +987,12 @@ internal fun SingleYouTubePage(
     // The open menu closes first (AppNavigation's own Back).
     val menuOpen by navigationMenuOpen.collectAsStateWithLifecycle()
     BackHandler(enabled = !menuOpen) {
-        if (canGoBack) webView.goBack() else (context as? Activity)?.leaveKeepingState()
+        // Split Screen Cinema ends first, so Back is never trapped in it; the next Back is the page's own.
+        when {
+            cinemaPageWanted.value -> studyPreferences(context).saveScreenLayout(ScreenLayoutMode.STANDARD)
+            canGoBack -> webView.goBack()
+            else -> (context as? Activity)?.leaveKeepingState()
+        }
     }
 
     Box(modifier) {

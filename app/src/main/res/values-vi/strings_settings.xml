@@ -211,4 +211,10 @@
     <string name="listening_practice_title">Luyện nghe</string>
     <string name="listening_show_line">Hiện dòng này</string>
     <string name="listening_hide_line">Ẩn dòng này</string>
+    <string name="screen_layout_title">Bố cục video ngang</string>
+    <string name="screen_layout_standard">Tiêu chuẩn</string>
+    <string name="screen_layout_cinema">Rạp chiếu chia đôi màn hình</string>
+    <string name="screen_layout_description">Rạp chiếu chia đôi màn hình phóng video ra toàn bộ bên trái, bản ghi nằm bên cạnh. Dùng chế độ chia đôi ngang và thanh chia của nó; toàn màn hình là riêng.</string>
+    <string name="screen_layout_enter">Bật rạp chiếu chia đôi màn hình</string>
+    <string name="screen_layout_exit">Quay lại bố cục tiêu chuẩn</string>
 </resources>

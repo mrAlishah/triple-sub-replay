@@ -211,4 +211,10 @@
     <string name="listening_practice_title">听力练习</string>
     <string name="listening_show_line">显示这一行</string>
     <string name="listening_hide_line">隐藏这一行</string>
+    <string name="screen_layout_title">横屏视频布局</string>
+    <string name="screen_layout_standard">标准</string>
+    <string name="screen_layout_cinema">分屏影院</string>
+    <string name="screen_layout_description">分屏影院把视频放大到整个左侧，字幕列表在旁边。使用横屏分屏视图及其分隔条；全屏是独立的。</string>
+    <string name="screen_layout_enter">进入分屏影院</string>
+    <string name="screen_layout_exit">返回标准布局</string>
 </resources>

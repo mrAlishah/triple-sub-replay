@@ -211,4 +211,10 @@
     <string name="listening_practice_title">Prática de escuta</string>
     <string name="listening_show_line">Mostrar esta linha</string>
     <string name="listening_hide_line">Ocultar esta linha</string>
+    <string name="screen_layout_title">Layout do vídeo na horizontal</string>
+    <string name="screen_layout_standard">Padrão</string>
+    <string name="screen_layout_cinema">Cinema em tela dividida</string>
+    <string name="screen_layout_description">O cinema em tela dividida amplia o vídeo por todo o lado esquerdo e mantém a transcrição ao lado. Usa a divisão na horizontal e o seu divisor; a tela cheia é separada.</string>
+    <string name="screen_layout_enter">Ativar cinema em tela dividida</string>
+    <string name="screen_layout_exit">Voltar ao layout padrão</string>
 </resources>

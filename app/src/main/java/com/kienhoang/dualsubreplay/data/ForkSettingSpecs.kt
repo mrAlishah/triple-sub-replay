@@ -24,6 +24,8 @@ internal val FORK_SETTING_SPECS: Map<String, SettingSpec> =
         "subtitle_order" to spec(SettingScope.SHARE, SettingType.STRING),
         // The fullscreen box's own size (quick controls); absent means "as the normal size".
         "fullscreen_font_scale" to spec(SettingScope.SHARE, SettingType.FLOAT),
+        // Split Screen Cinema or the standard layout beside the transcript; per tab.
+        "screen_layout_mode" to spec(SettingScope.SHARE, SettingType.STRING),
         "subtitle_alignment" to spec(SettingScope.SHARE, SettingType.STRING),
         "show_translation_source" to spec(SettingScope.SHARE, SettingType.BOOLEAN),
     ) +

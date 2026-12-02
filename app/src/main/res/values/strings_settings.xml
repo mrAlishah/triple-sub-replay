@@ -211,4 +211,10 @@
     <string name="listening_practice_title">Listening practice</string>
     <string name="listening_show_line">Show this line</string>
     <string name="listening_hide_line">Hide this line</string>
+    <string name="screen_layout_title">Landscape video layout</string>
+    <string name="screen_layout_standard">Standard</string>
+    <string name="screen_layout_cinema">Split Screen Cinema</string>
+    <string name="screen_layout_description">Split Screen Cinema enlarges the video to the whole left side, with the transcript beside it. It uses the Landscape split view and its divider; fullscreen is separate.</string>
+    <string name="screen_layout_enter">Enter Split Screen Cinema</string>
+    <string name="screen_layout_exit">Back to the standard layout</string>
 </resources>

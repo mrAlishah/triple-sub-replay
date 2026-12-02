@@ -45,6 +45,7 @@ private val TAB_SETTING_KINDS: Map<String, Kind> =
             com.kienhoang.dualsubreplay.assistant.AI_TRANSLATION_MODEL_PREFERENCE,
             com.kienhoang.dualsubreplay.chatgpt.CHATGPT_MODEL_PREFERENCE,
             SUBTITLE_ORDER_PREFERENCE,
+            SCREEN_LAYOUT_PREFERENCE,
             LEGACY_SUBTITLE_ALIGNMENT_PREFERENCE,
             TRANSLATION_POSITION_PREFERENCE,
             CAPTION_FORMAT_PREFERENCE,

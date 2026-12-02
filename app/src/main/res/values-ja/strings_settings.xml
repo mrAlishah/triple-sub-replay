@@ -211,4 +211,10 @@
     <string name="listening_practice_title">リスニング練習</string>
     <string name="listening_show_line">この行を表示</string>
     <string name="listening_hide_line">この行を隠す</string>
+    <string name="screen_layout_title">横向きの動画レイアウト</string>
+    <string name="screen_layout_standard">標準</string>
+    <string name="screen_layout_cinema">分割画面シネマ</string>
+    <string name="screen_layout_description">分割画面シネマは、動画を左側いっぱいに広げ、字幕リストを横に表示します。横向き分割表示とその仕切りを使います。全画面表示とは別です。</string>
+    <string name="screen_layout_enter">分割画面シネマにする</string>
+    <string name="screen_layout_exit">標準レイアウトに戻る</string>
 </resources>

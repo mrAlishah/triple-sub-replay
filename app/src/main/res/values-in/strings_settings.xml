@@ -211,4 +211,10 @@
     <string name="listening_practice_title">Latihan mendengar</string>
     <string name="listening_show_line">Tampilkan baris ini</string>
     <string name="listening_hide_line">Sembunyikan baris ini</string>
+    <string name="screen_layout_title">Tata letak video lanskap</string>
+    <string name="screen_layout_standard">Standar</string>
+    <string name="screen_layout_cinema">Bioskop layar terbagi</string>
+    <string name="screen_layout_description">Bioskop layar terbagi memperbesar video ke seluruh sisi kiri, dengan transkrip di sampingnya. Memakai tampilan terbagi lanskap dan pembatasnya; layar penuh terpisah.</string>
+    <string name="screen_layout_enter">Aktifkan bioskop layar terbagi</string>
+    <string name="screen_layout_exit">Kembali ke tata letak standar</string>
 </resources>

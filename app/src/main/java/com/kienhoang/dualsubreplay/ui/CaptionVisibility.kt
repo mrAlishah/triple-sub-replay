@@ -53,9 +53,11 @@ internal fun CaptionVisibility.toggledShowWhilePlaying(): CaptionVisibility =
 internal fun storedCaptionVisibility(value: String?): CaptionVisibility =
     CaptionVisibility.entries.firstOrNull { it.name == value } ?: CaptionVisibility.ALWAYS
 
-internal fun DualSubUiState.showOriginal() = studyCaptionVisibility(originalVisibility, studyPlayMode).visible(playbackPaused)
+internal fun DualSubUiState.showOriginal() =
+    studyCaptionVisibility(originalVisibility, studyPlayMode, studyReplayShowsLines).visible(playbackPaused)
 
-internal fun DualSubUiState.showTranslation() = studyCaptionVisibility(translatedVisibility, studyPlayMode).visible(playbackPaused)
+internal fun DualSubUiState.showTranslation() =
+    studyCaptionVisibility(translatedVisibility, studyPlayMode, studyReplayShowsLines).visible(playbackPaused)
 
 /**
  * The subtitle panel has something to show (any of the three lines); Dictation and Listening practice keep it

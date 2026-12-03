@@ -9,6 +9,7 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Added
 
+- **Upstream sync (Flat subtitle lines, Listen first replay, sentence-only meaning, TV search focus).** Merged from `main`. Flat lines restyle only the card; the Play/Pause button keeps its classic look and the card body still does nothing on tap. Listen first's replay with subtitles shows all three slots.
 - **One control bar on the subtitle box.** Larger, smaller (5 points each, 80 to 200%), language settings and hide now sit at the top-right corner of the box itself, in the normal view, in fullscreen and in Split Screen Cinema, with Re-translate beside them where it was. They show on a tap, on the mouse over the box and on remote focus. The box's size is saved per tab (`overlay_font_scale`), apart from the transcript and fullscreen sizes; until you press, it keeps your current size.
 - **Per-segment Re-translate moved.** Its menu is now a three-dot button at the end of each transcript row instead of a triangle beside Play.
 - **Remote CC key.** On Android TV the CC key focuses the subtitle box (or its CC bubble when hidden) so its buttons can be reached without a mouse.

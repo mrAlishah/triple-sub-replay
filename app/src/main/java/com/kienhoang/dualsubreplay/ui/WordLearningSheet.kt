@@ -58,7 +58,10 @@ internal fun WordLearningDialog(
     onOpenSettings: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
-    val word = remember(selection) { WordMeaningState(existingWord?.meaning.orEmpty(), readMeaningInContextFirst(context)) }
+    val word =
+        remember(selection) {
+            WordMeaningState(existingWord?.meaning.orEmpty(), readMeaningInContextFirst(context), readDictionaryMeaningShown(context))
+        }
     val saving = remember(selection) { WordSaving(saved = existingWord != null) }
     val extras = remember(selection) { ExtraMeanings(existingWord?.meanings.orEmpty(), onTranslateMeaning) { saving.saved = false } }
     var characterPage by remember(selection) { mutableStateOf<String?>(null) }
@@ -267,6 +270,8 @@ private class WordMeaningState(
     existing: String,
     /** Settings → Word learning → Show first: the meaning in the sentence (default) or the dictionary meaning. */
     val contextFirst: Boolean = true,
+    /** False with Show first → Only the meaning in this sentence. */
+    val withDictionary: Boolean = true,
 ) {
     var meaning by mutableStateOf(existing)
 
@@ -277,7 +282,7 @@ private class WordMeaningState(
     var loading by mutableStateOf(true)
     var error by mutableStateOf<Int?>(null)
 
-    val saved: String get() = combinedMeaning(inContext, meaning, contextFirst)
+    val saved: String get() = combinedMeaning(inContext, meaning, contextFirst, withDictionary)
 
     fun edit(text: String) {
         meaning = text
@@ -361,6 +366,7 @@ private fun WordMeaningSection(
         inContext = word.inContext,
         contextLoading = word.contextLoading,
         contextFirst = word.contextFirst,
+        withDictionary = word.withDictionary,
     )
     if (word.contextNoKey) {
         Text(
@@ -392,6 +398,7 @@ internal fun MeaningPanel(
     inContext: String? = null,
     contextLoading: Boolean = false,
     contextFirst: Boolean = true,
+    withDictionary: Boolean = true,
 ) {
     var editing by remember { mutableStateOf(false) }
     val differs = differsFromDictionary(inContext, meaning)
@@ -418,7 +425,7 @@ internal fun MeaningPanel(
                     color = colors.primary,
                 )
                 when {
-                    showsContext -> MeaningInContextText(inContext.orEmpty(), meaning.takeUnless { loading })
+                    showsContext -> MeaningInContextText(inContext.orEmpty(), meaning.takeUnless { loading || !withDictionary })
                     loading -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 12.dp, end = 14.dp))
                     editing ->
                         OutlinedTextField(
@@ -461,12 +468,15 @@ internal fun MeaningPanel(
                 IconButton(onClick = {
                     if (editing) onDone()
                     // The field holds what is saved: the meaning in the sentence with the dictionary meaning.
-                    if (!editing && differs) onChange(combinedMeaning(inContext, meaning, contextFirst))
+                    if (!editing && differs) onChange(combinedMeaning(inContext, meaning, contextFirst, withDictionary))
                     editing = !editing
                 }, enabled = enabled, modifier = Modifier.testTag("edit_meaning$tagSuffix")) {
                     Icon(
                         if (editing) Icons.Default.Check else Icons.Default.Edit,
-                        contentDescription = stringResource(if (editing) R.string.practice_meaning_done else R.string.practice_meaning_edit),
+                        contentDescription =
+                            stringResource(
+                                if (editing) R.string.practice_meaning_done else R.string.practice_meaning_edit,
+                            ),
                         tint = colors.primary,
                     )
                 }

@@ -47,6 +47,8 @@
     <string name="settings_app_theme_title">Tema aplikasi</string>
     <string name="settings_accent_color_title">Warna aksen</string>
     <string name="settings_accent_color_hint">Mengubah sakelar, penggeser, tombol, bingkai aktif, dan aksen aplikasi lainnya.</string>
+    <string name="settings_flat_subtitle_lines_title">Baris subtitel datar</string>
+    <string name="settings_flat_subtitle_lines_description">Menampilkan baris di panel subtitel tanpa kotak. Hanya baris yang sedang diputar yang diberi latar lembut.</string>
     <string name="settings_app_colors_title">Warna aplikasi</string>
     <string name="settings_app_colors_hint">Mengubah latar, kartu, menu, dan teks di seluruh aplikasi. Overlay di atas video tetap memakai latarnya sendiri.</string>
     <string name="settings_section_layout_title">Tata letak layar</string>
@@ -123,6 +125,7 @@
     <string name="settings_meaning_order_title">Tampilkan dulu</string>
     <string name="settings_meaning_order_sentence">Arti dalam kalimat ini</string>
     <string name="settings_meaning_order_dictionary">Arti kamus</string>
+    <string name="settings_meaning_order_sentence_only">Hanya arti dalam kalimat ini</string>
     <string name="settings_prepare_meanings_title">Siapkan arti lebih dulu</string>
     <string name="settings_prepare_meanings_description">Saat satu baris diputar, AI ditanya arti setiap katanya, jadi kata yang diketuk langsung menampilkan artinya. Ini memakai kuncimu bahkan untuk baris yang tidak kamu ketuk.</string>
     <string name="settings_translate_again_title">Terjemahkan ulang dengan AI</string>

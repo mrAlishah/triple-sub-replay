@@ -28,6 +28,51 @@ class CaptionVisibilityTest {
         }
     }
 
+    /** What a slot set to [stored] shows, written out independently of `studyCaptionVisibility`. */
+    private fun expectedShown(
+        stored: CaptionVisibility,
+        mode: StudyPlayMode,
+        paused: Boolean,
+        replay: Boolean,
+    ): Boolean {
+        val hides = mode == StudyPlayMode.LISTEN_FIRST || mode == StudyPlayMode.DICTATION
+        return when (stored) {
+            CaptionVisibility.NEVER -> false
+            CaptionVisibility.PAUSED -> paused || (replay && mode == StudyPlayMode.LISTEN_FIRST)
+            CaptionVisibility.ALWAYS -> !hides || paused || (replay && mode == StudyPlayMode.LISTEN_FIRST)
+        }
+    }
+
+    @Test fun threeSlotsKeepTheirVisibilityInEveryPlayModeAndListenFirstReplay() {
+        for (mode in StudyPlayMode.entries) {
+            for (original in CaptionVisibility.entries) {
+                for (translation in CaptionVisibility.entries) {
+                    for (paused in listOf(false, true)) {
+                        for (replay in listOf(false, true)) {
+                            val state =
+                                DualSubUiState(
+                                    originalVisibility = original,
+                                    translatedVisibility = translation,
+                                    tripleSubtitlesEnabled = true,
+                                    studyPlayMode = mode,
+                                    studyReplayShowsLines = replay,
+                                    playbackPaused = paused,
+                                )
+                            val label = "$mode $original/$translation paused=$paused replay=$replay"
+                            assertEquals(label, expectedShown(original, mode, paused, replay), state.showOriginal())
+                            assertEquals(label, expectedShown(translation, mode, paused, replay), state.showTranslation())
+                            // Subtitle 2 follows Subtitle 1's rule, and stays shown whatever the play mode when Subtitle 1 is Never.
+                            val third =
+                                translation == CaptionVisibility.NEVER || expectedShown(translation, mode, paused, replay)
+                            assertEquals(label, third, state.showThird())
+                            assertFalse(label, state.copy(tripleSubtitlesEnabled = false).showThird())
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     @Test fun missingAndUnknownPreferencesPreserveBothTracks() {
         assertEquals(CaptionVisibility.ALWAYS, storedCaptionVisibility(null))
         assertEquals(CaptionVisibility.ALWAYS, storedCaptionVisibility("future"))

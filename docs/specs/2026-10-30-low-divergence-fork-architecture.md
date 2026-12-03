@@ -306,3 +306,14 @@ Merge of upstream PR #283 (`main`) into `mydevelop`, left uncommitted for the ow
 ### Remaining manual verification (owner)
 - Run `testDebugUnitTest` (especially `AnkiTripleNoteTest`, `AnkiConnectNotesTest`, `SettingsSearchTest`, `BackupSharingTest`, `SettingsSummariesTest`, `TranslationSourceTest`, `AiTranslationAccessTest`, `PlayBuildTest`) and the managed-device suite.
 - Device: card fronts Meaning and Fill the gap sent to AnkiDroid (v5), the playing row and Play button (play, pause, slow replay), Listening practice, tap bar buttons, Translate again, Beta settings on a TV (search switch), TV menu focus, Subtitle 2 with Traditional Chinese, Whole transcript export with line picking, per-tab profiles after a Beta tab opens.
+
+## Upstream sync record: `main` (3c766950) into `mydevelop` (2026-12-03)
+
+Merge of upstream `main` (PRs #299 to #301) into `mydevelop`, left uncommitted for the owner. Only `compileDebugKotlin` ran before the final gate; no instrumented, device or Python tests ran.
+
+- Taken: Flat subtitle lines (setting, `ui/FlatSubtitleLines.kt`, boxed by default), Listen first replay with subtitles, Show first → Only the meaning in this sentence, the TV search focus fix, the Play tester workflow and Pages badge, new strings in every language.
+- Adapted: `SubtitleCard.kt` takes upstream's line border and fill (`subtitleLineBorder`, `subtitleLineColor`) but keeps the fork's classic Play/Pause button (no gradient, no clickable card body, TV focus kept); `TvHome.kt` keeps `BackHandler(backEnabled)` and gains upstream's focus restore; `WordLearningSheet.kt` keeps the Subtitle 1 role label.
+- Checked: Listen first's replay shows each slot that is not Never (`showOriginal`, `showTranslation`, `showThird` all read `studyReplayShowsLines`). Subtitle 2 has no visibility setting of its own: it follows Subtitle 1 and, when Subtitle 1 is Never, stays shown in every play mode (existing fork rule, `TripleSubtitlesTest`). `CaptionVisibilityTest` now covers every combination.
+- Excluded: upstream's README Google Play tester banner. `play-testers.yml` is manual and reads upstream's Discussion #259; it does nothing useful on the fork.
+- Hotspots next time: `ui/SubtitleCard.kt`, `ui/TripleSubtitles.kt` (`showThird`), `ui/StudySettings.kt` (`studyCaptionVisibility`), `ui/TvHome.kt`.
+

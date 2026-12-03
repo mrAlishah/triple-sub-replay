@@ -151,9 +151,11 @@ fun DualSubApp(
     DisposableEffect(studyRunner, viewModel) {
         studyRunner.liveState = { viewModel.state.value }
         studyRunner.onSteeringChanged = viewModel::setStudySteering
+        studyRunner.onReplayShowsLines = viewModel::setStudyReplayShowsLines
         onDispose {
             studyRunner.liveState = null
             studyRunner.onSteeringChanged = null
+            studyRunner.onReplayShowsLines = null
             StudyOffScreen.steering = false
         }
     }
@@ -897,7 +899,8 @@ private fun SubtitlePanel(
                     PanelHeaderActions(onSettings, onLongPressSettings, onHide, compact = false)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            // Flat subtitle lines need no line under the header.
+            if (!LocalFlatSubtitleLines.current) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
@@ -1084,7 +1087,8 @@ private fun SideSubtitlePanel(
                     PanelHeaderActions(onSettings, onLongPressSettings, onHide, compact = true)
                 }
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            // Flat subtitle lines need no line under the header.
+            if (!LocalFlatSubtitleLines.current) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             when {
                 state.liveFallback -> LiveSubtitlePanel(state, onRetry, onWordClick)

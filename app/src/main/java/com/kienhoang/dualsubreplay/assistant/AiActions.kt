@@ -119,11 +119,12 @@ internal enum class AiSetting(
     OVERLAY_BACKGROUND("overlay_background", AI_OVERLAY_BACKGROUNDS),
     APP_COLORS("app_colors", AI_APP_COLORS),
     ACCENT_COLOR("accent_color", AI_ACCENT_COLORS),
+    FLAT_SUBTITLE_LINES("flat_subtitle_lines"),
     PRONOUNCE_TAPPED_WORDS("pronounce_tapped_words"),
     PRONUNCIATION_VOLUME("pronunciation_volume", emptyList(), 25f..200f),
     PHONE_VOICE("phone_voice"),
     MEANING_IN_CONTEXT("meaning_in_context"),
-    MEANING_ORDER("meaning_order", listOf("sentence_first", "dictionary_first")),
+    MEANING_ORDER("meaning_order", listOf("sentence_first", "dictionary_first", "sentence_only")),
     PREPARE_MEANINGS("prepare_meanings_ahead"),
     TRANSLATE_AGAIN("translate_line_again"),
     TAP_BAR_READING("tap_bar_reading"),
@@ -147,6 +148,7 @@ internal enum class AiSetting(
     STUDY_PLAY_MODE("study_play_mode", AI_STUDY_PLAY_MODES),
     STUDY_REPEAT_COUNT("study_repeat_count", AI_STUDY_REPEAT_COUNTS),
     STUDY_REPEAT_PAUSE("study_repeat_pause", AI_REPEAT_PAUSES),
+    LISTEN_FIRST_REPLAY("study_listen_first_replay"),
     SKIP_SILENCE("skip_silence", AI_SKIP_SILENCE),
     KNOWN_WORDS("known_words", AI_KNOWN_WORDS_MODES),
     KNOWN_WORDS_AFTER("known_words_after", AI_KNOWN_WORDS_AFTER),
@@ -685,6 +687,10 @@ private val SETTING_CHOICE_ALIASES by lazy {
                 "in_context_first" to "sentence_first",
                 "dictionary" to "dictionary_first",
                 "dictionary_meaning_first" to "dictionary_first",
+                "only_sentence" to "sentence_only",
+                "sentence_meaning_only" to "sentence_only",
+                "no_dictionary" to "sentence_only",
+                "hide_dictionary" to "sentence_only",
             ),
         AiSetting.SEND_TO_APP to mapOf("anki" to "ankidroid", "anki_droid" to "ankidroid", "anki_connect" to "ankiconnect"),
         AiSetting.CARD_FRONT to
@@ -953,6 +959,10 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (Pause between repeats in repeat_line: after each play of a line the video waits so the user can say it " +
                 "aloud, as long as the line took (line), 2 or 5 seconds; off by default)"
+        AiSetting.LISTEN_FIRST_REPLAY ->
+            choiceList(setting.choices) +
+                " (Then replay it with subtitles, under play_mode listen_first: each line plays without subtitles, then once " +
+                "more with them, then the next line plays, with no pause; off by default)"
         AiSetting.SLOW_REPLAY ->
             choiceList(setting.choices) +
                 " (Slow replay on a second tap: tapping a subtitle line again while it replays plays it once at the picked " +
@@ -965,6 +975,10 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (adds Translate again to the tap bar's list: the AI translates the selected line's sentence again with the " +
                 "lines around it, when its translation looks wrong; uses the key only on that tap; off by default)"
+        AiSetting.FLAT_SUBTITLE_LINES ->
+            choiceList(setting.choices) +
+                " (Flat subtitle lines: transcript lines sit flat on the panel without boxes and only the playing line has " +
+                "a soft background; off by default, then each line is an outlined box)"
         else -> choiceList(setting.choices)
     }
 

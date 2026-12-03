@@ -32,7 +32,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -106,14 +105,16 @@ internal fun CompactSubtitleCard(
     val slotControls = LocalTripleSubtitleControls.current
     val slotRtl = slotControls.rtl
     val rowState = stringResource(if (active) R.string.player_active_subtitle else R.string.player_subtitle)
-    OutlinedCard(
+    // Settings → Colors & theme → Flat subtitle lines: off (boxed lines) by default.
+    val boxed = !LocalFlatSubtitleLines.current
+    Card(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .semantics { stateDescription = rowState }
                 .tvFocusRing(),
-        border = activeCardBorder(active),
-        colors = activeCardColors(active),
+        border = subtitleLineBorder(active, boxed),
+        colors = CardDefaults.cardColors(subtitleLineColor(active, boxed), MaterialTheme.colorScheme.onSurface),
         shape = RoundedCornerShape(10.dp),
     ) {
         Row(
@@ -221,6 +222,30 @@ internal fun CompactSubtitleCard(
     }
 }
 
+/** A line's outline: none on flat lines, the logo's gradient on the playing line in a box. */
+@Composable
+private fun subtitleLineBorder(
+    active: Boolean,
+    boxed: Boolean,
+): BorderStroke? =
+    when {
+        !boxed -> null
+        active -> activeLineBorder()
+        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    }
+
+/** A line's background: the playing line's is always soft; other lines are filled only in a box. */
+@Composable
+private fun subtitleLineColor(
+    active: Boolean,
+    boxed: Boolean,
+): Color =
+    when {
+        active -> MaterialTheme.colorScheme.surfaceContainerHigh
+        boxed -> MaterialTheme.colorScheme.surfaceContainerLow
+        else -> Color.Transparent
+    }
+
 /**
  * The playing row's outline in the logo's gradient (owner pick 2026-11-21): the accent, with sapphire
  * fading in from the bottom-left corner; a plain accent outline when the person picked another accent.
@@ -321,17 +346,7 @@ private fun LineLoopIconButton(button: LineLoopButton) {
     }
 }
 
-@Composable
-private fun activeCardBorder(active: Boolean) =
-    if (active) activeLineBorder() else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-
-@Composable
-private fun activeCardColors(active: Boolean) =
-    CardDefaults.outlinedCardColors(
-        containerColor = if (active) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainerLow,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    )
-
+/** The classic round Play button at a row's start: a tap plays this line, or pauses it while it plays. */
 @Composable
 private fun ReplayButton(
     active: Boolean,

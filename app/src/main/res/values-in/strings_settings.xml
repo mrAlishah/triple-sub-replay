@@ -218,6 +218,6 @@
     <string name="screen_layout_standard">Standar</string>
     <string name="screen_layout_cinema">Bioskop layar terbagi</string>
     <string name="screen_layout_description">Bioskop layar terbagi memperbesar video ke seluruh sisi kiri, dengan transkrip di sampingnya. Memakai tampilan terbagi lanskap dan pembatasnya; layar penuh terpisah.</string>
-    <string name="screen_layout_enter">Aktifkan bioskop layar terbagi</string>
-    <string name="screen_layout_exit">Kembali ke tata letak standar</string>
+    <string name="screen_mode_button">Mode layar: %1$s. Beralih ke %2$s</string>
+    <string name="screen_mode_fullscreen">Layar penuh</string>
 </resources>

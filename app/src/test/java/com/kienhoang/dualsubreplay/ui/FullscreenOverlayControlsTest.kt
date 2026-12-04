@@ -86,13 +86,13 @@ class FullscreenOverlayControlsTest {
     }
 
     @Test
-    fun theBarStaysWhileThePointerIsInsideOrAButtonHasFocusAndHidesTwoAndAHalfSecondsAfter() {
-        assertNull(fullscreenControlsHideDelayMs(pointerInside = true, focused = false, lastActivityMs = 0, nowMs = 10_000))
-        assertNull(fullscreenControlsHideDelayMs(pointerInside = false, focused = true, lastActivityMs = 0, nowMs = 10_000))
-        assertEquals(2_500L, fullscreenControlsHideDelayMs(pointerInside = false, focused = false, lastActivityMs = 1_000, nowMs = 1_000))
+    fun theBarStaysWhileHeldOrAButtonHasFocusAndHidesTwoAndAHalfSecondsAfter() {
+        assertNull(fullscreenControlsHideDelayMs(held = true, focused = false, lastActivityMs = 0, nowMs = 10_000))
+        assertNull(fullscreenControlsHideDelayMs(held = false, focused = true, lastActivityMs = 0, nowMs = 10_000))
+        assertEquals(2_500L, fullscreenControlsHideDelayMs(held = false, focused = false, lastActivityMs = 1_000, nowMs = 1_000))
         // Each interaction restarts the 2.5 s: what is left counts from the last one.
-        assertEquals(1_500L, fullscreenControlsHideDelayMs(pointerInside = false, focused = false, lastActivityMs = 1_000, nowMs = 2_000))
-        assertEquals(0L, fullscreenControlsHideDelayMs(pointerInside = false, focused = false, lastActivityMs = 1_000, nowMs = 9_000))
+        assertEquals(1_500L, fullscreenControlsHideDelayMs(held = false, focused = false, lastActivityMs = 1_000, nowMs = 2_000))
+        assertEquals(0L, fullscreenControlsHideDelayMs(held = false, focused = false, lastActivityMs = 1_000, nowMs = 9_000))
     }
 
     @Test

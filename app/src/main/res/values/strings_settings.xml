@@ -218,6 +218,6 @@
     <string name="screen_layout_standard">Standard</string>
     <string name="screen_layout_cinema">Split Screen Cinema</string>
     <string name="screen_layout_description">Split Screen Cinema enlarges the video to the whole left side, with the transcript beside it. It uses the Landscape split view and its divider; fullscreen is separate.</string>
-    <string name="screen_layout_enter">Enter Split Screen Cinema</string>
-    <string name="screen_layout_exit">Back to the standard layout</string>
+    <string name="screen_mode_button">Screen mode: %1$s. Switch to %2$s</string>
+    <string name="screen_mode_fullscreen">Fullscreen</string>
 </resources>

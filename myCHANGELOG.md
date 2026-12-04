@@ -9,6 +9,9 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Added
 
+- **Three-state screen mode button.** The top bar's theater button now cycles Standard, Split Screen Cinema and Fullscreen (the video's own fullscreen, same video and time); in fullscreen the same button leads the subtitle box's bar, and it always shows the real mode after native controls or Back ([spec](docs/specs/2026-12-04-tv-overlay-interaction-refinements.md)).
+- **Subtitle box bar on a long press.** The box's buttons now appear when you press and hold the box background (finger or mouse) or reach it with the remote (OK, CC key, or holding OK in fullscreen), not when the mouse passes over; a press elsewhere or 2.5 s hides them. Holding subtitle text still selects words, and dragging still moves the box.
+- **Studying a word pauses the video.** Opening a word card from the subtitle box pauses the video in every layout and slot, and closing it does not resume.
 - **Upstream sync (Flat subtitle lines, Listen first replay, sentence-only meaning, TV search focus).** Merged from `main`. Flat lines restyle only the card; the Play/Pause button keeps its classic look and the card body still does nothing on tap. Listen first's replay with subtitles shows all three slots.
 - **One control bar on the subtitle box.** Larger, smaller (5 points each, 80 to 200%), language settings and hide now sit at the top-right corner of the box itself, in the normal view, in fullscreen and in Split Screen Cinema, with Re-translate beside them where it was. They show on a tap, on the mouse over the box and on remote focus. The box's size is saved per tab (`overlay_font_scale`), apart from the transcript and fullscreen sizes; until you press, it keeps your current size.
 - **Per-segment Re-translate moved.** Its menu is now a three-dot button at the end of each transcript row instead of a triangle beside Play.
@@ -57,6 +60,7 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Fixed
 
+- **Fullscreen subtitle box buttons on Android TV.** Larger, smaller, settings and hide now respond to the mouse, touch and remote in fullscreen: their presses no longer also go to the video behind, and the fullscreen window now has a remote route to them.
 - **Play on Android TV.** OK on a row's Play button now plays or pauses the line instead of opening the words dialog; OK on the line's text opens the words.
 - **Active row's Play button.** It no longer has the gradient circle; it looks like the other rows' button.
 - **Android TV drawer navigation.** With the menu open, the remote's arrows, OK and Back now belong to the menu even over a playing video (before, the video's line keys could take them first), and focus can no longer leave the menu for TV home or the page behind it. Not tested on a real TV yet.

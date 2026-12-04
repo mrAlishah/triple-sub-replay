@@ -218,6 +218,6 @@
     <string name="screen_layout_standard">標準</string>
     <string name="screen_layout_cinema">分割画面シネマ</string>
     <string name="screen_layout_description">分割画面シネマは、動画を左側いっぱいに広げ、字幕リストを横に表示します。横向き分割表示とその仕切りを使います。全画面表示とは別です。</string>
-    <string name="screen_layout_enter">分割画面シネマにする</string>
-    <string name="screen_layout_exit">標準レイアウトに戻る</string>
+    <string name="screen_mode_button">画面モード：%1$s。%2$sに切り替え</string>
+    <string name="screen_mode_fullscreen">全画面</string>
 </resources>

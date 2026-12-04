@@ -218,6 +218,6 @@
     <string name="screen_layout_standard">Tiêu chuẩn</string>
     <string name="screen_layout_cinema">Rạp chiếu chia đôi màn hình</string>
     <string name="screen_layout_description">Rạp chiếu chia đôi màn hình phóng video ra toàn bộ bên trái, bản ghi nằm bên cạnh. Dùng chế độ chia đôi ngang và thanh chia của nó; toàn màn hình là riêng.</string>
-    <string name="screen_layout_enter">Bật rạp chiếu chia đôi màn hình</string>
-    <string name="screen_layout_exit">Quay lại bố cục tiêu chuẩn</string>
+    <string name="screen_mode_button">Chế độ màn hình: %1$s. Chuyển sang %2$s</string>
+    <string name="screen_mode_fullscreen">Toàn màn hình</string>
 </resources>

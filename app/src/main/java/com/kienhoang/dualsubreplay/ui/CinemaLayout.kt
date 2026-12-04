@@ -1,6 +1,9 @@
 package com.kienhoang.dualsubreplay.ui
 
 import android.content.SharedPreferences
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.webkit.WebView
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -8,7 +11,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.Theaters
+import androidx.compose.material.icons.filled.VerticalSplit
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -31,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kienhoang.dualsubreplay.R
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
@@ -140,6 +147,130 @@ internal fun webCinemaScript(enabled: Boolean): String =
     })();
     """.trimIndent()
 
+// The three-state screen mode button (docs/specs/2026-12-04-tv-overlay-interaction-refinements.md). The mode is never stored a
+// second time: fullscreen is the page's own native fullscreen (youtubeFullscreenActive), the rest is the saved layout above.
+
+internal enum class ScreenMode { STANDARD, CINEMA, FULLSCREEN }
+
+internal fun currentScreenMode(
+    layout: ScreenLayoutMode,
+    fullscreen: Boolean,
+): ScreenMode =
+    when {
+        fullscreen -> ScreenMode.FULLSCREEN
+        layout == ScreenLayoutMode.CINEMA -> ScreenMode.CINEMA
+        else -> ScreenMode.STANDARD
+    }
+
+/** One press: Standard, Cinema, Fullscreen, Standard again. With no video to make fullscreen, Cinema goes back to Standard. */
+internal fun nextScreenMode(
+    current: ScreenMode,
+    canFullscreen: Boolean,
+): ScreenMode =
+    when (current) {
+        ScreenMode.STANDARD -> ScreenMode.CINEMA
+        ScreenMode.CINEMA -> if (canFullscreen) ScreenMode.FULLSCREEN else ScreenMode.STANDARD
+        ScreenMode.FULLSCREEN -> ScreenMode.STANDARD
+    }
+
+/** What a move does: the layout to save (null keeps it) and whether to enter (true) or leave (false) fullscreen (null: neither). */
+internal data class ScreenModeChange(
+    val save: ScreenLayoutMode?,
+    val fullscreen: Boolean?,
+)
+
+/** Fullscreen keeps the saved layout (it is temporary); leaving it for Standard saves Standard, so native exits return to Cinema. */
+internal fun screenModeChange(
+    current: ScreenMode,
+    next: ScreenMode,
+): ScreenModeChange =
+    when (next) {
+        ScreenMode.FULLSCREEN -> ScreenModeChange(save = null, fullscreen = true)
+        ScreenMode.CINEMA -> ScreenModeChange(ScreenLayoutMode.CINEMA, fullscreen = false.takeIf { current == ScreenMode.FULLSCREEN })
+        ScreenMode.STANDARD -> ScreenModeChange(ScreenLayoutMode.STANDARD, fullscreen = false.takeIf { current == ScreenMode.FULLSCREEN })
+    }
+
+/** Asks the open page ([CinemaPageScript]) to enter (true) or leave (false) its native fullscreen. */
+internal val youtubeFullscreenRequests = MutableSharedFlow<Boolean>(extraBufferCapacity = 1)
+
+internal fun applyScreenModeChange(
+    preferences: SharedPreferences,
+    change: ScreenModeChange,
+) {
+    change.save?.let { preferences.saveScreenLayout(it) }
+    change.fullscreen?.let { youtubeFullscreenRequests.tryEmit(it) }
+}
+
+/** How long the page waits for the app's tap that carries the fullscreen request. */
+internal const val FULLSCREEN_ARM_MS = 1_500L
+
+/**
+ * Native fullscreen needs a real user gesture in the page, which `evaluateJavascript` cannot give. So this arms a one-shot
+ * listener on a YouTube watch page, and the app then sends one tap to the WebView: inside that trusted tap the listener keeps the
+ * tap from YouTube and presses YouTube's own fullscreen button (or asks `#movie_player`), so the page enters fullscreen the way its
+ * own button does (`onShowCustomView`). Returns "armed", "busy" (a request is still pending: YouTube's button is a toggle, so a
+ * second tap could turn fullscreen off again), "none" (no video, or already fullscreen) or "off" (not YouTube). At the tap it checks
+ * again that the page is not fullscreen yet and still shows the same video; every way out removes the listeners and the pending mark.
+ */
+internal fun webFullscreenArmScript(): String =
+    """
+    (function() {
+      const host = window.location.hostname.toLowerCase().replace(/\.${'$'}/, '');
+      if (window.location.protocol !== 'https:' || !(host === 'youtube.com' || host.endsWith('.youtube.com'))) return 'off';
+      const player = window.location.pathname === '/watch' ? document.getElementById('movie_player') : null;
+      const fullscreen = function() { return !!(document.fullscreenElement || document.webkitFullscreenElement); };
+      const videoId = function() { return new URLSearchParams(window.location.search).get('v'); };
+      if (!player || !player.querySelector('video') || fullscreen()) return 'none';
+      if (window.__dualSubFullscreenArm) return 'busy';
+      window.__dualSubFullscreenArm = true;
+      const id = videoId();
+      const until = Date.now() + $FULLSCREEN_ARM_MS;
+      const types = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click'];
+      const done = function() {
+        types.forEach(function(type) { window.removeEventListener(type, swallow, true); });
+        window.__dualSubFullscreenArm = false;
+      };
+      const swallow = function(event) {
+        if (Date.now() > until) { done(); return; }
+        event.stopImmediatePropagation();
+        if (event.cancelable) event.preventDefault();
+        if (event.type !== 'touchend') return;
+        done();
+        if (fullscreen() || videoId() !== id || !player.isConnected) return;
+        const button = player.querySelector('.ytp-fullscreen-button, .fullscreen-icon');
+        if (button) { button.click(); return; }
+        const enter = player.requestFullscreen || player.webkitRequestFullscreen;
+        if (enter) enter.call(player);
+      };
+      types.forEach(function(type) { window.addEventListener(type, swallow, { capture: true, passive: false }); });
+      setTimeout(done, $FULLSCREEN_ARM_MS);
+      return 'armed';
+    })();
+    """.trimIndent()
+
+private fun WebView.enterNativeFullscreen() {
+    // Not laid out: no tap could follow, and the armed page would swallow the person's own touches until the timeout.
+    if (width <= 0 || height <= 0) return
+    evaluateJavascript(webFullscreenArmScript()) { result ->
+        if (result?.trim('"') == "armed") tapCenter()
+    }
+}
+
+/** One real tap at the middle of the page (the video), the gesture the page needs for fullscreen. */
+private fun WebView.tapCenter() {
+    val x = width / 2f
+    val y = height / 2f
+    val time = SystemClock.uptimeMillis()
+    listOf(MotionEvent.ACTION_DOWN to time, MotionEvent.ACTION_UP to time + TAP_MS).forEach { (action, at) ->
+        val event = MotionEvent.obtain(time, at, action, x, y, 0)
+        event.source = InputDevice.SOURCE_TOUCHSCREEN
+        dispatchTouchEvent(event)
+        event.recycle()
+    }
+}
+
+private const val TAP_MS = 50L
+
 /** Applies the cinema restyle to the YouTube page while [wanted] is true, and removes it when it turns false. */
 @Composable
 internal fun CinemaPageScript(
@@ -147,6 +278,12 @@ internal fun CinemaPageScript(
     wanted: StateFlow<Boolean>,
     active: StateFlow<Boolean>,
 ) {
+    // The screen mode button's fullscreen requests: enter the page's own way; leave the way Back does.
+    LaunchedEffect(webView) {
+        youtubeFullscreenRequests.collect { enter ->
+            if (enter) webView.enterNativeFullscreen() else webView.webChromeClient?.onHideCustomView()
+        }
+    }
     val on by wanted.collectAsStateWithLifecycle()
     var installed by remember(webView) { mutableStateOf(false) }
     LaunchedEffect(webView, on, active) {
@@ -229,21 +366,54 @@ internal fun PublishCinemaState(sideBySide: Boolean) {
     DisposableEffect(Unit) { onDispose { cinemaPageWanted.value = false } }
 }
 
-/** The top bar button that enters and leaves Cinema while the video and the panel are side by side. */
+internal fun screenModeIcon(mode: ScreenMode): ImageVector =
+    when (mode) {
+        ScreenMode.STANDARD -> Icons.Default.VerticalSplit
+        ScreenMode.CINEMA -> Icons.Default.Theaters
+        ScreenMode.FULLSCREEN -> Icons.Default.Fullscreen
+    }
+
+/** "Screen mode: Standard. Switch to Split Screen Cinema", for screen readers and the remote's focus hint. */
 @Composable
-internal fun CinemaToggleButton(visible: Boolean) {
+internal fun screenModeDescription(
+    current: ScreenMode,
+    next: ScreenMode,
+): String = stringResource(R.string.screen_mode_button, screenModeName(current), screenModeName(next))
+
+@Composable
+private fun screenModeName(mode: ScreenMode): String =
+    stringResource(
+        when (mode) {
+            ScreenMode.STANDARD -> R.string.screen_layout_standard
+            ScreenMode.CINEMA -> R.string.screen_layout_cinema
+            ScreenMode.FULLSCREEN -> R.string.screen_mode_fullscreen
+        },
+    )
+
+/**
+ * The top bar's screen mode button while the video and the panel are side by side: one press moves Standard, Split Screen
+ * Cinema, Fullscreen, Standard. [hasVideo] says whether there is a video to make fullscreen.
+ */
+@Composable
+internal fun CinemaToggleButton(
+    visible: Boolean,
+    hasVideo: Boolean,
+) {
     if (!visible) return
     val context = LocalContext.current
     val preferences = remember(context) { studyPreferences(context) }
-    val cinema = rememberScreenLayout().value == ScreenLayoutMode.CINEMA
+    val layout by rememberScreenLayout()
+    val fullscreen by youtubeFullscreenActive.collectAsStateWithLifecycle()
+    val current = currentScreenMode(layout, fullscreen)
+    val next = nextScreenMode(current, hasVideo)
     IconButton(
-        onClick = { preferences.saveScreenLayout(if (cinema) ScreenLayoutMode.STANDARD else ScreenLayoutMode.CINEMA) },
+        onClick = { applyScreenModeChange(preferences, screenModeChange(current, next)) },
         modifier = Modifier.testTag("cinema_toggle"),
     ) {
         Icon(
-            Icons.Default.Theaters,
-            contentDescription = stringResource(if (cinema) R.string.screen_layout_exit else R.string.screen_layout_enter),
-            tint = if (cinema) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+            screenModeIcon(current),
+            contentDescription = screenModeDescription(current, next),
+            tint = if (current == ScreenMode.STANDARD) LocalContentColor.current else MaterialTheme.colorScheme.primary,
         )
     }
 }

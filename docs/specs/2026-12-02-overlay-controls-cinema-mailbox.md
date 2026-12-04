@@ -40,7 +40,8 @@ strip (48 dp) above the box that is always reserved (`OverlayWithControls`), at 
 language; showing it moves and resizes nothing, and it moves with the box when dragged. Order: Re-translate (when a line uses the AI),
 larger, smaller, language settings, hide.
 
-- Shown by a tap or press on the box, the mouse over the box or the strip, or focus on any part of it (on TV the box is focusable, then
+- Superseded 2026-12-04 ([spec](2026-12-04-tv-overlay-interaction-refinements.md)): the bar now shows on a long press or remote focus, never on hover or a short tap, and hides on a press elsewhere. Original text:
+  Shown by a tap or press on the box, the mouse over the box or the strip, or focus on any part of it (on TV the box is focusable, then
   D-pad up reaches the buttons); hidden 2.5 s after the last of these. An open Re-translate dialog keeps it.
 - TV remote: the page takes the arrow keys, so the way to the box is from the transcript: D-pad left on a row's Play button jumps to the box
   (its bar shows, D-pad up reaches the buttons) or, while it is hidden, to its CC bubble; D-pad right on either jumps back to the playing

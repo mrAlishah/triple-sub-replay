@@ -25,6 +25,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -36,18 +37,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -96,14 +101,17 @@ internal fun canStepFullscreenFontScale(
     direction: Int,
 ): Boolean = percentOf(steppedFullscreenFontScale(current, direction)) != percentOf(current)
 
-/** How long until the bar hides: null while the cursor is in the area or a button has focus, else what is left of the 2.5 s. */
+/**
+ * How long until the bar hides: null while something holds it ([held]: a finger or button is down, or a dialog it opened has the
+ * window) or the remote's focus is in it, else what is left of the 2.5 s.
+ */
 internal fun fullscreenControlsHideDelayMs(
-    pointerInside: Boolean,
+    held: Boolean,
     focused: Boolean,
     lastActivityMs: Long,
     nowMs: Long,
 ): Long? =
-    if (pointerInside || focused) {
+    if (held || focused) {
         null
     } else {
         (FULLSCREEN_CONTROLS_HIDE_MS - (nowMs - lastActivityMs)).coerceIn(0L, FULLSCREEN_CONTROLS_HIDE_MS)
@@ -115,52 +123,83 @@ internal val OVERLAY_CONTROLS_BAND_HEIGHT = 48.dp
 /** The widest the bar gets (five 40 dp buttons and their gaps); a box narrower than this is widened, so the bar never hangs out of it. */
 internal val OVERLAY_CONTROLS_MIN_WIDTH = 224.dp
 
+/** The same in fullscreen, where the screen mode button leads the bar (six buttons). */
+internal val OVERLAY_CONTROLS_FULLSCREEN_MIN_WIDTH = 266.dp
+
 /** Shared by a subtitle box and its bar: whether the bar shows, and what keeps it showing. */
 @Stable
 internal class OverlayControlsState {
     var visible by mutableStateOf(false)
-        private set
-    var pointerInside by mutableStateOf(false)
         private set
     var focused by mutableStateOf(false)
         private set
     var lastActivityMs by mutableLongStateOf(SystemClock.uptimeMillis())
         private set
 
+    /** A finger, mouse button or pen is down on the box or the bar. */
+    var holding by mutableStateOf(false)
+        internal set
+
+    /** The current press began on the box or the bar; a press that did not hides the bar ([overlayPressLanded]). */
+    internal var pressedInside = false
+
     /** The Re-translate dialog is open: its window takes the focus, but the bar it came from stays. */
     var dialogOpen by mutableStateOf(false)
 
+    /** Shows the bar: a long press on the box, OK on it, or the remote's focus arriving. */
     fun interacted() {
         lastActivityMs = SystemClock.uptimeMillis()
         visible = true
     }
 
-    fun pointer(inside: Boolean) {
-        if (pointerInside == inside) return
-        pointerInside = inside
-        interacted()
+    /** A press on the box or the bar ended: restarts the 2.5 s when the bar shows, never shows it. */
+    fun touched() {
+        if (visible) lastActivityMs = SystemClock.uptimeMillis()
     }
 
-    fun focus(hasFocus: Boolean) {
+    /** Focus moved; only focus moved by keys (the remote) shows the bar, so a mouse click never does. */
+    fun focus(
+        hasFocus: Boolean,
+        byKeys: Boolean,
+    ) {
         if (focused == hasFocus) return
         focused = hasFocus
-        if (hasFocus) interacted()
+        if (hasFocus && byKeys) interacted()
     }
 
     fun hide() {
         visible = false
     }
+
+    /** Called once per press anywhere on a screen that shows a box. */
+    fun pressEnded() {
+        if (!pressedInside) hide()
+        pressedInside = false
+    }
 }
+
+/** Every box on screen; main thread only, like all pointer input. */
+private val overlayBars = mutableSetOf<OverlayControlsState>()
+
+/** A press landed somewhere: each bar it did not start on hides. */
+internal fun overlayPressLanded() = overlayBars.toList().forEach { it.pressEnded() }
 
 @Composable
 internal fun rememberOverlayControlsState(): OverlayControlsState {
     val state = remember { OverlayControlsState() }
-    LaunchedEffect(state.visible, state.pointerInside, state.focused, state.dialogOpen, state.lastActivityMs) {
+    DisposableEffect(state) {
+        overlayBars += state
+        onDispose { overlayBars -= state }
+    }
+    // Another window (the language settings, the word card, Re-translate) has the focus: the bar it came from waits for it.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    LaunchedEffect(state.visible, state.holding, state.focused, state.dialogOpen, state.lastActivityMs, windowFocused, keys) {
         if (!state.visible) return@LaunchedEffect
         val wait =
             fullscreenControlsHideDelayMs(
-                state.pointerInside,
-                state.focused || state.dialogOpen,
+                state.holding || state.dialogOpen || !windowFocused,
+                state.focused && keys,
                 state.lastActivityMs,
                 SystemClock.uptimeMillis(),
             )
@@ -173,32 +212,35 @@ internal fun rememberOverlayControlsState(): OverlayControlsState {
 
 /**
  * A subtitle box with its control band: [bar] sits at the physical top-right corner of [box], in a strip above it that is
- * always reserved, whatever the interface direction. The mouse inside the box or the strip, or focus on any part, keeps the bar
- * showing; the presses are only watched, so the page behind keeps every press.
+ * always reserved, whatever the interface direction. The strip itself takes no input, so the page behind keeps every press
+ * there; remote focus on any part keeps the bar showing.
  */
 @Composable
 internal fun OverlayWithControls(
     controls: OverlayControlsState,
     bar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    minWidth: Dp = OVERLAY_CONTROLS_MIN_WIDTH,
     box: @Composable () -> Unit,
 ) {
     val bandPx = with(LocalDensity.current) { OVERLAY_CONTROLS_BAND_HEIGHT.roundToPx() }
-    val minWidthPx = with(LocalDensity.current) { OVERLAY_CONTROLS_MIN_WIDTH.roundToPx() }
+    val minWidthPx = with(LocalDensity.current) { minWidth.roundToPx() }
+    val inputMode = LocalInputModeManager.current
     Layout(
         contents = listOf(bar, box),
         modifier =
             modifier
-                .then(PointerWatchElement(onHover = controls::pointer, onPress = controls::interacted))
-                .onFocusChanged { controls.focus(it.hasFocus) },
+                .onFocusChanged { controls.focus(it.hasFocus, byKeys = inputMode.inputMode == InputMode.Keyboard) },
     ) { (barMeasurables, boxMeasurables), constraints ->
+        val bars = barMeasurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
+        // Never narrower than the bar: a press outside the box's bounds would never reach the bar's last buttons.
+        val widest = maxOf(minWidthPx, bars.maxOfOrNull { it.width } ?: 0)
         val boxConstraints =
             constraints.offset(vertical = -bandPx).copy(
-                minWidth = maxOf(constraints.minWidth, minOf(constraints.maxWidth, minWidthPx)),
+                minWidth = maxOf(constraints.minWidth, minOf(constraints.maxWidth, widest)),
                 minHeight = 0,
             )
         val boxes = boxMeasurables.map { it.measure(boxConstraints) }
-        val bars = barMeasurables.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
         val width = boxes.maxOfOrNull { it.width } ?: 0
         val height = (boxes.maxOfOrNull { it.height } ?: 0) + bandPx
         layout(width, height) {
@@ -211,7 +253,8 @@ internal fun OverlayWithControls(
 
 /**
  * The one bar of every surface that shows the subtitle box (floating, fullscreen, Split Screen Cinema): Re-translate where a line
- * uses the AI, larger and smaller subtitles, the language settings, and hide. It is in the tree only while [controls] says so.
+ * uses the AI, larger and smaller subtitles, the language settings, and hide. In fullscreen, where the top bar is covered, the
+ * screen mode button comes first. It is in the tree only while [controls] says so.
  */
 @Composable
 internal fun SubtitleOverlayControls(
@@ -221,6 +264,7 @@ internal fun SubtitleOverlayControls(
     onSettings: () -> Unit,
     onHide: () -> Unit,
     retranslate: RefreshActions?,
+    fullscreen: Boolean = false,
 ) {
     if (!controls.visible) return
     CompositionLocalProvider(
@@ -232,11 +276,23 @@ internal fun SubtitleOverlayControls(
                 Modifier
                     .padding(bottom = 6.dp)
                     .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f), RoundedCornerShape(24.dp))
+                    .watchOverlayPresses(controls)
                     .padding(horizontal = 4.dp)
                     .testTag("subtitle_overlay_controls"),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            if (fullscreen) {
+                val preferences = studyPreferences(LocalContext.current)
+                ControlButton(
+                    icon = screenModeIcon(ScreenMode.FULLSCREEN),
+                    description = screenModeDescription(ScreenMode.FULLSCREEN, ScreenMode.STANDARD),
+                    enabled = true,
+                    tag = "subtitle_overlay_screen_mode",
+                ) {
+                    applyScreenModeChange(preferences, screenModeChange(ScreenMode.FULLSCREEN, ScreenMode.STANDARD))
+                }
+            }
             RetranslateButton(
                 retranslate,
                 modifier = Modifier.size(40.dp).tvFocusRing(CircleShape),
@@ -296,24 +352,30 @@ private fun ControlButton(
 }
 
 /**
- * Tells [onHover] when a mouse or pen enters or leaves the area and [onPress] on any press in it, and shares the pointer input with
- * the siblings behind: it never consumes an event, so the video page underneath keeps working in this corner.
+ * Marks presses that start on the box or the bar ([OverlayControlsState.pressedInside], [OverlayControlsState.holding]) and, for the
+ * box, starts each press as "not on a subtitle line" ([phrase]; the line says otherwise while it handles the press). It only
+ * watches, and it does not share with the siblings behind: a press here is never also the video's (the TV fullscreen bug).
  */
-private data class PointerWatchElement(
-    val onHover: (Boolean) -> Unit,
-    val onPress: () -> Unit,
-) : ModifierNodeElement<PointerWatchNode>() {
-    override fun create() = PointerWatchNode(onHover, onPress)
+internal fun Modifier.watchOverlayPresses(
+    controls: OverlayControlsState,
+    phrase: PhraseSelectionController? = null,
+): Modifier = this then OverlayPressElement(controls, phrase)
 
-    override fun update(node: PointerWatchNode) {
-        node.onHover = onHover
-        node.onPress = onPress
+private data class OverlayPressElement(
+    val controls: OverlayControlsState,
+    val phrase: PhraseSelectionController?,
+) : ModifierNodeElement<OverlayPressNode>() {
+    override fun create() = OverlayPressNode(controls, phrase)
+
+    override fun update(node: OverlayPressNode) {
+        node.controls = controls
+        node.phrase = phrase
     }
 }
 
-private class PointerWatchNode(
-    var onHover: (Boolean) -> Unit,
-    var onPress: () -> Unit,
+private class OverlayPressNode(
+    var controls: OverlayControlsState,
+    var phrase: PhraseSelectionController?,
 ) : Modifier.Node(),
     PointerInputModifierNode {
     override fun onPointerEvent(
@@ -322,12 +384,48 @@ private class PointerWatchNode(
         bounds: IntSize,
     ) {
         if (pass != PointerEventPass.Initial) return
-        val hovering = pointerEvent.changes.any { it.type == PointerType.Mouse || it.type == PointerType.Stylus }
         when (pointerEvent.type) {
-            PointerEventType.Enter, PointerEventType.Move -> if (hovering) onHover(true)
-            PointerEventType.Exit -> if (hovering) onHover(false)
-            PointerEventType.Press -> onPress()
+            PointerEventType.Press -> {
+                controls.pressedInside = true
+                controls.holding = true
+                phrase?.pressedSubtitle = false
+            }
+            PointerEventType.Release ->
+                if (pointerEvent.changes.none { it.pressed }) {
+                    controls.holding = false
+                    controls.touched()
+                }
         }
+    }
+
+    override fun onCancelPointerInput() {
+        controls.holding = false
+    }
+}
+
+/**
+ * Hides every box's bar after a press that did not start on that box or its bar. Put it on an ancestor of the box (the player
+ * screen's root) or on a layer under it (fullscreen): it reads only the last pass, never consumes, and shares with the siblings
+ * behind, so the video still gets every press it got before.
+ */
+internal fun Modifier.hideOverlayBarsOnPressElsewhere(): Modifier = this then PressElsewhereElement
+
+private data object PressElsewhereElement : ModifierNodeElement<PressElsewhereNode>() {
+    override fun create() = PressElsewhereNode()
+
+    override fun update(node: PressElsewhereNode) = Unit
+}
+
+private class PressElsewhereNode :
+    Modifier.Node(),
+    PointerInputModifierNode {
+    override fun onPointerEvent(
+        pointerEvent: PointerEvent,
+        pass: PointerEventPass,
+        bounds: IntSize,
+    ) {
+        // The last pass: every box and bar has seen the press first, whatever the order of the siblings.
+        if (pass == PointerEventPass.Final && pointerEvent.type == PointerEventType.Press) overlayPressLanded()
     }
 
     override fun onCancelPointerInput() = Unit

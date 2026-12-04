@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.kienhoang.dualsubreplay.data.WordTap
 
 // The surfaces that draw the subtitle box (the video page, fullscreen and Split Screen Cinema) share this: what they take from the
 // player screen, the sizes of the box, and the one call that draws it. Fork-owned, so LearningPlayerRoot stays short.
@@ -78,6 +79,7 @@ internal fun HostedSubtitleOverlay(
     viewportHeightDp: Int? = null,
 ) {
     val state = host.state
+    val phrase = rememberPhraseSelection()
     LearningSubtitleOverlay(
         content = content,
         fontScale = fontScale,
@@ -97,7 +99,7 @@ internal fun HostedSubtitleOverlay(
         targetLanguageCode = state.targetLanguage,
         lockToVideo = state.lockOverlayToVideo,
         translationPosition = state.translationPosition,
-        onWordClick = host.viewModel::selectLearningWord,
+        onWordClick = pauseThenOpen({ phrase.actions.pause() }, host.viewModel::selectLearningWord),
         modifier = modifier,
         onPositionChange = host.onPosition,
         onHorizontalPositionChange = host.onHorizontalPosition,
@@ -109,6 +111,19 @@ internal fun HostedSubtitleOverlay(
         viewportHeightDp = viewportHeightDp,
     )
 }
+
+/**
+ * Studying a word from the box: the video pauses (the page's pause, so the time stays and nothing seeks) before the word card opens,
+ * in every surface and slot. Nothing resumes it when the card closes; a video already paused stays paused.
+ */
+internal fun pauseThenOpen(
+    pause: () -> Unit,
+    open: (WordTap) -> Unit,
+): (WordTap) -> Unit =
+    { tap ->
+        pause()
+        open(tap)
+    }
 
 /** What the player screen must have finished before any surface may show the box. */
 private fun DualSubUiState.readyForOverlay(): Boolean =

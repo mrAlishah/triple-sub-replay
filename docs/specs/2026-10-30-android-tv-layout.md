@@ -373,3 +373,7 @@ by itself on a TV (one extra key press).
 5. From the menu button ▼ reaches TV home without entering the page.
 6. Open the drawer with a mouse click over a playing video: the arrows move in the drawer, not the video.
 7. Switch between mouse and remote; a phone/tablet still opens the drawer by touch as before.
+
+## Fullscreen remote route (2026-12-04)
+
+Fullscreen is its own dialog window, so its keys never pass `MainActivity.dispatchKeyEvent`. `FullscreenRemoteKeys` (`ui/TvOverlayFocus.kt`) hooks that window in the TV layout only: the CC key, or OK held on the video, moves the focus to the subtitle box (its bar shows); a short OK is handed on to the video whole. With the focus in the box or bar, D-pad and OK work its buttons; Back hides the bar, then leaves fullscreen. See the [spec](2026-12-04-tv-overlay-interaction-refinements.md). UNVERIFIED on a TV.

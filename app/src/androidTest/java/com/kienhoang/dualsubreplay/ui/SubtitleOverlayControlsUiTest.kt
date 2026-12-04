@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -23,10 +24,12 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
@@ -37,7 +40,7 @@ import org.junit.Test
 
 /**
  * The one control bar of the subtitle box (floating, fullscreen and Split Screen Cinema), in isolation and on the real box:
- * hidden until a touch or the mouse, kept by the mouse or by focus, at the box's physical top-right corner, never moving the box,
+ * hidden until a long press (touch or mouse) and hidden by a press elsewhere or 2.5 s, never by hover, at the box's physical top-right corner, never moving the box,
  * never blocking the page behind. Instrumented: runs on a device or emulator only.
  */
 class SubtitleOverlayControlsUiTest {
@@ -51,12 +54,18 @@ class SubtitleOverlayControlsUiTest {
 
     private val content = LearningOverlayContent(originalText = "Hello world", translatedText = "Xin chao", statusText = null)
 
-    private fun show(layoutDirection: LayoutDirection = LayoutDirection.Ltr) {
+    private var positionChanges by mutableIntStateOf(0)
+
+    private fun show(
+        layoutDirection: LayoutDirection = LayoutDirection.Ltr,
+        fullscreen: Boolean = false,
+    ) {
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
                 DualSubTheme {
                     // The page behind the box, as the video is; the left 60% is the video panel, the right is the transcript.
-                    Row(Modifier.fillMaxSize()) {
+                    // The root watches presses elsewhere, as the player screen's root does.
+                    Row(Modifier.fillMaxSize().hideOverlayBarsOnPressElsewhere()) {
                         Box(
                             Modifier
                                 .weight(0.6f)
@@ -68,6 +77,8 @@ class SubtitleOverlayControlsUiTest {
                                 content = content,
                                 fontScale = scale,
                                 modifier = Modifier.align(Alignment.BottomCenter),
+                                isFullscreen = fullscreen,
+                                onPositionChange = { positionChanges++ },
                                 onSettings = { settingsOpened++ },
                                 onClose = { hidden++ },
                                 onFontScaleChange = { scale = it },
@@ -87,13 +98,15 @@ class SubtitleOverlayControlsUiTest {
     }
 
     private fun reveal() {
-        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { click(center) }
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { longClick(centerRight - Offset(8f, 0f)) }
         composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
     }
 
     @Test
-    fun theBarIsHiddenUntilTheBoxIsTouched() {
+    fun theBarIsHiddenUntilALongPressOnTheBoxAndAShortTapNeverShowsIt() {
         show()
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { click(centerRight - Offset(8f, 0f)) }
         composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
         reveal()
         composeRule.onNodeWithTag("subtitle_overlay_font_up").assertIsDisplayed()
@@ -103,15 +116,56 @@ class SubtitleOverlayControlsUiTest {
     }
 
     @Test
-    fun aMouseOverTheBoxShowsTheBarAndLeavingHidesItAfterAboutTwoAndAHalfSeconds() {
+    fun aMouseOverTheBoxAloneNeverShowsTheBar() {
         show()
         composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(center) }
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(topRight) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMouseClickAndHoldShowsTheBarAndAMouseClickPressesItsButtons() {
+        show()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { longClick(centerRight - Offset(8f, 0f)) }
         composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
-        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { exit() }
-        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.onNodeWithTag("subtitle_overlay_font_up").performMouseInput { click(center) }
+        composeRule.runOnIdle { assertEquals(1.05f, scale, 0.0001f) }
+        assertEquals("the press never reaches the video behind", 0, behindClicks)
+    }
+
+    @Test
+    fun theBarHidesAboutTwoAndAHalfSecondsAfterTheLastTouch() {
+        show()
+        reveal()
         composeRule.waitUntil(timeoutMillis = 6_000) {
             composeRule.onAllNodes(hasTestTag("subtitle_overlay_controls")).fetchSemanticsNodes().isEmpty()
         }
+    }
+
+    @Test
+    fun aPressOutsideTheBoxHidesTheBarAndStillReachesThePage() {
+        show()
+        reveal()
+        composeRule.onNodeWithTag("video_panel").performTouchInput { click(topLeft + Offset(20f, 20f)) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
+        assertEquals(1, behindClicks)
+    }
+
+    @Test
+    fun draggingTheBoxStillMovesItAndNeverShowsTheBar() {
+        show()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { swipeUp(startY = centerY, endY = top) }
+        composeRule.runOnIdle { assertTrue(positionChanges > 0) }
+        assertEquals(0, behindClicks)
+    }
+
+    @Test
+    fun inFullscreenTheBarStartsWithTheScreenModeButton() {
+        show(fullscreen = true)
+        reveal()
+        val mode = composeRule.onNodeWithTag("subtitle_overlay_screen_mode").getUnclippedBoundsInRoot()
+        val up = composeRule.onNodeWithTag("subtitle_overlay_font_up").getUnclippedBoundsInRoot()
+        assertTrue(mode.left < up.left)
     }
 
     @Test
@@ -173,17 +227,14 @@ class SubtitleOverlayControlsUiTest {
         composeRule.runOnIdle { assertEquals(1, settingsOpened) }
         composeRule.onNodeWithTag("subtitle_overlay_hide").performClick()
         composeRule.runOnIdle { assertEquals(1, hidden) }
+        assertEquals("bar presses never reach the video behind", 0, behindClicks)
     }
 
     @Test
     fun aPressOnTheVideoPanelOutsideTheBoxStillReachesThePage() {
         show()
         composeRule.onNodeWithTag("video_panel").performTouchInput {
-            click(
-                topLeft +
-                    androidx.compose.ui.geometry
-                        .Offset(20f, 20f),
-            )
+            click(topLeft + Offset(20f, 20f))
         }
         assertEquals(1, behindClicks)
     }

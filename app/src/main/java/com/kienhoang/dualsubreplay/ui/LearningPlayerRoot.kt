@@ -2,7 +2,9 @@ package com.kienhoang.dualsubreplay.ui
 
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -46,7 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -568,6 +572,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
 
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
         HideFullscreenSystemBars()
+        FullscreenRemoteKeys()
         if (!youtubeDialogVisible && overlayContent != null && effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY) {
             if (state.subtitlesClosedByUser || state.overlayHidden || overlayContent.isEmpty()) {
                 MovableSubtitleFab(
@@ -592,6 +597,8 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                 )
             }
         }
+        // Above the box and the video, sharing every press with them: fullscreen's own way to hide a bar on a press elsewhere.
+        Box(Modifier.matchParentSize().hideOverlayBarsOnPressElsewhere())
     }
 
     // Split Screen Cinema: the box over the video panel, beside the transcript.
@@ -689,7 +696,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         LocalTvLayout provides tvLayout,
         tvFocusShading(tvLayout),
     ) {
-        Box(Modifier.fillMaxSize().clearPhraseSelectionOnTapElsewhere(phraseSelection)) {
+        Box(Modifier.fillMaxSize().clearPhraseSelectionOnTapElsewhere(phraseSelection).hideOverlayBarsOnPressElsewhere()) {
             DualSubApp(
                 viewModel = viewModel,
                 playerMode = mode,
@@ -815,6 +822,10 @@ internal fun LearningSubtitleOverlay(
     }
 
     val controls = rememberOverlayControlsState()
+    // With the bar showing, Back hides it first; the next Back is the screen's own.
+    BackHandler(enabled = controls.visible) { controls.hide() }
+    val phrase = rememberPhraseSelection()
+    val inputMode = LocalInputModeManager.current
     val configuration = LocalConfiguration.current
     val heightDp = viewportHeightDp ?: configuration.screenHeightDp
     val density = LocalDensity.current
@@ -854,7 +865,15 @@ internal fun LearningSubtitleOverlay(
     OverlayWithControls(
         controls = controls,
         bar = {
-            SubtitleOverlayControls(controls, fontScale, onFontScaleChange, onSettings, onClose, LocalTranslationSourceInfo.current.refresh)
+            SubtitleOverlayControls(
+                controls,
+                fontScale,
+                onFontScaleChange,
+                onSettings,
+                onClose,
+                LocalTranslationSourceInfo.current.refresh,
+                fullscreen = isFullscreen,
+            )
         },
         modifier =
             modifier
@@ -864,11 +883,13 @@ internal fun LearningSubtitleOverlay(
                     parentWidthPx = (coordinates.parentLayoutCoordinates?.size?.width ?: 0)
                 }.absoluteOffset { IntOffset(horizontalShiftPx, 0) }
                 .tvOverlayWatch(),
+        minWidth = if (isFullscreen) OVERLAY_CONTROLS_FULLSCREEN_MIN_WIDTH else OVERLAY_CONTROLS_MIN_WIDTH,
     ) {
         Surface(
             modifier =
                 Modifier
                     .testTag("learning_subtitle_overlay")
+                    .watchOverlayPresses(controls, phrase)
                     .tvOverlayTarget()
                     // One gesture moves both ways at once, so the box follows the finger diagonally.
                     .pointerInput(movableEnabled) {
@@ -891,7 +912,13 @@ internal fun LearningSubtitleOverlay(
                                 )
                             }
                         }
-                    }.clickable { controls.interacted() },
+                    }
+                    // Gesture ownership: a long press on the background shows the bar; a press on a subtitle line is the line's
+                    // (word tap, phrase selection); a drag moves the box. OK from the remote shows the bar too.
+                    .combinedClickable(
+                        onClick = { if (inputMode.inputMode == InputMode.Keyboard) controls.interacted() },
+                        onLongClick = { if (!phrase.pressedSubtitle) controls.interacted() },
+                    ),
             shape = RoundedCornerShape(10.dp),
             color = backgroundColor,
             contentColor = Color(0xFFF3FAFA),
@@ -957,7 +984,7 @@ internal fun LearningSubtitleOverlay(
                                         translated = false,
                                         highlightColor = highlightColor,
                                         onWordClick = onWordClick,
-                                        onBlankTap = controls::interacted,
+                                        onBlankTap = {},
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 } else {
@@ -1017,7 +1044,7 @@ internal fun LearningSubtitleOverlay(
                                         translated = true,
                                         highlightColor = highlightColor,
                                         onWordClick = onWordClick,
-                                        onBlankTap = controls::interacted,
+                                        onBlankTap = {},
                                         alignedOriginalTokens = origTokens,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -1058,9 +1085,7 @@ internal fun LearningSubtitleOverlay(
                                                     content.segment,
                                                     highlightColor,
                                                     onWordClick,
-                                                ) {
-                                                    controls.interacted()
-                                                }
+                                                ) {}
                                             }
                                         }
                                 }

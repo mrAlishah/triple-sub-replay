@@ -218,6 +218,6 @@
     <string name="screen_layout_standard">Padrão</string>
     <string name="screen_layout_cinema">Cinema em tela dividida</string>
     <string name="screen_layout_description">O cinema em tela dividida amplia o vídeo por todo o lado esquerdo e mantém a transcrição ao lado. Usa a divisão na horizontal e o seu divisor; a tela cheia é separada.</string>
-    <string name="screen_layout_enter">Ativar cinema em tela dividida</string>
-    <string name="screen_layout_exit">Voltar ao layout padrão</string>
+    <string name="screen_mode_button">Modo de tela: %1$s. Mudar para %2$s</string>
+    <string name="screen_mode_fullscreen">Tela cheia</string>
 </resources>

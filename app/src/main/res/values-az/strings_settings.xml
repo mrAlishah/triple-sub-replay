@@ -219,6 +219,6 @@
     <string name="screen_layout_standard">Standart</string>
     <string name="screen_layout_cinema">Bölünmüş ekran kinosu</string>
     <string name="screen_layout_description">Bölünmüş ekran kinosu videonu sol tərəfin hamısına yayır, transkript yanında qalır. Üfüqi bölmə görünüşü və onun ayırıcısından istifadə edir; tam ekran ayrıdır.</string>
-    <string name="screen_layout_enter">Bölünmüş ekran kinosuna keç</string>
-    <string name="screen_layout_exit">Standart düzümə qayıt</string>
+    <string name="screen_mode_button">Ekran rejimi: %1$s. %2$s rejiminə keç</string>
+    <string name="screen_mode_fullscreen">Tam ekran</string>
 </resources>

@@ -821,10 +821,10 @@ internal fun LearningSubtitleOverlay(
         return
     }
 
-    val controls = rememberOverlayControlsState()
+    val phrase = rememberPhraseSelection()
+    val controls = rememberOverlayControlsState(selecting = phrase.selection != null)
     // With the bar showing, Back hides it first; the next Back is the screen's own.
     BackHandler(enabled = controls.visible) { controls.hide() }
-    val phrase = rememberPhraseSelection()
     val inputMode = LocalInputModeManager.current
     val configuration = LocalConfiguration.current
     val heightDp = viewportHeightDp ?: configuration.screenHeightDp
@@ -913,10 +913,11 @@ internal fun LearningSubtitleOverlay(
                             }
                         }
                     }
-                    // Gesture ownership: a long press on the background shows the bar; a press on a subtitle line is the line's
-                    // (word tap, phrase selection); a drag moves the box. OK from the remote shows the bar too.
+                    // Gesture ownership: a mouse moving over the box shows the bar (watchOverlayPresses); a click or tap on the
+                    // background hides it, and a long press shows it (touch has no hover); a press on a word or phrase is the line's
+                    // (word card, phrase selection); a drag moves the box. OK from the remote shows the bar.
                     .combinedClickable(
-                        onClick = { if (inputMode.inputMode == InputMode.Keyboard) controls.interacted() },
+                        onClick = { if (inputMode.inputMode == InputMode.Keyboard) controls.interacted() else controls.hide() },
                         onLongClick = { if (!phrase.pressedSubtitle) controls.interacted() },
                     ),
             shape = RoundedCornerShape(10.dp),
@@ -984,7 +985,7 @@ internal fun LearningSubtitleOverlay(
                                         translated = false,
                                         highlightColor = highlightColor,
                                         onWordClick = onWordClick,
-                                        onBlankTap = {},
+                                        onBlankTap = controls::hide,
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 } else {
@@ -1044,7 +1045,7 @@ internal fun LearningSubtitleOverlay(
                                         translated = true,
                                         highlightColor = highlightColor,
                                         onWordClick = onWordClick,
-                                        onBlankTap = {},
+                                        onBlankTap = controls::hide,
                                         alignedOriginalTokens = origTokens,
                                         overflow = TextOverflow.Ellipsis,
                                     )

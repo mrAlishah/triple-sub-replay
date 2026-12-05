@@ -1,6 +1,9 @@
 package com.kienhoang.dualsubreplay.ui
 
 import android.view.KeyEvent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import com.kienhoang.dualsubreplay.data.AnalyzedToken
 import com.kienhoang.dualsubreplay.data.PartOfSpeech
 import com.kienhoang.dualsubreplay.data.WordTap
@@ -100,7 +103,71 @@ class TvOverlayRefinementsTest {
         val check = handler.indexOf("if (fullscreen() || videoId() !== id || !player.isConnected) return;")
         assertTrue(check >= 0)
         assertTrue("checked before the button is pressed", check < handler.indexOf("button.click()"))
-        assertTrue("checked before the player is asked", check < handler.indexOf("enter.call(player)"))
+        assertTrue("checked before the player is asked", check < handler.indexOf("enter.call(box)"))
+    }
+
+    @Test
+    fun fullscreenPressesYouTubesOwnButtonBesideThePlayerOrAsksTheBoxWithTheControls() {
+        val handler = webFullscreenArmScript().substringAfter("if (event.type !== 'touchend') return;")
+        // On m.youtube.com the fullscreen button sits in #player-control-container, outside #movie_player; asking #movie_player
+        // alone made only the video fullscreen, without YouTube's controls or exit button.
+        assertTrue(handler.contains("const box = container && container.contains(player) ? container : player;"))
+        assertTrue(handler.contains("box.querySelector('.ytp-fullscreen-button, .fullscreen-icon')"))
+        assertTrue(handler.indexOf("button.click()") < handler.indexOf("enter.call(box)"))
+        assertFalse(handler.contains("player.querySelector('.ytp-fullscreen-button"))
+        assertFalse(handler.contains("enter.call(player)"))
+    }
+
+    @Test
+    fun onATvThePlayerNeverHidesTheMousePointer() {
+        // The touch site's .ytp-autohide{cursor:none} is never lifted by a mouse move; the TV style only puts the pointer back.
+        val script = webTvFocusScript(true)
+        assertTrue(script.contains(".ytp-autohide{cursor:auto !important;}"))
+        assertEquals(1, Regex("cursor").findAll(script).count())
+    }
+
+    // Hover shows the bar
+
+    private fun hover(
+        type: PointerEventType = PointerEventType.Move,
+        pointer: PointerType = PointerType.Mouse,
+        pressed: Boolean = false,
+        at: Offset = Offset(10f, 10f),
+        last: Offset? = Offset(4f, 4f),
+    ) = hoverRevealsOverlayBar(type, pointer, pressed, at, last)
+
+    @Test
+    fun aMovingMouseOrPenShowsTheBarAndAStillOneDoesNot() {
+        assertTrue(hover())
+        assertTrue(hover(type = PointerEventType.Enter, last = null))
+        assertTrue(hover(pointer = PointerType.Stylus))
+        // Standing still: the 8 s run out under a cursor that does not move.
+        assertFalse(hover(last = Offset(10f, 10f)))
+        // The hover Enter after a click that hid the bar comes at the same spot: the bar stays hidden until the mouse moves.
+        assertFalse(hover(type = PointerEventType.Enter, last = Offset(10f, 10f)))
+    }
+
+    @Test
+    fun touchDragsPressesAndExitsNeverShowTheBarByHover() {
+        assertFalse(hover(pointer = PointerType.Touch))
+        assertFalse(hover(pressed = true))
+        assertFalse(hover(type = PointerEventType.Exit))
+        assertFalse(hover(type = PointerEventType.Press))
+        assertFalse(hover(type = PointerEventType.Release))
+    }
+
+    @Test
+    fun aClickOnTheBackgroundHidesTheBarAndOnlyTheNextMovementBringsItBack() {
+        val controls = OverlayControlsState()
+        controls.interacted()
+        assertTrue(controls.visible)
+        controls.hide()
+        assertFalse(controls.visible)
+        // A press inside that ends does not bring it back; only the next movement does.
+        controls.pressedInside = true
+        controls.touched()
+        controls.pressEnded()
+        assertFalse(controls.visible)
     }
 
     // Fullscreen remote keys
@@ -179,7 +246,7 @@ class TvOverlayRefinementsTest {
         assertNull(fullscreenControlsHideDelayMs(held = true, focused = false, lastActivityMs = 0, nowMs = 60_000))
         assertNull(fullscreenControlsHideDelayMs(held = false, focused = true, lastActivityMs = 0, nowMs = 60_000))
         assertEquals(FULLSCREEN_CONTROLS_HIDE_MS, fullscreenControlsHideDelayMs(false, false, lastActivityMs = 5_000, nowMs = 5_000))
-        assertEquals(0L, fullscreenControlsHideDelayMs(false, false, lastActivityMs = 0, nowMs = 2_600))
+        assertEquals(0L, fullscreenControlsHideDelayMs(false, false, lastActivityMs = 0, nowMs = 8_100))
     }
 
     // Pausing for the word card

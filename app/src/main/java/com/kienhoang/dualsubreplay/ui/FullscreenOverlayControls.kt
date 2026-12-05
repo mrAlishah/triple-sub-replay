@@ -36,11 +36,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
@@ -78,8 +80,8 @@ internal const val OVERLAY_FONT_SCALE_PREFERENCE = "overlay_font_scale"
 /** Percentage points one press of Up or Down changes the fullscreen scale by. */
 internal const val FULLSCREEN_FONT_SCALE_STEP_PERCENT = 5
 
-/** The bar hides this long after the cursor left or the last press. */
-internal const val FULLSCREEN_CONTROLS_HIDE_MS = 2_500L
+/** The bar hides this long after the last mouse movement over it or its box, or the last press on them. */
+internal const val FULLSCREEN_CONTROLS_HIDE_MS = 8_000L
 
 /** The fullscreen scale in force: the saved one, else the normal-mode scale; always inside the app's safe limits. */
 internal fun fullscreenFontScale(
@@ -103,7 +105,7 @@ internal fun canStepFullscreenFontScale(
 
 /**
  * How long until the bar hides: null while something holds it ([held]: a finger or button is down, or a dialog it opened has the
- * window) or the remote's focus is in it, else what is left of the 2.5 s.
+ * window, or a phrase is selected) or the remote's focus is in it, else what is left of the 8 s.
  */
 internal fun fullscreenControlsHideDelayMs(
     held: Boolean,
@@ -146,13 +148,13 @@ internal class OverlayControlsState {
     /** The Re-translate dialog is open: its window takes the focus, but the bar it came from stays. */
     var dialogOpen by mutableStateOf(false)
 
-    /** Shows the bar: a long press on the box, OK on it, or the remote's focus arriving. */
+    /** Shows the bar and restarts the 8 s: a mouse moving over the box or bar, a long press on the box, OK, or remote focus. */
     fun interacted() {
         lastActivityMs = SystemClock.uptimeMillis()
         visible = true
     }
 
-    /** A press on the box or the bar ended: restarts the 2.5 s when the bar shows, never shows it. */
+    /** A press on the box or the bar ended: restarts the 8 s when the bar shows, never shows it. */
     fun touched() {
         if (visible) lastActivityMs = SystemClock.uptimeMillis()
     }
@@ -185,7 +187,7 @@ private val overlayBars = mutableSetOf<OverlayControlsState>()
 internal fun overlayPressLanded() = overlayBars.toList().forEach { it.pressEnded() }
 
 @Composable
-internal fun rememberOverlayControlsState(): OverlayControlsState {
+internal fun rememberOverlayControlsState(selecting: Boolean = false): OverlayControlsState {
     val state = remember { OverlayControlsState() }
     DisposableEffect(state) {
         overlayBars += state
@@ -194,11 +196,11 @@ internal fun rememberOverlayControlsState(): OverlayControlsState {
     // Another window (the language settings, the word card, Re-translate) has the focus: the bar it came from waits for it.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
-    LaunchedEffect(state.visible, state.holding, state.focused, state.dialogOpen, state.lastActivityMs, windowFocused, keys) {
+    LaunchedEffect(state.visible, state.holding, state.focused, state.dialogOpen, state.lastActivityMs, windowFocused, keys, selecting) {
         if (!state.visible) return@LaunchedEffect
         val wait =
             fullscreenControlsHideDelayMs(
-                state.holding || state.dialogOpen || !windowFocused,
+                state.holding || state.dialogOpen || !windowFocused || selecting,
                 state.focused && keys,
                 state.lastActivityMs,
                 SystemClock.uptimeMillis(),
@@ -352,9 +354,27 @@ private fun ControlButton(
 }
 
 /**
- * Marks presses that start on the box or the bar ([OverlayControlsState.pressedInside], [OverlayControlsState.holding]) and, for the
- * box, starts each press as "not on a subtitle line" ([phrase]; the line says otherwise while it handles the press). It only
- * watches, and it does not share with the siblings behind: a press here is never also the video's (the TV fullscreen bug).
+ * Whether a pointer event over the box or the bar shows the bar: a mouse or pen that really moved, with no button down. A pointer
+ * that stays still never does, so a click that hid the bar (and the hover Enter Android sends after it, at the same spot) does not
+ * bring it back; the next movement does.
+ */
+internal fun hoverRevealsOverlayBar(
+    type: PointerEventType,
+    pointer: PointerType,
+    pressed: Boolean,
+    position: Offset,
+    lastPosition: Offset?,
+): Boolean =
+    (type == PointerEventType.Enter || type == PointerEventType.Move) &&
+        (pointer == PointerType.Mouse || pointer == PointerType.Stylus) &&
+        !pressed &&
+        position != lastPosition
+
+/**
+ * Shows the bar while a mouse moves over the box or the bar ([hoverRevealsOverlayBar]). Marks presses that start on the box or
+ * the bar ([OverlayControlsState.pressedInside], [OverlayControlsState.holding]) and, for the box, starts each press as "not on a
+ * subtitle line" ([phrase]; the line says otherwise while it handles the press). It only watches (it never consumes), and it does
+ * not share with the siblings behind: a press or a hover here is never also the video's (the TV fullscreen bug).
  */
 internal fun Modifier.watchOverlayPresses(
     controls: OverlayControlsState,
@@ -378,12 +398,19 @@ private class OverlayPressNode(
     var phrase: PhraseSelectionController?,
 ) : Modifier.Node(),
     PointerInputModifierNode {
+    private var lastPosition: Offset? = null
+
     override fun onPointerEvent(
         pointerEvent: PointerEvent,
         pass: PointerEventPass,
         bounds: IntSize,
     ) {
         if (pass != PointerEventPass.Initial) return
+        pointerEvent.changes.firstOrNull()?.let { change ->
+            val reveals = hoverRevealsOverlayBar(pointerEvent.type, change.type, change.pressed, change.position, lastPosition)
+            lastPosition = change.position
+            if (reveals) controls.interacted()
+        }
         when (pointerEvent.type) {
             PointerEventType.Press -> {
                 controls.pressedInside = true

@@ -43,6 +43,10 @@ a short OK still reaches the video. D-pad then moves between box and buttons, OK
 
 ## 3. Long press shows the bar
 
+> **Superseded 2026-12-05** ([spec](2026-12-05-tv-native-player-and-hover-overlay.md)): a moving mouse shows the bar again, it
+> hides after 8 s (not 2.5 s) and at once on a background click; the long press stays only as the touch path. The fullscreen
+> entry in section 1 now asks YouTube's player box with its controls, not `#movie_player`.
+
 - Hidden by default. Shown by: a long press (touch, or mouse click-and-hold) on the box's background, padding or the space
   beside a line; OK on the box from the remote; remote focus entering the box (the D-pad-left jump from the transcript, the CC
   key, holding OK in fullscreen). Mouse hover and a short tap no longer show it.

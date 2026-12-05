@@ -22,7 +22,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
@@ -40,7 +39,8 @@ import org.junit.Test
 
 /**
  * The one control bar of the subtitle box (floating, fullscreen and Split Screen Cinema), in isolation and on the real box:
- * hidden until a long press (touch or mouse) and hidden by a press elsewhere or 2.5 s, never by hover, at the box's physical top-right corner, never moving the box,
+ * shown by a mouse moving over the box (or a long press, for touch), hidden by a click on the box's background, a press elsewhere
+ * or 8 s without movement, at the box's physical top-right corner, never moving the box,
  * never blocking the page behind. Instrumented: runs on a device or emulator only.
  */
 class SubtitleOverlayControlsUiTest {
@@ -103,7 +103,7 @@ class SubtitleOverlayControlsUiTest {
     }
 
     @Test
-    fun theBarIsHiddenUntilALongPressOnTheBoxAndAShortTapNeverShowsIt() {
+    fun touchShowsTheBarWithALongPressAndAShortTapNeverShowsIt() {
         show()
         composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
         composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { click(centerRight - Offset(8f, 0f)) }
@@ -116,30 +116,39 @@ class SubtitleOverlayControlsUiTest {
     }
 
     @Test
-    fun aMouseOverTheBoxAloneNeverShowsTheBar() {
+    fun aMouseMovingOverTheBoxShowsTheBarAndItsButtonsTakeAClick() {
         show()
         composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(center) }
-        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(topRight) }
-        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
-    }
-
-    @Test
-    fun aMouseClickAndHoldShowsTheBarAndAMouseClickPressesItsButtons() {
-        show()
-        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { longClick(centerRight - Offset(8f, 0f)) }
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(centerRight - Offset(8f, 0f)) }
         composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
         composeRule.onNodeWithTag("subtitle_overlay_font_up").performMouseInput { click(center) }
         composeRule.runOnIdle { assertEquals(1.05f, scale, 0.0001f) }
-        assertEquals("the press never reaches the video behind", 0, behindClicks)
+        assertEquals("neither the hover nor the click reaches the video behind", 0, behindClicks)
     }
 
     @Test
-    fun theBarHidesAboutTwoAndAHalfSecondsAfterTheLastTouch() {
+    fun aClickOnTheBoxBackgroundHidesTheBarUntilTheMouseMovesAgain() {
         show()
-        reveal()
-        composeRule.waitUntil(timeoutMillis = 6_000) {
-            composeRule.onAllNodes(hasTestTag("subtitle_overlay_controls")).fetchSemanticsNodes().isEmpty()
-        }
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(centerRight - Offset(8f, 0f)) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { click(centerRight - Offset(8f, 0f)) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").assertIsDisplayed()
+        assertEquals(0, behindClicks)
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(centerRight - Offset(20f, 0f)) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+    }
+
+    @Test
+    fun theBarHidesAboutEightSecondsAfterTheLastMovementEvenUnderAStillCursor() {
+        show()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performMouseInput { moveTo(centerRight - Offset(8f, 0f)) }
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(5_000)
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertIsDisplayed()
+        composeRule.mainClock.advanceTimeBy(3_500)
+        composeRule.onNodeWithTag("subtitle_overlay_controls").assertDoesNotExist()
     }
 
     @Test

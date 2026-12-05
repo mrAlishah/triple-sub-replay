@@ -67,10 +67,9 @@ class CinemaLayoutTest {
                 .filter { it.isNotBlank() }
                 .flatMap { it.substringBefore("{").split(",") }
                 .map { it.trim() }
-        assertEquals(6, css.split("}").count { it.isNotBlank() })
-        selectors.forEach { selector ->
-            assertTrue(selector, selector.startsWith("html.$CINEMA_HTML_CLASS") || selector.startsWith(".$CINEMA_PATH_CLASS"))
-        }
+        assertEquals(7, css.split("}").count { it.isNotBlank() })
+        // Every rule hangs on the <html> class, so removing that one class switches the whole restyle off at once.
+        selectors.forEach { selector -> assertTrue(selector, selector.startsWith("html.$CINEMA_HTML_CLASS")) }
         // The video keeps its aspect ratio: contained, never stretched or cropped.
         assertTrue(on.contains("object-fit:contain !important"))
         assertFalse(on.contains("object-fit:cover"))
@@ -108,9 +107,9 @@ class CinemaLayoutTest {
 
     @Test
     fun turningItOffRemovesEveryClassAndTheStyle() {
-        assertTrue(off.contains("if (!false) { undo(); return 'off'; }"))
+        assertTrue(off.contains("if (!false || document.fullscreenElement || document.webkitFullscreenElement) { undo(); return 'off'; }"))
         assertTrue(on.contains("html.classList.remove('$CINEMA_HTML_CLASS')"))
-        assertTrue(on.contains("element.classList.remove('$CINEMA_PATH_CLASS', '$CINEMA_PLAYER_CLASS')"))
+        assertTrue(on.contains("element.classList.remove('$CINEMA_PATH_CLASS', '$CINEMA_PLAYER_CLASS', '$CINEMA_FILL_CLASS')"))
         assertTrue(on.contains("state.style.parentNode.removeChild(state.style)"))
         assertTrue(on.contains("window.__dualSubCinema = null"))
     }
@@ -118,9 +117,56 @@ class CinemaLayoutTest {
     @Test
     fun switchingLayoutsReappliesOrRestoresWithoutANewPlayer() {
         // The same player and video id keep the same restyle; a new video re-marks it; nothing creates or replaces a player.
-        assertTrue(on.contains("state.player === player && state.id === id"))
+        assertTrue(on.contains("state.box === box && state.player === player && state.id === id"))
         assertFalse(on.contains("createElement('video')"))
         assertFalse(on.contains("appendChild(player"))
         assertEquals(1, Regex("createElement\\(").findAll(on).count())
+    }
+
+    private val css: String
+        get() {
+            val styleText = on.substringAfter("style.textContent =").substringBefore("(document.head")
+            val parts = Regex("'([^']*)'").findAll(styleText)
+            return parts.joinToString("") { it.groupValues[1] }
+        }
+
+    @Test
+    fun theNativeControlsBesideThePlayerAreNeverHiddenOrRestyled() {
+        // m.youtube.com (the TV layout) keeps its controls in #player-control-container, beside #player inside
+        // #player-container-id: that whole box is what moves, so the controls move with the video.
+        assertTrue(on.contains("const container = document.getElementById('player-container-id');"))
+        assertTrue(on.contains("const box = container && container.contains(player) ? container : player;"))
+        // Only siblings outside the box are made transparent and unclickable; the box and what is inside it are exempt.
+        assertTrue(css.contains(".$CINEMA_PATH_CLASS > :not(.$CINEMA_PATH_CLASS):not(.$CINEMA_PLAYER_CLASS){opacity:0"))
+        val inside = css.split("}").filter { "#movie_player" in it }.map { it.substringBefore("{") }
+        val sizing =
+            listOf(
+                "html.$CINEMA_HTML_CLASS #movie_player .html5-video-container",
+                "html.$CINEMA_HTML_CLASS #movie_player video",
+            )
+        assertEquals(sizing, inside)
+        val untouched = listOf("display:none", "visibility:hidden", "cursor", "ytp-chrome", "ytp-autohide", "player-control", "ytm-custom")
+        untouched.forEach { assertFalse(it, css.contains(it)) }
+        val pointerRules = Regex("pointer-events").findAll(css)
+        assertEquals(1, pointerRules.count())
+        // Between the box and #movie_player (the touch site's #player) only sizing: fill the box, no padding-made 16:9 height.
+        val fill = css.substringAfter(".$CINEMA_FILL_CLASS{").substringBefore("}")
+        val properties =
+            fill
+                .split(";")
+                .filter { it.isNotBlank() }
+                .map { it.substringBefore(":") }
+                .toSet()
+        assertEquals(setOf("position", "top", "left", "width", "height", "max-width", "max-height", "margin", "padding"), properties)
+    }
+
+    @Test
+    fun thePagesOwnFullscreenAlwaysWinsOverTheRestyle() {
+        // Checked before anything is marked, so a late tick during fullscreen removes the restyle instead of adding it.
+        val guard = on.indexOf("document.fullscreenElement || document.webkitFullscreenElement) { undo(); return 'off'; }")
+        assertTrue(guard >= 0)
+        assertTrue(guard < on.indexOf("classList.add("))
+        // The restyle is put back only if its <html> class is still there; anything else re-marks it from scratch.
+        assertTrue(on.contains("html.classList.contains('$CINEMA_HTML_CLASS')"))
     }
 }

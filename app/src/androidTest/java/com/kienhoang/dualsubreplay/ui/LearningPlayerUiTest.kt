@@ -11,9 +11,11 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -256,7 +258,7 @@ class LearningPlayerUiTest {
     }
 
     @Test
-    fun learningOverlayHidesActionsUntilTapped() {
+    fun learningOverlayHidesActionsUntilLongPressed() {
         composeRule.setContent {
             DualSubTheme {
                 LearningSubtitleOverlay(
@@ -275,7 +277,11 @@ class LearningPlayerUiTest {
 
         composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("Hide dual subtitles").assertDoesNotExist()
-        composeRule.onNodeWithTag("learning_subtitle_overlay").performClick()
+        // A tap on the box never shows the bar (2026-12-05: a tap on the background hides it); a long press on its edge does (touch
+        // has no hover; a mouse shows it by moving, see SubtitleOverlayControlsUiTest).
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { click(centerLeft.copy(x = 6f)) }
+        composeRule.onNodeWithContentDescription("Hide dual subtitles").assertDoesNotExist()
+        composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { longClick(centerLeft.copy(x = 6f)) }
         composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Hide dual subtitles").assertIsDisplayed()
     }

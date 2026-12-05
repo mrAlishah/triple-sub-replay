@@ -54,8 +54,10 @@ internal fun webTvFocusScript(enabled: Boolean): String =
       if (old && old.style && old.style.isConnected) return true;
       if (old) document.removeEventListener('keydown', old.listener, true);
       const style = document.createElement('style');
+      // The touch site hides the mouse pointer while its controls are hidden (.ytp-autohide) and, unlike the
+      // desktop site, never shows it again on a mouse move; with Cinema or fullscreen the player covers the whole page.
       style.textContent = 'html:not(.dualsub-tv-watch) *:focus{outline:4px solid #00C5E5 !important;' +
-        'outline-offset:2px !important;}';
+        'outline-offset:2px !important;}.ytp-autohide{cursor:auto !important;}';
       (document.head || document.documentElement).appendChild(style);
       const selector = 'a[href],button,input,textarea,select,[role="button"],[role="link"],[role="tab"],' +
         '[tabindex]:not([tabindex="-1"])';

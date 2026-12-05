@@ -82,12 +82,18 @@ private const val CINEMA_CHECK_MS = 1_000L
 internal const val CINEMA_HTML_CLASS = "dualsub-cinema"
 internal const val CINEMA_PATH_CLASS = "dualsub-cinema-path"
 internal const val CINEMA_PLAYER_CLASS = "dualsub-cinema-player"
+internal const val CINEMA_FILL_CLASS = "dualsub-cinema-fill"
 
 /**
  * Turns the cinema restyle on, or (when [enabled] is false) removes every trace of it. Idempotent: the app runs it again every
- * second, since a YouTube page changes video without reloading. It restyles only `#movie_player` (the player YouTube uses on its
- * touch and desktop pages) and clears what could trap a fixed box; everything else on the page is made transparent and unclickable, not removed, so its transcript
- * and description stay readable for the app. It returns "on", "off" or "fallback"; on "fallback" nothing is left changed.
+ * second, since a YouTube page changes video without reloading. It only moves and sizes YouTube's player box: on the touch site
+ * (m.youtube.com, the TV layout) that is `#player-container-id`, which holds `#movie_player` and, beside it, the native controls
+ * (`#player-control-container`: play, seek bar, time, settings, captions, fullscreen); on the desktop site the controls are inside
+ * `#movie_player`, so the box is the player itself. The box fills the WebView; nothing inside it is hidden, restyled or made
+ * unclickable, so YouTube keeps showing and auto-hiding its own controls. Everything else on the page is made transparent and
+ * unclickable, not removed, so its transcript and description stay readable for the app. Every rule hangs on the `<html>` class,
+ * and the page's own fullscreen always wins: while it is on, the restyle is removed. It returns "on", "off" or "fallback"; on
+ * "fallback" nothing is left changed.
  */
 internal fun webCinemaScript(enabled: Boolean): String =
     """
@@ -99,49 +105,62 @@ internal fun webCinemaScript(enabled: Boolean): String =
       const undo = function() {
         html.classList.remove('$CINEMA_HTML_CLASS');
         if (state) {
-          state.marked.forEach(function(element) { element.classList.remove('$CINEMA_PATH_CLASS', '$CINEMA_PLAYER_CLASS'); });
+          state.marked.forEach(function(element) {
+            element.classList.remove('$CINEMA_PATH_CLASS', '$CINEMA_PLAYER_CLASS', '$CINEMA_FILL_CLASS');
+          });
           if (state.style && state.style.parentNode) state.style.parentNode.removeChild(state.style);
           window.__dualSubCinema = null;
           window.dispatchEvent(new Event('resize'));
         }
       };
-      if (!$enabled) { undo(); return 'off'; }
+      if (!$enabled || document.fullscreenElement || document.webkitFullscreenElement) { undo(); return 'off'; }
       const watch = window.location.pathname === '/watch';
       const id = watch ? new URLSearchParams(window.location.search).get('v') : null;
       const player = watch ? document.getElementById('movie_player') : null;
       const video = player ? player.querySelector('video') : null;
       if (!id || !player || !video || window.__dualSubCinemaFailed === id) { undo(); return 'fallback'; }
-      if (state && state.player === player && state.id === id && state.style.isConnected) {
-        const box = player.getBoundingClientRect();
-        const fills = box.width >= window.innerWidth - 2 && box.height >= window.innerHeight - 2;
+      const container = document.getElementById('player-container-id');
+      const box = container && container.contains(player) ? container : player;
+      if (state && state.box === box && state.player === player && state.id === id && state.style.isConnected &&
+        html.classList.contains('$CINEMA_HTML_CLASS')) {
+        const rect = box.getBoundingClientRect();
+        const fills = rect.width >= window.innerWidth - 2 && rect.height >= window.innerHeight - 2;
         if (!fills && Date.now() - state.at > 1500) { window.__dualSubCinemaFailed = id; undo(); return 'fallback'; }
         return 'on';
       }
       undo();
-      const marked = [player];
-      for (let element = player.parentElement; element && element !== html; element = element.parentElement) {
+      const marked = [box];
+      for (let element = box.parentElement; element && element !== html; element = element.parentElement) {
         element.classList.add('$CINEMA_PATH_CLASS');
         marked.push(element);
       }
-      player.classList.add('$CINEMA_PLAYER_CLASS');
+      for (let element = player; element && element !== box; element = element.parentElement) {
+        element.classList.add('$CINEMA_FILL_CLASS');
+        marked.push(element);
+      }
+      box.classList.add('$CINEMA_PLAYER_CLASS');
       const style = document.createElement('style');
       style.textContent =
         'html.$CINEMA_HTML_CLASS,html.$CINEMA_HTML_CLASS body{overflow:hidden !important;overscroll-behavior:none !important;}' +
-        '.$CINEMA_PATH_CLASS{transform:none !important;filter:none !important;perspective:none !important;contain:none !important;' +
-        'will-change:auto !important;clip-path:none !important;opacity:1 !important;isolation:auto !important;z-index:auto !important;' +
-        'overflow:visible !important;container-type:normal !important;content-visibility:visible !important;' +
+        'html.$CINEMA_HTML_CLASS .$CINEMA_PATH_CLASS{transform:none !important;filter:none !important;perspective:none !important;' +
+        'contain:none !important;will-change:auto !important;clip-path:none !important;opacity:1 !important;isolation:auto !important;' +
+        'z-index:auto !important;overflow:visible !important;container-type:normal !important;content-visibility:visible !important;' +
         'backdrop-filter:none !important;translate:none !important;scale:none !important;rotate:none !important;mask:none !important;}' +
-        '.$CINEMA_PATH_CLASS > :not(.$CINEMA_PATH_CLASS):not(.$CINEMA_PLAYER_CLASS){opacity:0 !important;pointer-events:none !important;}' +
-        'html.$CINEMA_HTML_CLASS #movie_player.$CINEMA_PLAYER_CLASS{position:fixed !important;top:0 !important;left:0 !important;' +
-        'right:0 !important;bottom:0 !important;width:100vw !important;height:100vh !important;max-width:none !important;' +
-        'max-height:none !important;margin:0 !important;padding:0 !important;z-index:2147483000 !important;background:#000 !important;}' +
-        'html.$CINEMA_HTML_CLASS #movie_player.$CINEMA_PLAYER_CLASS .html5-video-container{position:absolute !important;top:0 !important;' +
+        'html.$CINEMA_HTML_CLASS .$CINEMA_PATH_CLASS > :not(.$CINEMA_PATH_CLASS):not(.$CINEMA_PLAYER_CLASS){opacity:0 !important;' +
+        'pointer-events:none !important;}' +
+        'html.$CINEMA_HTML_CLASS .$CINEMA_PLAYER_CLASS{position:fixed !important;top:0 !important;left:0 !important;right:0 !important;' +
+        'bottom:0 !important;width:100vw !important;height:100vh !important;max-width:none !important;max-height:none !important;' +
+        'margin:0 !important;padding:0 !important;z-index:2147483000 !important;background:#000 !important;}' +
+        'html.$CINEMA_HTML_CLASS .$CINEMA_FILL_CLASS{position:absolute !important;top:0 !important;left:0 !important;' +
+        'width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;margin:0 !important;' +
+        'padding:0 !important;}' +
+        'html.$CINEMA_HTML_CLASS #movie_player .html5-video-container{position:absolute !important;top:0 !important;' +
         'left:0 !important;width:100% !important;height:100% !important;}' +
-        'html.$CINEMA_HTML_CLASS #movie_player.$CINEMA_PLAYER_CLASS video{position:absolute !important;top:0 !important;left:0 !important;' +
+        'html.$CINEMA_HTML_CLASS #movie_player video{position:absolute !important;top:0 !important;left:0 !important;' +
         'width:100% !important;height:100% !important;object-fit:contain !important;}';
       (document.head || html).appendChild(style);
       html.classList.add('$CINEMA_HTML_CLASS');
-      window.__dualSubCinema = { player: player, id: id, style: style, marked: marked, at: Date.now() };
+      window.__dualSubCinema = { box: box, player: player, id: id, style: style, marked: marked, at: Date.now() };
       window.dispatchEvent(new Event('resize'));
       return 'on';
     })();
@@ -207,10 +226,11 @@ internal const val FULLSCREEN_ARM_MS = 1_500L
 /**
  * Native fullscreen needs a real user gesture in the page, which `evaluateJavascript` cannot give. So this arms a one-shot
  * listener on a YouTube watch page, and the app then sends one tap to the WebView: inside that trusted tap the listener keeps the
- * tap from YouTube and presses YouTube's own fullscreen button (or asks `#movie_player`), so the page enters fullscreen the way its
- * own button does (`onShowCustomView`). Returns "armed", "busy" (a request is still pending: YouTube's button is a toggle, so a
- * second tap could turn fullscreen off again), "none" (no video, or already fullscreen) or "off" (not YouTube). At the tap it checks
- * again that the page is not fullscreen yet and still shows the same video; every way out removes the listeners and the pending mark.
+ * tap from YouTube and presses YouTube's own fullscreen button (or asks the player box with its controls), so the page enters
+ * fullscreen with YouTube's own controls and exit button, the way its own button does (`onShowCustomView`). Returns "armed",
+ * "busy" (a request is still pending: YouTube's button is a toggle, so a second tap could turn fullscreen off again), "none" (no
+ * video, or already fullscreen) or "off" (not YouTube). At the tap it checks again that the page is not fullscreen yet and still
+ * shows the same video; every way out removes the listeners and the pending mark.
  */
 internal fun webFullscreenArmScript(): String =
     """
@@ -237,10 +257,13 @@ internal fun webFullscreenArmScript(): String =
         if (event.type !== 'touchend') return;
         done();
         if (fullscreen() || videoId() !== id || !player.isConnected) return;
-        const button = player.querySelector('.ytp-fullscreen-button, .fullscreen-icon');
+        // The touch site keeps its controls beside the player, in #player-container-id, and makes that box fullscreen itself.
+        const container = document.getElementById('player-container-id');
+        const box = container && container.contains(player) ? container : player;
+        const button = box.querySelector('.ytp-fullscreen-button, .fullscreen-icon');
         if (button) { button.click(); return; }
-        const enter = player.requestFullscreen || player.webkitRequestFullscreen;
-        if (enter) enter.call(player);
+        const enter = box.requestFullscreen || box.webkitRequestFullscreen;
+        if (enter) enter.call(box);
       };
       types.forEach(function(type) { window.addEventListener(type, swallow, { capture: true, passive: false }); });
       setTimeout(done, $FULLSCREEN_ARM_MS);

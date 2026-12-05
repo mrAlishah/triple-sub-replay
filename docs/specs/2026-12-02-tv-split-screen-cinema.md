@@ -48,6 +48,10 @@ This is not fullscreen: fullscreen stays its own presentation.
 
 ## Selectors (the whole DOM contract)
 
+> **Superseded 2026-12-05** ([spec](2026-12-05-tv-native-player-and-hover-overlay.md)): on m.youtube.com (the TV layout) the
+> native controls live in `#player-control-container`, beside `#player`, so making `#movie_player` the fixed box hid them. The box
+> is now `#player-container-id` when it holds `#movie_player` (else `#movie_player`); nothing inside it is hidden or restyled.
+
 `#movie_player`, `#movie_player video`, `#movie_player .html5-video-container`, and the player's ancestors and their children by
 structure only. No YouTube class names other than these (the first two are used elsewhere in the app already).
 

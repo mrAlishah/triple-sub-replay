@@ -5,18 +5,24 @@ import android.content.res.Configuration
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.FrameLayout
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.viewModelScope
@@ -28,13 +34,128 @@ import org.junit.Rule
 import org.junit.Test
 import java.io.ByteArrayInputStream
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.math.abs
 
-/** Closing the subtitles in fullscreen keeps them closed after fullscreen and on the next video, until the bubble is tapped. */
+/** Closing the subtitles (fullscreen, or the box on a Short) keeps them closed until the bubble is tapped. */
 class SubtitlesStayClosedTest {
     @get:Rule val compose = createComposeRule()
 
     @Test
-    fun subtitlesClosedInFullscreenStayClosedUntilTheBubbleIsTapped() {
+    fun subtitlesClosedInFullscreenStayClosedUntilTheBubbleIsTapped() =
+        onPlayer { model, page ->
+            // Fork contract (2026-12-02 overlay visibility, 2026-12-04 long-press bar): the fullscreen box's X hides only the box,
+            // for this tab (overlay_hidden); the panel and the close-subtitles state are untouched; the CC bubble brings it back.
+            val preferences = instrumentation().targetContext.getSharedPreferences("dual_sub_preferences", 0)
+            enterFullscreen(page.get())
+            // The window under fullscreen keeps its own box; use the one in fullscreen.
+            val fullscreenBox = hasTestTag("learning_subtitle_overlay") and hasAnyAncestor(isDialog())
+            compose.waitUntil(5000) { compose.onAllNodes(fullscreenBox).fetchSemanticsNodes().isNotEmpty() }
+            // A long press on the box's edge shows its bar (a press on a word belongs to the word).
+            compose.onNode(fullscreenBox).performTouchInput { longClick(centerLeft.copy(x = 6f)) }
+            compose.onNodeWithContentDescription("Hide dual subtitles").performClick()
+            compose.waitUntil(5000) { model.state.value.overlayHidden && exists("show_subtitles") }
+            assertFalse(exists("learning_subtitle_overlay"))
+            assertFalse(model.state.value.subtitlesClosedByUser)
+            assertTrue(preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, false))
+            compose.waitForIdle()
+            saveUiEvidence("subtitles-closed-fullscreen-bubble")
+
+            // Leaving fullscreen: the transcript panel comes back as before; the box stays hidden.
+            exitFullscreen(page.get())
+            compose.waitUntil(5000) { model.state.value.subtitlePanelVisible }
+            assertTrue(model.state.value.overlayHidden)
+            saveUiEvidence("subtitles-closed-portrait-panel")
+
+            // Going back into fullscreen keeps the box hidden: only the bubble shows.
+            enterFullscreen(page.get())
+            compose.waitUntil(5000) { exists("show_subtitles") }
+            assertFalse(exists("learning_subtitle_overlay"))
+            exitFullscreen(page.get())
+
+            // Another video in the same tab keeps it hidden too.
+            instrumentation().runOnMainSync { model.onYouTubePageChanged("https://m.youtube.com/watch?v=bcdefghijkl") }
+            compose.waitUntil(5000) { model.state.value.activeVideoId == "bcdefghijkl" }
+            compose.waitForIdle()
+            assertTrue(model.state.value.overlayHidden)
+
+            // The bubble brings the box back, in fullscreen, and clears the tab's hidden state.
+            enterFullscreen(page.get())
+            compose.waitUntil(5000) { exists("show_subtitles") }
+            compose.onNodeWithTag("show_subtitles").performClick()
+            compose.waitUntil(5000) { compose.onAllNodes(fullscreenBox).fetchSemanticsNodes().isNotEmpty() }
+            assertFalse(model.state.value.overlayHidden)
+            assertFalse(preferences.getBoolean(OVERLAY_HIDDEN_PREFERENCE, true))
+            exitFullscreen(page.get())
+        }
+
+    @Test
+    fun aShortShowsTheBoxAndItsXOnlyHidesIt() =
+        onPlayer { model, page ->
+            // Open the Short in the page itself, so the page reports that video's playing time.
+            val short = "https://m.youtube.com/shorts/cdefghijklm"
+            instrumentation().runOnMainSync { page.get().loadUrl(short) }
+            compose.waitUntil(15_000) { model.state.value.activeVideoId == "cdefghijklm" }
+            compose.waitUntil(15_000) {
+                val shown = model.state.value
+                shown.activeVideoId == "cdefghijklm" && shown.segments.isNotEmpty() && exists("learning_subtitle_overlay")
+            }
+            // The box replaces the panel on Shorts.
+            assertFalse(model.state.value.subtitlePanelVisible)
+            assertFalse(exists("subtitle_timeline"))
+            compose.waitForIdle()
+            saveUiEvidence("shorts-box-instead-of-panel", compose.onRoot().captureToImage())
+
+            // A tapped word's bar and handles wear the app's colors, not Material's light purple.
+            val line = compose.onAllNodesWithText("One two three four five", useUnmergedTree = true)[0]
+            line.performTouchInput { click(center) }
+            compose.waitUntil(5000) { exists("phrase_action_bar") }
+            val bar = compose.onNodeWithTag("phrase_action_bar").captureToImage().toPixelMap()
+            assertNotColor("word tap bar", bar[16, bar.height / 2], lightColorScheme().surfaceContainerHighest)
+            compose.waitForIdle()
+            Thread.sleep(500)
+            saveUiEvidence("shorts-box-word-tap-bar")
+            compose.onNodeWithTag("phrase_close").performClick()
+            compose.waitUntil(5000) { !exists("phrase_action_bar") }
+
+            // X hides the box and leaves the bubble; the panel stays away and the setting stays on.
+            // Fork: a long press on the box's edge shows its bar, and X is the per-tab overlay_hidden (2026-12-02/04 specs).
+            compose.onNodeWithTag("learning_subtitle_overlay").performTouchInput { longClick(centerLeft.copy(x = 6f)) }
+            compose.onNodeWithContentDescription("Hide dual subtitles").performClick()
+            compose.waitUntil(5000) { model.state.value.overlayHidden && exists("show_subtitles") }
+            assertFalse(model.state.value.subtitlePanelVisible)
+            assertFalse(exists("learning_subtitle_overlay"))
+            val preferences = instrumentation().targetContext.getSharedPreferences("dual_sub_preferences", 0)
+            assertTrue(preferences.getBoolean(AUTO_OVERLAY_SHORTS_PREFERENCE, true))
+            // The bubble wears the app's colors (the logo's gradient), not Material's default purple.
+            val bubble = compose.onNodeWithTag("show_subtitles").captureToImage().toPixelMap()
+            val top = bubble[bubble.width / 2, bubble.height / 6]
+            assertNotColor("bubble", top, lightColorScheme().primary)
+            compose.waitForIdle()
+            saveUiEvidence("shorts-box-closed-bubble", compose.onRoot().captureToImage())
+
+            // The bubble brings the box back, not the panel.
+            compose.onNodeWithTag("show_subtitles").performClick()
+            compose.waitUntil(5000) { exists("learning_subtitle_overlay") }
+            assertFalse(model.state.value.overlayHidden)
+            assertFalse(model.state.value.subtitlePanelVisible)
+        }
+
+    private fun instrumentation() = InstrumentationRegistry.getInstrumentation()
+
+    private fun assertNotColor(
+        what: String,
+        actual: Color,
+        materialDefault: Color,
+    ) {
+        val red = abs(actual.red - materialDefault.red)
+        val green = abs(actual.green - materialDefault.green)
+        val blue = abs(actual.blue - materialDefault.blue)
+        val distance = red + green + blue
+        assertTrue("$what color $actual is Material's default $materialDefault", distance > 0.25f)
+    }
+
+    /** The player with an offline page, in portrait, the transcript panel chosen and a transcript loaded. */
+    private fun onPlayer(check: (AppViewModel, AtomicReference<WebView>) -> Unit) {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val application = instrumentation.targetContext.applicationContext as Application
         val preferences = application.getSharedPreferences("dual_sub_preferences", 0)
@@ -43,8 +164,10 @@ class SubtitlesStayClosedTest {
             .edit()
             .putBoolean("onboarding_completed", true)
             .putBoolean(GUIDE_COMPLETED_PREFERENCE, true)
+            .putBoolean(DAILY_GOAL_PROMPT_COMPLETED_PREFERENCE, true)
             .putBoolean(PRELOAD_MODELS_ENABLED_PREFERENCE, false)
             .putBoolean(AUTO_OVERLAY_FULLSCREEN_PREFERENCE, true)
+            .putBoolean(AUTO_OVERLAY_SHORTS_PREFERENCE, true)
             .putString(PLAYER_EXPERIENCE_MODE_PREFERENCE, PlayerExperienceMode.TRANSCRIPT_PANEL.storageValue)
             .putString("last_browser_url", "https://m.youtube.com/watch?v=abcdefghijk")
             .putString("preferred_caption_language", "en")
@@ -74,43 +197,7 @@ class SubtitlesStayClosedTest {
                 loaded.segments.isNotEmpty() && loaded.subtitlePanelVisible
             }
 
-            // Fullscreen shows the box; its X leaves the bubble.
-            enterFullscreen(page.get())
-            // The window under fullscreen keeps its own box; tap the one in fullscreen.
-            val fullscreenBox = hasTestTag("learning_subtitle_overlay") and hasAnyAncestor(isDialog())
-            compose.waitUntil(5000) { compose.onAllNodes(fullscreenBox).fetchSemanticsNodes().isNotEmpty() }
-            // Tap the box's edge: a tap on a word opens the word card instead of the box's buttons.
-            compose.onNode(fullscreenBox).performTouchInput { click(centerLeft.copy(x = 6f)) }
-            compose.onNodeWithContentDescription("Hide dual subtitles").performClick()
-            compose.waitUntil(5000) { model.state.value.subtitlesClosedByUser && exists("show_subtitles") }
-            compose.waitForIdle()
-            saveUiEvidence("subtitles-closed-fullscreen-bubble")
-
-            // Leaving fullscreen keeps the panel closed: only the bubble shows.
-            exitFullscreen(page.get())
-            compose.waitForIdle()
-            assertFalse(model.state.value.subtitlePanelVisible)
-            assertFalse(exists("subtitle_timeline"))
-            compose.onNodeWithTag("show_subtitles").assertIsDisplayed()
-            saveUiEvidence("subtitles-closed-portrait-bubble")
-
-            // Going back into fullscreen keeps the box closed.
-            enterFullscreen(page.get())
-            compose.waitUntil(5000) { exists("show_subtitles") }
-            assertFalse(exists("learning_subtitle_overlay"))
-            exitFullscreen(page.get())
-
-            // Another video keeps it closed too.
-            instrumentation.runOnMainSync { model.onYouTubePageChanged("https://m.youtube.com/watch?v=bcdefghijkl") }
-            compose.waitUntil(5000) { model.state.value.activeVideoId == "bcdefghijkl" }
-            compose.waitForIdle()
-            assertFalse(model.state.value.subtitlePanelVisible)
-            assertTrue(model.state.value.subtitlesClosedByUser)
-
-            // The bubble opens the panel again.
-            compose.onNodeWithTag("show_subtitles").performClick()
-            compose.waitUntil(5000) { model.state.value.subtitlePanelVisible }
-            assertFalse(model.state.value.subtitlesClosedByUser)
+            check(model, page)
         } finally {
             instrumentation.runOnMainSync {
                 page.get()?.webChromeClient?.onHideCustomView()

@@ -33,6 +33,8 @@ internal class OverlayHost(
     val onPositionFinished: () -> Unit,
     val onRetry: (() -> Unit)?,
     val onSettings: () -> Unit,
+    /** Study tools → Replay and Next buttons on the subtitle box, or null while that setting is off. */
+    val lineButtons: OverlayLineButtons? = null,
 )
 
 /**
@@ -106,6 +108,7 @@ internal fun HostedSubtitleOverlay(
         onPositionChangeFinished = host.onPositionFinished,
         onRetryTranscript = host.onRetry,
         onSettings = host.onSettings,
+        lineButtons = host.lineButtons,
         onClose = { host.viewModel.setOverlayHidden(true) },
         onFontScaleChange = onFontScaleChange,
         viewportHeightDp = viewportHeightDp,

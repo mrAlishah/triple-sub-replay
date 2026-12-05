@@ -63,6 +63,10 @@ internal val AI_PAGE_TOKEN_MODES = listOf("auto", "on", "off")
 internal val AI_KNOWN_WORDS_MODES = listOf("auto", "manual", "off")
 internal val AI_KNOWN_WORDS_AFTER = listOf("5", "10", "20")
 
+/** Listen first's plays without and with subtitles (`LISTEN_HIDDEN_PLAYS_RANGE`, `LISTEN_SHOWN_PLAYS_RANGE`; a test keeps them equal). */
+internal val AI_LISTEN_HIDDEN_PLAYS = (1..10).map(Int::toString)
+internal val AI_LISTEN_SHOWN_PLAYS = (0..10).map(Int::toString)
+
 /** Where Send to sends words (`FlashcardApp`), which a test keeps equal. */
 internal val AI_SEND_TO_APPS = listOf("ankidroid", "ankiconnect")
 
@@ -134,6 +138,7 @@ internal enum class AiSetting(
     HIGHLIGHT_ACTIVE_SENTENCE_ONLY("highlight_active_sentence_only"),
     OVERLAY_IN_FULLSCREEN("overlay_in_fullscreen"),
     OVERLAY_WHEN_ROTATED("overlay_when_rotated"),
+    OVERLAY_ON_SHORTS("overlay_on_shorts"),
     MOVABLE_SUBTITLE_CONTROLS("movable_subtitle_controls"),
     LOCK_OVERLAY_TO_VIDEO("lock_overlay_to_video"),
     AVOID_VIDEO_CONTROLS("avoid_video_controls"),
@@ -149,6 +154,8 @@ internal enum class AiSetting(
     STUDY_REPEAT_COUNT("study_repeat_count", AI_STUDY_REPEAT_COUNTS),
     STUDY_REPEAT_PAUSE("study_repeat_pause", AI_REPEAT_PAUSES),
     LISTEN_FIRST_REPLAY("study_listen_first_replay"),
+    LISTEN_HIDDEN_PLAYS("study_listen_first_hidden_plays", AI_LISTEN_HIDDEN_PLAYS),
+    LISTEN_SHOWN_PLAYS("study_listen_first_shown_plays", AI_LISTEN_SHOWN_PLAYS),
     SKIP_SILENCE("skip_silence", AI_SKIP_SILENCE),
     KNOWN_WORDS("known_words", AI_KNOWN_WORDS_MODES),
     KNOWN_WORDS_AFTER("known_words_after", AI_KNOWN_WORDS_AFTER),
@@ -171,6 +178,7 @@ internal enum class AiSetting(
     CARD_READ_TRANSLATION("anki_card_read_translation"),
     BLUR_BOX("blur_box"),
     LOOP_BUTTON("loop_button"),
+    OVERLAY_LINE_BUTTONS("overlay_line_buttons"),
     SLOW_REPLAY("slow_replay_second_tap", AI_SLOW_REPLAY),
     KANJI_DETAILS("kanji_details"),
     PAGE_TOKEN_CAPTIONS("page_token_captions", AI_PAGE_TOKEN_MODES, asks = true),
@@ -740,7 +748,7 @@ internal fun aiSettingValue(
         AiSetting.APP_LANGUAGE -> if (key in DEVICE_LANGUAGE_WORDS) "device" else aiAppLanguage(raw)
         AiSetting.DAILY_GOAL -> aiDailyGoal(key)
         AiSetting.GOOGLE_WAIT -> aiGoogleWait(key)
-        AiSetting.STUDY_REPEAT_COUNT, AiSetting.KNOWN_WORDS_AFTER ->
+        AiSetting.STUDY_REPEAT_COUNT, AiSetting.KNOWN_WORDS_AFTER, AiSetting.LISTEN_HIDDEN_PLAYS, AiSetting.LISTEN_SHOWN_PLAYS ->
             key
                 .removeSuffix("times")
                 .removeSuffix("x")
@@ -961,8 +969,15 @@ private fun otherSettingValues(setting: AiSetting): String =
                 "aloud, as long as the line took (line), 2 or 5 seconds; off by default)"
         AiSetting.LISTEN_FIRST_REPLAY ->
             choiceList(setting.choices) +
-                " (Then replay it with subtitles, under play_mode listen_first: each line plays without subtitles, then once " +
-                "more with them, then the next line plays, with no pause; off by default)"
+                " (Then replay it with subtitles, under play_mode listen_first: each line plays study_listen_first_hidden_plays " +
+                "times without subtitles, then study_listen_first_shown_plays times with them, then the next line plays, with " +
+                "no pause; off by default)"
+        AiSetting.LISTEN_HIDDEN_PLAYS ->
+            choiceList(setting.choices) + " (plays of each line without subtitles when study_listen_first_replay is on; 1 by default)"
+        AiSetting.LISTEN_SHOWN_PLAYS ->
+            choiceList(setting.choices) +
+                " (plays of each line with subtitles after those, when study_listen_first_replay is on; 0 never shows them; " +
+                "1 by default)"
         AiSetting.SLOW_REPLAY ->
             choiceList(setting.choices) +
                 " (Slow replay on a second tap: tapping a subtitle line again while it replays plays it once at the picked " +

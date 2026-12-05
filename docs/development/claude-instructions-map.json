@@ -515,7 +515,7 @@
    "dest": "skill:pr-handoff-release"
   },
   {
-   "h": "9ef9d648f1038850e2a238505d1cbf20de539e34710791192d57dd97ff3f2e98",
+   "h": "20fd280fbd12628bc708f668f730f54776ffaffd9b6490b067e7ee458bc32d26",
    "section": "Releases happen automatically after an approved PR merge",
    "start": "Merges into `main` publish no preview APK (owner",
    "end": "only be checked on the first PR after it merges.",
@@ -540,10 +540,10 @@
    "dest": "skill:pr-handoff-release"
   },
   {
-   "h": "38c20d5d57a953e6a804283cc5052159e41671b159894cf40bbf0f97b3abaa16",
+   "h": "6b793ef092b59ad8d8f16f3e88dffb7fc3624de96c64aa7b9106eacfa8eefb4a",
    "section": "Releases happen automatically after an approved PR merge",
    "start": "GitHub Discussions (owner pick 2026-11-23): clou",
-   "end": "re); never give that environment to another job.",
+   "end": "son` for the README's Google Play testers badge.",
    "dest": "skill:pr-handoff-release"
   },
   {
@@ -1090,10 +1090,10 @@
    "review": false
   },
   {
-   "h": "f7f6593e16dfb539a7179b13d59638f0d4ae8cb3235f382ed9aa91fda8c742fb",
+   "h": "b74790c5f995941e6b9e48a2fdbb2ae40692ac26d02b39a2e7980778d40804fc",
    "section": "AI agents opening or updating pull requests",
    "start": "Risky files in outside PRs (owner request 2026-1",
-   "end": "PR text into a shell command (tests enforce it).",
+   "end": "w is `dependency-review.yml`, on `pull_request`.",
    "dest": "skill:pr-handoff-release"
   },
   {

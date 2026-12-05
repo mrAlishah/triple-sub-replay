@@ -9,6 +9,7 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Added
 
+- **Upstream sync 2026-12-05 (Listen first counts, Replay/Next on the box, Listening practice dots, Shorts overlay, content-sized box).** Merged from `main` ([record](docs/development/upstream-integration.md#sync-2026-12-05)). Replay and Next (Study tools, off by default) show on the box in the normal view, fullscreen and Split Screen Cinema; the box fits its lines but each slot keeps its own alignment; Listening practice dots on the box show Subtitle 2 by the panel's rule; the box's ✕ keeps the fork's per-tab hide, also on Shorts.
 - **Three-state screen mode button.** The top bar's theater button now cycles Standard, Split Screen Cinema and Fullscreen (the video's own fullscreen, same video and time); in fullscreen the same button leads the subtitle box's bar, and it always shows the real mode after native controls or Back ([spec](docs/specs/2026-12-04-tv-overlay-interaction-refinements.md)).
 - **Subtitle box bar on a long press.** The box's buttons now appear when you press and hold the box background (finger or mouse) or reach it with the remote (OK, CC key, or holding OK in fullscreen), not when the mouse passes over; a press elsewhere or 2.5 s hides them. Holding subtitle text still selects words, and dragging still moves the box.
 - **Studying a word pauses the video.** Opening a word card from the subtitle box pauses the video in every layout and slot, and closing it does not resume.

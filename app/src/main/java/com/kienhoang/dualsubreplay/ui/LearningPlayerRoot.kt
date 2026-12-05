@@ -3,6 +3,7 @@ package com.kienhoang.dualsubreplay.ui
 import android.content.SharedPreferences
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -14,7 +15,11 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -22,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.InputMode
@@ -77,12 +85,14 @@ import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
+import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 internal const val PLAYER_EXPERIENCE_MODE_PREFERENCE = "player_experience_mode"
 internal const val AUTO_OVERLAY_FULLSCREEN_PREFERENCE = "auto_overlay_fullscreen"
 internal const val AUTO_OVERLAY_LANDSCAPE_PREFERENCE = "auto_overlay_landscape"
+internal const val AUTO_OVERLAY_SHORTS_PREFERENCE = "auto_overlay_shorts"
 internal const val AUTO_AVOID_PLAYER_CONTROLS_PREFERENCE = "auto_avoid_player_controls"
 internal const val REMEMBER_OVERLAY_POSITION_PREFERENCE = "remember_overlay_position"
 internal const val OVERLAY_VERTICAL_POSITION_PREFERENCE = "overlay_vertical_position"
@@ -108,13 +118,37 @@ internal const val FULLSCREEN_OVERLAY_ESTIMATED_HEIGHT_DP = 136
 
 /** Like YouTube's captions, the fullscreen box is only as wide as its text, up to this much of the screen. */
 internal const val FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION = 0.80f
+
+/** The box on the video outside fullscreen also fits its text, up to the width it always had. */
+internal const val OVERLAY_MAX_WIDTH_FRACTION = 0.90f
+private const val OVERLAY_LINE_BUTTON_DP = 36
 internal const val OVERLAY_MAX_WIDTH_DP = 720
 
-/** Widest the fullscreen box's lines may be, leaving room for its padding. */
-internal fun fullscreenOverlayTextMaxWidthDp(screenWidthDp: Int): Int {
-    val box = (screenWidthDp * FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION).roundToInt().coerceAtMost(OVERLAY_MAX_WIDTH_DP)
-    return (box - 28).coerceAtLeast(80)
+/** Widest the box's lines may be, leaving room for its padding and the Replay/Next buttons (the fork's bar sits above the box). */
+internal fun fullscreenOverlayTextMaxWidthDp(
+    screenWidthDp: Int,
+    lineButtonsVisible: Boolean = false,
+    widthFraction: Float = FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION,
+): Int {
+    val box = (screenWidthDp * widthFraction).roundToInt().coerceAtMost(OVERLAY_MAX_WIDTH_DP)
+    val lineButtons = if (lineButtonsVisible) 2 * OVERLAY_LINE_BUTTON_DP else 0
+    return (box - 28 - lineButtons).coerceAtLeast(80)
 }
+
+/** A YouTube Shorts page (youtube.com/shorts/ID), where the tall video fills the screen. */
+internal fun isShortsPageUrl(url: String?): Boolean {
+    val uri = url?.let { runCatching { java.net.URI(it) }.getOrNull() } ?: return false
+    val host = uri.host?.lowercase() ?: return false
+    if (host != "youtube.com" && !host.endsWith(".youtube.com")) return false
+    return uri.path.orEmpty().startsWith("/shorts/")
+}
+
+/** Settings → Use overlay on Shorts: the panel steps aside while a Short plays, like in fullscreen. */
+internal fun shouldUseAutomaticShortsOverlay(
+    mode: PlayerExperienceMode,
+    autoShorts: Boolean,
+    url: String?,
+): Boolean = mode == PlayerExperienceMode.TRANSCRIPT_PANEL && autoShorts && isShortsPageUrl(url)
 
 internal const val PLAYER_CONTROLS_AVOIDANCE_LIFT_DP = 88
 
@@ -290,6 +324,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
     var autoOverlayLandscape by remember {
         mutableStateOf(preferences.getBoolean(AUTO_OVERLAY_LANDSCAPE_PREFERENCE, true))
     }
+    var autoOverlayShorts by remember {
+        mutableStateOf(preferences.getBoolean(AUTO_OVERLAY_SHORTS_PREFERENCE, true))
+    }
     var autoAvoidPlayerControls by remember {
         mutableStateOf(preferences.getBoolean(AUTO_AVOID_PLAYER_CONTROLS_PREFERENCE, true))
     }
@@ -356,6 +393,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     }
                     AUTO_OVERLAY_LANDSCAPE_PREFERENCE -> {
                         autoOverlayLandscape = sharedPreferences.getBoolean(key, true)
+                    }
+                    AUTO_OVERLAY_SHORTS_PREFERENCE -> {
+                        autoOverlayShorts = sharedPreferences.getBoolean(key, true)
                     }
                     AUTO_AVOID_PLAYER_CONTROLS_PREFERENCE -> {
                         autoAvoidPlayerControls = sharedPreferences.getBoolean(key, true)
@@ -444,7 +484,9 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             )
     val automaticFullscreenOverlay =
         mode == PlayerExperienceMode.TRANSCRIPT_PANEL && autoOverlayFullscreen && youtubeFullscreen
-    val automaticPresentationOverlay = automaticLandscapeOverlay || automaticFullscreenOverlay
+    val automaticShortsOverlay =
+        !tvLayout && shouldUseAutomaticShortsOverlay(mode, autoOverlayShorts, state.browserUrl)
+    val automaticPresentationOverlay = automaticLandscapeOverlay || automaticFullscreenOverlay || automaticShortsOverlay
     val effectiveMode =
         if (
             (mode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY && !tvLayout) || automaticPresentationOverlay
@@ -454,7 +496,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             PlayerExperienceMode.TRANSCRIPT_PANEL
         }
 
-    // Fullscreen and landscape auto-overlay are temporary. Restore the transcript panel only after
+    // Fullscreen, landscape and Shorts auto-overlay are temporary. Restore the transcript panel only after
     // every automatic overlay condition has ended, so landscape/fullscreen transitions do not flicker.
     LaunchedEffect(automaticPresentationOverlay, mode) {
         if (automaticPresentationOverlay) {
@@ -528,11 +570,27 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         }
 
     val noFreeLyricsText = stringResource(R.string.ai_transcript_no_free_lyrics)
+    // Listening practice's revealed lines, shared by the panel, the box and fullscreen; kept while the panel closes or the phone turns.
+    val listeningPractice = remember { ListeningPracticeState() }
     val overlayContent =
-        learningOverlayContent(state)?.let { content ->
+        learningOverlayContent(state, listeningPractice)?.let { content ->
             // With a key, the AI button says the rest; the key advice would be wrong.
             val status = if (keyReady && state.noFreeLyrics()) noFreeLyricsText else content.statusText
             content.copy(noCaptionsAction = noCaptionsAction, statusText = status)
+        }
+    val overlayStudySettings by rememberStudySettings()
+    val overlayLineButtons =
+        if (overlayStudySettings.overlayLineButtons) {
+            OverlayLineButtons(
+                onReplay = { overlayContent?.segment?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f) } },
+                onNext = {
+                    overlayContent?.segment?.let { line ->
+                        lineAfter(state.segments, line)?.let { aiAssistant.player.replayFrom(it.startMs / 1_000f) }
+                    }
+                },
+            )
+        } else {
+            null
         }
     val controlsLiftDp =
         playerControlsAvoidanceLiftDp(
@@ -568,6 +626,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
             ::commitOverlayPosition,
             overlayButton,
             ::requestSubtitleSettings,
+            overlayLineButtons,
         )
 
     val fullscreenLearningOverlay: @Composable BoxScope.() -> Unit = {
@@ -693,6 +752,7 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
         LocalTranslationSourceInfo provides translationSourceInfo,
         LocalAiAssistant provides aiAssistant,
         LocalStudyTools provides studyTools,
+        LocalListeningPractice provides listeningPractice,
         LocalTvLayout provides tvLayout,
         tvFocusShading(tvLayout),
     ) {
@@ -714,46 +774,47 @@ fun LearningPlayerRoot(viewModel: AppViewModel) {
                     state.guideCompleted && state.dailyGoalPromptCompleted &&
                     state.activeVideoId != null &&
                     effectiveMode == PlayerExperienceMode.SCROLL_FRIENDLY_OVERLAY
-            if (videoOverlayShown && (state.subtitlesClosedByUser || state.overlayHidden)) {
-                // Closed earlier (often in fullscreen): the box stays closed until the bubble is tapped.
-                // Fullscreen draws its own bubble above this window.
-                if (overlayContent != null && !youtubeFullscreen) {
-                    MovableSubtitleFab(onClick = ::reopenSubtitlesFromBubble, modifier = Modifier.fillMaxSize())
-                }
-            } else if (videoOverlayShown) {
-                overlayContent?.let { content ->
-                    val overlayModifier =
-                        if (
-                            configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-                        ) {
-                            Modifier
-                                .align(Alignment.BottomCenter)
-                                .padding(start = 18.dp, end = 18.dp, bottom = bottomPadding)
-                        } else {
-                            val baseTop =
-                                portraitLearningOverlayTopPaddingDp(
-                                    screenWidthDp = configuration.screenWidthDp,
-                                    position = overlayVerticalPosition,
-                                    screenHeightDp = configuration.screenHeightDp,
-                                    lockToVideo = state.lockOverlayToVideo,
-                                )
-                            Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(
-                                    start = 18.dp,
-                                    end = 18.dp,
-                                    top = ((baseTop - controlsLiftDp).coerceAtLeast(72) - OVERLAY_CONTROLS_BAND_HEIGHT.value.toInt()).dp,
-                                )
-                        }
-                    HostedSubtitleOverlay(
-                        host = overlayHost,
-                        content = content,
-                        fontScale = scales.box,
-                        position = overlayVerticalPosition,
-                        orientation = configuration.orientation,
-                        onFontScaleChange = scales::setBox,
-                        modifier = overlayModifier,
-                    )
+            // Drawn beside DualSubApp, so the bubble, the word tap bar and the selection handles need the
+            // app theme; without it they show Material's default purple (owner screenshots, 2026-12-05).
+            DualSubTheme {
+                if (videoOverlayShown && (state.subtitlesClosedByUser || state.overlayHidden)) {
+                    // Closed earlier (often in fullscreen): the box stays closed until the bubble is tapped.
+                    // Fullscreen draws its own bubble above this window.
+                    if (overlayContent != null && !youtubeFullscreen) {
+                        MovableSubtitleFab(onClick = ::reopenSubtitlesFromBubble, modifier = Modifier.fillMaxSize())
+                    }
+                } else if (videoOverlayShown) {
+                    overlayContent?.let { content ->
+                        val overlayModifier =
+                            if (
+                                configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+                            ) {
+                                Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(start = 18.dp, end = 18.dp, bottom = bottomPadding)
+                            } else {
+                                val baseTop =
+                                    portraitLearningOverlayTopPaddingDp(
+                                        screenWidthDp = configuration.screenWidthDp,
+                                        position = overlayVerticalPosition,
+                                        screenHeightDp = configuration.screenHeightDp,
+                                        lockToVideo = state.lockOverlayToVideo,
+                                    )
+                                val top = (baseTop - controlsLiftDp).coerceAtLeast(72) - OVERLAY_CONTROLS_BAND_HEIGHT.value.toInt()
+                                Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(start = 18.dp, end = 18.dp, top = top.dp)
+                            }
+                        HostedSubtitleOverlay(
+                            host = overlayHost,
+                            content = content,
+                            fontScale = scales.box,
+                            position = overlayVerticalPosition,
+                            orientation = configuration.orientation,
+                            onFontScaleChange = scales::setBox,
+                            modifier = overlayModifier,
+                        )
+                    }
                 }
             }
 
@@ -810,13 +871,14 @@ internal fun LearningSubtitleOverlay(
     onPositionChangeFinished: () -> Unit = {},
     onSettings: () -> Unit,
     onRetryTranscript: (() -> Unit)? = null,
+    lineButtons: OverlayLineButtons? = null,
     onClose: () -> Unit,
     /** The bar's larger and smaller buttons; the caller stores the new scale (per tab) for the surface it draws. */
     onFontScaleChange: (Float) -> Unit = {},
     /** The height the box may move in, when it is not the whole screen (the video panel of Split Screen Cinema). */
     viewportHeightDp: Int? = null,
 ) {
-    if (content.originalText == null && content.translatedText == null && content.statusText == null) {
+    if (content.isEmpty() && content.thirdText == null) {
         Box(modifier) { TextButton(onClick = onSettings) { Text(stringResource(R.string.player_subtitle_settings)) } }
         return
     }
@@ -877,7 +939,8 @@ internal fun LearningSubtitleOverlay(
         },
         modifier =
             modifier
-                .then(if (isFullscreen) Modifier else Modifier.fillMaxWidth(0.90f).widthIn(max = OVERLAY_MAX_WIDTH_DP.dp))
+                // Fullscreen or not, the box is as wide as its lines (upstream 2026-12-05); each slot keeps its own alignment inside.
+                .then(if (isFullscreen) Modifier else Modifier.widthIn(max = OVERLAY_MAX_WIDTH_DP.dp))
                 .onGloballyPositioned { coordinates ->
                     selfWidthPx = coordinates.size.width
                     parentWidthPx = (coordinates.parentLayoutCoordinates?.size?.width ?: 0)
@@ -925,10 +988,10 @@ internal fun LearningSubtitleOverlay(
             tonalElevation = 4.dp,
             shadowElevation = 6.dp,
         ) {
+            val shownLineButtons = lineButtons?.takeIf { content.segment != null }
             Row(
                 modifier =
                     Modifier
-                        .then(if (isFullscreen) Modifier else Modifier.fillMaxWidth())
                         .padding(
                             start = 14.dp,
                             end = 14.dp,
@@ -937,16 +1000,19 @@ internal fun LearningSubtitleOverlay(
                         ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                shownLineButtons?.let {
+                    OverlayLineButton(Icons.Default.Replay, R.string.study_overlay_replay_line, "overlay_replay_line", it.onReplay)
+                }
                 Column(
                     modifier =
-                        if (isFullscreen) {
-                            Modifier.widthIn(
-                                max =
-                                    fullscreenOverlayTextMaxWidthDp(configuration.screenWidthDp).dp,
-                            )
-                        } else {
-                            Modifier.weight(1f)
-                        },
+                        Modifier.widthIn(
+                            max =
+                                fullscreenOverlayTextMaxWidthDp(
+                                    screenWidthDp = configuration.screenWidthDp,
+                                    lineButtonsVisible = shownLineButtons != null,
+                                    widthFraction = if (isFullscreen) FULLSCREEN_OVERLAY_MAX_WIDTH_FRACTION else OVERLAY_MAX_WIDTH_FRACTION,
+                                ).dp,
+                        ),
                     horizontalAlignment = Alignment.Start,
                 ) {
                     val slotControls = LocalTripleSubtitleControls.current
@@ -1130,10 +1196,55 @@ internal fun LearningSubtitleOverlay(
                         if (index > 0) Spacer(Modifier.size(2.dp))
                         line()
                     }
+                    content.hiddenLine?.let { hidden -> OverlayHiddenLine(hidden, fontScale * slotScales.original, originalColor) }
                     OverlayStatusAndButton(content, onRetryTranscript)
+                }
+                shownLineButtons?.let {
+                    OverlayLineButton(Icons.Default.PlayArrow, R.string.study_overlay_next_line, "overlay_next_line", it.onNext)
                 }
             }
         }
+    }
+}
+
+/** Study tools → Replay and Next buttons on the subtitle box: what ↻ and ▶ do. */
+internal class OverlayLineButtons(
+    val onReplay: () -> Unit,
+    val onNext: () -> Unit,
+)
+
+/** ↻ or ▶ beside the line in the box on the video, small so the line keeps its room. */
+@Composable
+private fun OverlayLineButton(
+    icon: ImageVector,
+    @StringRes description: Int,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    IconButton(onClick = onClick, modifier = Modifier.size(36.dp).testTag(tag)) {
+        Icon(icon, contentDescription = stringResource(description), modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Listening practice on the box: the playing line as dots, like the panel's rows; a tap shows it. */
+@Composable
+private fun OverlayHiddenLine(
+    hidden: HiddenOverlayLine,
+    fontScale: Float,
+    color: Color,
+) {
+    val description = stringResource(R.string.dictation_hidden_line)
+    Box(
+        Modifier
+            .heightIn(min = 36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClickLabel = stringResource(R.string.listening_show_line), role = Role.Button, onClick = hidden.onReveal)
+            .semantics { contentDescription = description }
+            .testTag("overlay_hidden_line")
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text = hidden.dots, color = color, fontSize = (17f * fontScale).sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp)
     }
 }
 

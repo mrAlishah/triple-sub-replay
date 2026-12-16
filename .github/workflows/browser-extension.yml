@@ -57,7 +57,8 @@ jobs:
 
   publish-preview-zip:
     needs: extension-tests
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    # Fork: only upstream publishes DualSub-Chrome-extension.zip; the fork's own zip comes from triplesub-extension.yml.
+    if: github.repository == 'hoangkien1703/dual-sub-replay' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -1,0 +1,123 @@
+name: TripleSub Chrome extension
+
+# Fork-owned (mrAlishah/triple-sub-replay); it does nothing in any other repository. Upstream's browser-extension.yml publishes
+# DualSub-Chrome-extension.zip from `main` and is left alone; this one is the fork's own, from `mydevelop`.
+#
+# Pull requests and pushes to mydevelop only check: the extension's Node tests, then the zip is built and checked (every file the
+# manifest, the pages and the code name is inside). Nothing is published. The owner starts the publishing by hand (Run workflow on
+# mydevelop). It goes to one rolling pre-release, `triplesub-extension-preview`, never marked latest: the app's updater reads only
+# releases/latest and the `preview` tag, and tools/automatic_release.py counts only vX.Y.Z tags, so neither ever sees it.
+# (docs/specs/2026-12-16-triplesub-extension-distribution-and-identity.md)
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "browser-extension/**"
+      - "tools/build_chrome_extension_zip.py"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - ".github/workflows/triplesub-extension.yml"
+  push:
+    branches: [mydevelop]
+    paths:
+      - "browser-extension/**"
+      - "tools/build_chrome_extension_zip.py"
+      - "LICENSE"
+      - "THIRD_PARTY_NOTICES.md"
+      - ".github/workflows/triplesub-extension.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: triplesub-extension-${{ github.event.pull_request.number || github.ref_name }}
+  # PR runs give way to newer pushes; a publishing run is never cut off halfway.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    if: github.repository == 'mrAlishah/triple-sub-replay'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The runner's own Node; no setup action or npm install, so nothing is downloaded.
+      - name: Syntax check and unit tests
+        run: |
+          set -euo pipefail
+          node --version
+          cd browser-extension
+          find . -name '*.js' -print0 | xargs -0 -n1 node --check
+          node --test
+
+      - name: Build and check the zip
+        run: |
+          set -euo pipefail
+          python3 tools/build_chrome_extension_zip.py TripleSub-Chrome-extension.zip
+
+  publish:
+    needs: build
+    if: github.repository == 'mrAlishah/triple-sub-replay' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/mydevelop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Check out mydevelop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The same script as the check, and the same files give the same zip, so this is the zip that was checked.
+      - name: Build and check the zip
+        run: |
+          set -euo pipefail
+          echo "EXT_VERSION=$(jq -r .version browser-extension/manifest.json)" >> "$GITHUB_ENV"
+          python3 tools/build_chrome_extension_zip.py TripleSub-Chrome-extension.zip
+          sha256sum TripleSub-Chrome-extension.zip > TripleSub-Chrome-extension.zip.sha256
+          echo "EXT_SHA256=$(cut -d' ' -f1 TripleSub-Chrome-extension.zip.sha256)" >> "$GITHUB_ENV"
+
+      # Every publish rewrites the notes (version, commit, checksum) and replaces both assets, so the page always describes the zip on it.
+      - name: Publish to the triplesub-extension-preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          tag=triplesub-extension-preview
+          notes="$(cat <<EOF
+          TripleSub Replay for Chrome ${EXT_VERSION}, built from mydevelop. Replaced each time the owner publishes it.
+
+          Source commit: https://github.com/${GH_REPO}/commit/${SHA}
+          SHA-256 of TripleSub-Chrome-extension.zip: ${EXT_SHA256}
+
+          How to install:
+          1. Download TripleSub-Chrome-extension.zip below and extract it into a folder you will keep.
+          2. In Chrome, open chrome://extensions and turn on Developer mode.
+          3. Click Load unpacked and choose the extracted TripleSub-Chrome-extension folder (the one that holds manifest.json).
+          4. Open a YouTube video with captions and pick your language from the TripleSub Replay icon.
+
+          To update: Export full backup on the Saved words page first, replace the files in the same folder, and press the reload arrow on the extension.
+          Coming from an earlier build? Its data cannot be opened by the fixed extension ID: follow "Moving from an earlier build" in browser-extension/README.md.
+          To check the download: shasum -a 256 TripleSub-Chrome-extension.zip must print the checksum above.
+
+          The release tag stays on the commit of the first publish, so the page's "Source code" archives are not this build: the commit above is.
+          This is not the Android app (its releases are the vX.Y.Z ones) and not the original DualSub Replay extension.
+          EOF
+          )"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --prerelease --latest=false --target "$SHA" \
+              --title "TripleSub Chrome extension (preview)" --notes "$notes"
+          else
+            gh release edit "$tag" --prerelease --latest=false --title "TripleSub Chrome extension (preview)" --notes "$notes"
+          fi
+          gh release upload "$tag" TripleSub-Chrome-extension.zip TripleSub-Chrome-extension.zip.sha256 --clobber
+          echo "Published TripleSub-Chrome-extension.zip (${EXT_VERSION}, ${SHA:0:7}, ${EXT_SHA256})."

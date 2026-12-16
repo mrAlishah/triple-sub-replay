@@ -82,6 +82,22 @@ The `mydevelop` branch may contain **newer, unreleased customizations** such as 
 | [Release history](docs/releases/README.md) | Changes and historical screenshots |
 | [Full fork changelog](myCHANGELOG.md) | Technical and unreleased change history |
 
+## Chrome extension
+
+**TripleSub Replay for Chrome** is this fork's customized browser extension: three subtitle lines over YouTube on a computer, a clickable transcript, word cards, saved words and practice. It is the TripleSub Replay version of the DualSub Replay extension by Hoang Trung Kien. Its source and its own guide are in the [`browser-extension/` folder on `mydevelop`](https://github.com/mrAlishah/triple-sub-replay/tree/mydevelop/browser-extension) and its [README](https://github.com/mrAlishah/triple-sub-replay/blob/mydevelop/browser-extension/README.md).
+
+No download of it is published yet, so you install it from the source files (about 2 minutes, Chrome on a computer):
+
+1. **Download** the fork: open the [`mydevelop` ZIP](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip) (the whole project, tens of MB; the extension itself is about 6 MB).
+2. **Extract** it. You get a folder named `triple-sub-replay-mydevelop`.
+3. In Chrome open `chrome://extensions` and turn on **Developer mode** (top right).
+4. Click **Load unpacked** and choose the folder `triple-sub-replay-mydevelop/browser-extension`. It is the folder that directly contains `manifest.json`; the project folder above it does not work.
+5. Open a YouTube video with captions. Click the puzzle icon in Chrome's toolbar and pin **TripleSub Replay**; its menu sets Subtitle 1's language and opens saved words and the guide.
+
+Keep the extracted folder where it is: Chrome reads the extension from it. The [extension README](browser-extension/README.md) has the full steps, the first-use guide and the fixes for common problems.
+
+The original project describes its own, different extension in its <a href="https://hoangkien1703.github.io/dual-sub-replay/chrome-extension/">Chrome extension</a> install guide. Use it only for that project's build, not for this fork's.
+
 ## Privacy and limitations
 
 Subtitles may be sent to Google Translate or your selected AI provider when you enable those features. **On this device only** avoids online subtitle-translation requests, although YouTube video and caption access still uses the network. The app's translation options and AI-provider eligibility vary by version and configuration. Saved words contain learning content; treat exported backups as private.
@@ -96,5 +112,11 @@ YouTube caption retrieval and playback depend on the embedded YouTube experience
 | **DualSub Replay (original)** | [Original repository](https://github.com/hoangkien1703/dual-sub-replay) | [Original releases](https://github.com/hoangkien1703/dual-sub-replay/releases) | [Original project website](https://hoangkien1703.github.io/dual-sub-replay/) |
 
 **Original project and author:** DualSub Replay by **Hoang Trung Kien** and its contributors. TripleSub Replay includes fork-specific customizations by **mrAlishah**. This repository retains the original authors' license and notices; see [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). The original upstream repository remains the authoritative source for its own releases and documentation.
+
+<!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
+[![All contributors: 16](https://img.shields.io/badge/all_contributors-16-orange.svg)](CONTRIBUTORS.md)
+<!-- ALL-CONTRIBUTORS-BADGE:END -->
+
+The people who helped the original project, with or without code, are thanked in [CONTRIBUTORS.md](CONTRIBUTORS.md).
 
 Found a problem with the fork? [Open an issue here](https://github.com/mrAlishah/triple-sub-replay/issues). For upstream bugs, see the [original repository](https://github.com/hoangkien1703/dual-sub-replay).

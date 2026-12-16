@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,6 +26,7 @@ import com.kienhoang.dualsubreplay.data.ANKIDROID_PERMISSION
 import com.kienhoang.dualsubreplay.data.AnkiProblem
 import com.kienhoang.dualsubreplay.data.AnkiSendResult
 import com.kienhoang.dualsubreplay.data.SavedWord
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 

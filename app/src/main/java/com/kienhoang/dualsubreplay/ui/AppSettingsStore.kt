@@ -11,8 +11,8 @@ import com.kienhoang.dualsubreplay.translation.GOOGLE_WAIT_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.GoogleWait
 import com.kienhoang.dualsubreplay.translation.SubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
-import com.kienhoang.dualsubreplay.translation.storedGoogleWait
 import com.kienhoang.dualsubreplay.translation.saveTranslationMode
+import com.kienhoang.dualsubreplay.translation.storedGoogleWait
 import com.kienhoang.dualsubreplay.translation.storedTranslationMode
 
 /** The language chosen as "learning" at onboarding; see [storedLearningLanguage]. */

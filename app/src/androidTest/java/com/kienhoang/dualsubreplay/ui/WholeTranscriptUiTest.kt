@@ -28,7 +28,6 @@ import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleStore
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 
 /** The Whole transcript sheet (25kiuo, Discussion #81, 2026-11-17). */
 class WholeTranscriptUiTest {

@@ -98,16 +98,18 @@ class RemoteMessagesTest {
 
     @Test
     fun linksMayOnlyOpenTheProjectsOwnPages() {
-        assertTrue(isAllowedMessageLink("https://github.com/hoangkien1703/dual-sub-replay/releases"))
+        assertTrue(isAllowedMessageLink("https://github.com/$UPDATE_REPOSITORY/releases"))
         assertTrue(isAllowedMessageLink("https://hoangkien1703.github.io/dual-sub-replay/"))
         assertTrue(isAllowedMessageLink("https://play.google.com/store/apps/details?id=com.kienhoang.dualsubreplay.play"))
         assertTrue(isAllowedMessageLink("https://play.google.com/apps/testing/com.kienhoang.dualsubreplay.play"))
         assertTrue(isAllowedMessageLink("https://groups.google.com/g/dualsub-replay-testers"))
-        assertFalse(isAllowedMessageLink("http://github.com/hoangkien1703/dual-sub-replay"))
+        // The original project's repository is not this build's own page: the allowlist stays this fork's alone.
+        assertFalse(isAllowedMessageLink("https://github.com/hoangkien1703/dual-sub-replay/releases"))
+        assertFalse(isAllowedMessageLink("http://github.com/$UPDATE_REPOSITORY"))
         assertFalse(isAllowedMessageLink("https://github.com/someone-else/dual-sub-replay"))
-        assertFalse(isAllowedMessageLink("https://github.com/hoangkien1703/dual-sub-replay-fake"))
-        assertFalse(isAllowedMessageLink("https://user@github.com/hoangkien1703/dual-sub-replay"))
-        assertFalse(isAllowedMessageLink("https://github.com:8443/hoangkien1703/dual-sub-replay"))
+        assertFalse(isAllowedMessageLink("https://github.com/$UPDATE_REPOSITORY-fake"))
+        assertFalse(isAllowedMessageLink("https://user@github.com/$UPDATE_REPOSITORY"))
+        assertFalse(isAllowedMessageLink("https://github.com:8443/$UPDATE_REPOSITORY"))
         assertFalse(isAllowedMessageLink("https://play.google.com/store/apps/details?id=com.other.app"))
         assertFalse(isAllowedMessageLink("https://example.com/"))
         assertFalse(isAllowedMessageLink("javascript:alert(1)"))
@@ -177,11 +179,23 @@ class RemoteMessagesTest {
     }
 
     @Test
-    fun theRepositoryMessagesFileFollowsTheRules() {
+    fun theRepositoryMessagesFileIsUpstreamsAndOnlyLinksToOtherProjectsDropAMessage() {
+        // remote-config/messages.json is upstream's and checked by its tools (tools/messages.py). This fork never sends it:
+        // there is no `messages` branch and no upstream signing key. Its GitHub links name upstream's repository, which this
+        // build's allowlist ($UPDATE_REPOSITORY) refuses, so those messages are dropped. Nothing else may drop one.
         val file = listOf("remote-config/messages.json", "../remote-config/messages.json").map { File(it) }.first { it.exists() }
         val source = JSONObject(file.readText())
-        val messages = source.getJSONArray("messages")
+        val messages = (0 until source.getJSONArray("messages").length()).map { source.getJSONArray("messages").getJSONObject(it) }
+        val opensOnlyThisProjectsPages =
+            messages.filter { message ->
+                val links = message.optJSONArray("links") ?: JSONArray()
+                (0 until links.length()).all { isAllowedMessageLink(links.getJSONObject(it).getString("url")) }
+            }
         val parsed = parseSignedPayload(source.put("signed_at", 1L).toString())!!.messages
-        assertEquals("every message in the file must pass the app's rules", messages.length(), parsed.size)
+        assertEquals(
+            "a message may only be dropped for a link outside this project's pages",
+            opensOnlyThisProjectsPages.map { it.getString("id") },
+            parsed.map { it.id },
+        )
     }
 }

@@ -84,8 +84,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import java.util.Locale
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 /** What the player needs to open the Whole transcript sheet; null in previews and tests without a video. */
 internal class WholeTranscriptAccess(
@@ -331,7 +331,12 @@ private fun TranscriptTabBody(
             value = query,
             onValueChange = onQueryChange,
             // ▲ / ▼ leave the field on a TV remote.
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).tvArrowsLeave().testTag("whole_transcript_search"),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .tvArrowsLeave()
+                    .testTag("whole_transcript_search"),
             singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
             placeholder = { Text(stringResource(R.string.whole_transcript_search)) },

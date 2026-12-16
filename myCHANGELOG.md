@@ -51,6 +51,7 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Changed
 
+- **AI translation after the upstream sync.** Automatic thinking sends nothing for Gemini Flash-Lite, which rejects "none" (levels you pick are sent as before). A reply the AI gave that cannot be read is asked once more with a stricter prompt, through the same pacing and rest as any request: one extra request per set of lines at most, none while the AI rests after a failure.
 - **Subtitle box bar on mouse hover again.** Moving the mouse over the subtitle box shows its buttons again; they hide 8 seconds after the mouse stops (was 2.5 s), at once when you click the box background or anywhere else, and a still pointer never keeps them. Touch still uses a long press and the remote still uses OK, CC or focus; holding subtitle text still selects words and dragging still moves the box ([spec](docs/specs/2026-12-05-tv-native-player-and-hover-overlay.md)).
 - **Synced with upstream (PR #298).** The menu gains upstream's unread dot and mailbox, kept visible and focusable on TV; the mailbox shows no upstream message (its only one invites people to DualSub Replay's Play test). Also taken: lyrics-language detection, the Japanese verb meaning fix for every meaning language, Google's untranslated-echo fix, the `.play` package for the Play build, and a Privacy policy link in the menu that opens this fork's `PRIVACY.md`. Google Play uploads stay off for the fork.
 
@@ -64,6 +65,9 @@ Upstream releases are tracked in `CHANGELOG.md`; fork entries live only here.
 
 ### Fixed
 
+- **No hourly request for signed messages.** The app no longer asks GitHub for a signed messages file every hour: this fork has none, so the request only returned 404. Built-in mailbox messages are unchanged. `PRIVACY.md` now describes the mailbox as it is.
+- **Dictionary fields on Android TV.** The name and address fields of the Add dictionary dialog no longer trap the remote's arrow keys.
+- **Azerbaijani.** Three strings were missing (fork note, Open any video) and three still said DualSub Replay (welcome, Anki deck, update note); they say TripleSub Replay now.
 - **YouTube's own controls in Split Screen Cinema and Fullscreen on Android TV.** Play/pause, seek bar, time, settings, captions and the fullscreen exit button are back: Cinema now moves YouTube's whole player with its controls instead of hiding them, and the screen mode button enters YouTube's own fullscreen with its controls ([spec](docs/specs/2026-12-05-tv-native-player-and-hover-overlay.md)).
 - **Mouse pointer over the video on Android TV.** The pointer no longer vanishes over the video and the subtitle box in Split Screen Cinema and Fullscreen ([spec](docs/specs/2026-12-05-tv-native-player-and-hover-overlay.md)).
 - **Fullscreen subtitle box buttons on Android TV.** Larger, smaller, settings and hide now respond to the mouse, touch and remote in fullscreen: their presses no longer also go to the video behind, and the fullscreen window now has a remote route to them.

@@ -18,6 +18,7 @@ import com.kienhoang.dualsubreplay.data.SignedMessages
 import com.kienhoang.dualsubreplay.data.messagesPublicKey
 import com.kienhoang.dualsubreplay.data.parseRemoteSwitches
 import com.kienhoang.dualsubreplay.data.readUtf8WithLimit
+import com.kienhoang.dualsubreplay.data.signedMessagesRequested
 import com.kienhoang.dualsubreplay.data.usableRemoteSwitches
 import com.kienhoang.dualsubreplay.data.verifiedMessages
 import com.kienhoang.dualsubreplay.translation.GoogleEndpoint
@@ -89,9 +90,9 @@ internal object RemoteSwitchFetcher {
                 } catch (error: IOException) {
                     ProblemLog.record(ProblemArea.REMOTE_SWITCHES, error.javaClass.simpleName)
                 }
-                // Messages from us off: the app doesn't ask for them at all.
+                // Messages from us off, or a fork with no signed messages (ForkMailboxPolicy.kt): nothing is asked for.
                 val settings = app.getSharedPreferences("dual_sub_preferences", Context.MODE_PRIVATE)
-                if (!settings.getBoolean(MESSAGES_FROM_US_PREFERENCE, true)) return@launch
+                if (!signedMessagesRequested(settings.getBoolean(MESSAGES_FROM_US_PREFERENCE, true))) return@launch
                 try {
                     val envelope = fetch(REMOTE_MESSAGES_URL, MAX_REMOTE_MESSAGES_BYTES)
                     val signed = verifiedMessages(envelope, messagesPublicKey()) ?: throw IOException("Messages not signed")

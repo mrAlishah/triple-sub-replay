@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -38,6 +37,7 @@ import com.kienhoang.dualsubreplay.data.learningSourceLanguage
 import com.kienhoang.dualsubreplay.translation.Translated
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
 import com.kienhoang.dualsubreplay.translation.TranslationOrigin
+import com.kienhoang.dualsubreplay.ui.theme.OutlinedButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 
@@ -95,7 +95,6 @@ internal val TRIPLE_SETTING_KEYS =
     listOf(
         TRIPLE_SUBTITLES_PREFERENCE,
         THIRD_LANGUAGE_PREFERENCE,
-        FULLSCREEN_FONT_SCALE_PREFERENCE,
         OVERLAY_FONT_SCALE_PREFERENCE,
         OVERLAY_HIDDEN_PREFERENCE,
         SCREEN_LAYOUT_PREFERENCE,

@@ -22,9 +22,9 @@ import com.kienhoang.dualsubreplay.R
  * burned-in subtitles without making the normal-mode lines too big. Until it is moved it follows
  * Text size, so nothing changes for anyone who never touches it. The key is the fork's
  * [FULLSCREEN_FONT_SCALE_PREFERENCE] (FullscreenOverlayControls.kt): the same setting, one definition.
+ *
+ * [storedFullscreenFontScale]: the stored fullscreen size, or null while it still follows Text size.
  */
-
-/** The stored fullscreen size, or null while it still follows Text size. */
 internal fun storedFullscreenFontScale(preferences: SharedPreferences): Float? =
     if (preferences.contains(FULLSCREEN_FONT_SCALE_PREFERENCE)) {
         normalizeFontScale(preferences.getFloat(FULLSCREEN_FONT_SCALE_PREFERENCE, DEFAULT_FONT_SCALE))

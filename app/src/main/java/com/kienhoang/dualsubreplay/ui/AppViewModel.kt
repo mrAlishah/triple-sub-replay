@@ -118,9 +118,7 @@ import com.kienhoang.dualsubreplay.translation.googleAddressMemory
 import com.kienhoang.dualsubreplay.translation.googleSlowDetail
 import com.kienhoang.dualsubreplay.translation.googleWaitMs
 import com.kienhoang.dualsubreplay.translation.onWifi
-import com.kienhoang.dualsubreplay.translation.saveTranslationMode
 import com.kienhoang.dualsubreplay.translation.storedGoogleWait
-import com.kienhoang.dualsubreplay.translation.storedTranslationMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

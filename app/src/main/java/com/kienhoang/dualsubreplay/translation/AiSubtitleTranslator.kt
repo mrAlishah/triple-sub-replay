@@ -928,7 +928,15 @@ internal class AiSubtitleTranslator(
         save(scoped, found)
         val untranslated = inSourceLanguage.filterNot { it in translated }.sorted().map { pending[it] }
         try {
-            askAgainInTargetLanguage(model, languages, scoped, untranslated, again, translatedSome = found.isNotEmpty(), asked = pending.size)
+            askAgainInTargetLanguage(
+                model,
+                languages,
+                scoped,
+                untranslated,
+                again,
+                translatedSome = found.isNotEmpty(),
+                asked = pending.size,
+            )
         } catch (error: AiTranslationException) {
             note(TranslationEventKind.AI_FAILED, 0, "empty_reply")
             throw error

@@ -194,7 +194,7 @@ private fun AddDictionaryDialog(
                     label = { Text(stringResource(R.string.dictionaries_name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
-                    modifier = Modifier.fillMaxWidth().testTag("dictionary_name"),
+                    modifier = Modifier.fillMaxWidth().tvArrowsLeave().testTag("dictionary_name"),
                 )
                 OutlinedTextField(
                     value = address,
@@ -206,7 +206,7 @@ private fun AddDictionaryDialog(
                     placeholder = { Text(stringResource(R.string.dictionaries_address_example)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth().testTag("dictionary_address"),
+                    modifier = Modifier.fillMaxWidth().tvArrowsLeave().testTag("dictionary_address"),
                 )
                 problem?.let {
                     Text(

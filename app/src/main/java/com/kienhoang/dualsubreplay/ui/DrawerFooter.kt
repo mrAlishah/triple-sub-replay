@@ -51,7 +51,6 @@ internal const val PRIVACY_POLICY_URL = "https://github.com/mrAlishah/triple-sub
 /** The DualSub Replay (DR) Discord server: an invite that never expires and has no use limit (owner, 2026-12-16). */
 internal const val DISCORD_INVITE_URL = "https://discord.gg/qgcYvwvEw6"
 
-
 /**
  * The scrolling end of the drawer, under Device language: Check for updates. Privacy policy and the
  * open-source licences moved to Settings > About, and Report a problem, Discord and GitHub to the

@@ -7,6 +7,7 @@
     <string name="navigation_open_menu_unread">Naviqasiya menyusunu aç, yeni mesaj var</string>
     <string name="navigation_close_menu">Naviqasiya menyusunu bağla</string>
     <string name="navigation_tagline">YouTube ilə dil öyrənin</string>
+    <string name="navigation_fork_note">DualSub Replay-in fərdiləşdirilmiş versiyası</string>
     <string name="navigation_app_language">Tətbiqin dili</string>
     <string name="navigation_device_language">Cihazın dili</string>
     <string name="navigation_no_browser">GitHub-ı açmaq üçün brauzer yoxdur.</string>

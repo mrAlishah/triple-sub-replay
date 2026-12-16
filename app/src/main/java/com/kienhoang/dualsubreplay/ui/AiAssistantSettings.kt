@@ -544,38 +544,56 @@ internal fun AiServiceMenu(
                     modifier = Modifier.testTag("${tag}_chatgpt"),
                 )
             }
-            AiProvider.entries.filter { (includeCustom || it != AiProvider.CUSTOM) && offered(AiConnectionTarget.Key(it)) }.forEach { provider ->
-                val keys = aiState.keys[provider].orEmpty().size
-                DropdownMenuItem(
-                    text = {
-                        Column {
-                            AiProviderName(provider)
-                            Text(
-                                if (keys > 0) {
-                                    stringResource(provider.noteRes) + " · " +
-                                        pluralStringResource(R.plurals.ai_settings_keys_count, keys, keys)
-                                } else {
-                                    stringResource(provider.noteRes)
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    },
+            val shown = AiProvider.entries.filter { (includeCustom || it != AiProvider.CUSTOM) && offered(AiConnectionTarget.Key(it)) }
+            shown.forEach { provider ->
+                AiProviderMenuItem(
+                    provider = provider,
+                    keys = aiState.keys[provider].orEmpty().size,
+                    isSelected = provider == selectedProvider,
+                    tag = tag,
                     onClick = {
                         expanded = false
                         onSelect(AiConnectionTarget.Key(provider))
                     },
-                    trailingIcon = {
-                        if (provider == selectedProvider) {
-                            Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    },
-                    modifier = Modifier.testTag("${tag}_${provider.key}"),
                 )
             }
         }
     }
+}
+
+/** One keyed service in [AiServiceMenu]'s list: its name, what it costs and how many keys are saved, with a check when chosen. */
+@Composable
+private fun AiProviderMenuItem(
+    provider: AiProvider,
+    keys: Int,
+    isSelected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    DropdownMenuItem(
+        text = {
+            Column {
+                AiProviderName(provider)
+                Text(
+                    if (keys > 0) {
+                        stringResource(provider.noteRes) + " · " +
+                            pluralStringResource(R.plurals.ai_settings_keys_count, keys, keys)
+                    } else {
+                        stringResource(provider.noteRes)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        onClick = onClick,
+        trailingIcon = {
+            if (isSelected) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+        },
+        modifier = Modifier.testTag("${tag}_${provider.key}"),
+    )
 }
 
 @Composable

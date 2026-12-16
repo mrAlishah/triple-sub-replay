@@ -71,7 +71,7 @@ class FullscreenOverlayControlsTest {
     fun aSavedScaleOutsideTheSafeLimitsIsBroughtBackInside() {
         assertEquals(MAX_FONT_SCALE, fullscreenFontScale(saved = 9f, normal = 1f), tolerance)
         assertEquals(MIN_FONT_SCALE, fullscreenFontScale(saved = 0.1f, normal = 1f), tolerance)
-        assertEquals(1f, fullscreenFontScale(saved = Float.NaN, normal = 1f), tolerance)
+        assertEquals(DEFAULT_FONT_SCALE, fullscreenFontScale(saved = Float.NaN, normal = 1f), tolerance)
     }
 
     @Test

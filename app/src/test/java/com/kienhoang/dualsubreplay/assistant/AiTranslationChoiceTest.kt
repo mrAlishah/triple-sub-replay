@@ -106,7 +106,8 @@ class AiTranslationChoiceTest {
 
     @Test
     fun automaticKeepsTodaysDefaultsAndNeverForcesThinkingOffWhereItCannotBe() {
-        assertEquals("none", aiEffortWire(AiProvider.GEMINI, "gemini-flash-lite-latest", AiEffort.AUTO))
+        // Flash-Lite rejects "none" with INVALID_ARGUMENT (upstream finding), so Automatic sends nothing for it.
+        assertNull(aiEffortWire(AiProvider.GEMINI, "gemini-flash-lite-latest", AiEffort.AUTO))
         assertEquals("none", aiEffortWire(AiProvider.GEMINI, "gemini-2.5-flash", AiEffort.AUTO))
         assertNull(aiEffortWire(AiProvider.GEMINI, "gemini-2.5-pro", AiEffort.AUTO))
         assertNull(aiEffortWire(AiProvider.GEMINI, "gemini-pro-latest", AiEffort.AUTO))

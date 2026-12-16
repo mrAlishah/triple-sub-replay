@@ -96,13 +96,15 @@ class TranslationModePersistenceTest {
 
     @Test
     fun theStartupStateRestoresAllThreeValuesNotJustTheEngine() {
-        // AppViewModel cannot be built on the JVM; this pins the exact lines whose loss reset AI translation to Google.
-        val source = File("src/main/java/com/kienhoang/dualsubreplay/ui/AppViewModel.kt").readText()
+        // The settings store cannot be built on the JVM; this pins the exact lines whose loss reset AI translation to Google.
+        val source = File("src/main/java/com/kienhoang/dualsubreplay/ui/AppSettingsStore.kt").readText()
         listOf(
             "translationEngine = preferences.storedTranslationMode().engine",
             "aiTranslation = preferences.storedTranslationMode().ai",
             "aiTranslationOnly = preferences.storedTranslationMode().aiOnly",
             "preferences.saveTranslationMode(translator)",
-        ).forEach { line -> assertTrue("AppViewModel must contain: $line", line in source) }
+        ).forEach { line -> assertTrue("AppSettingsStore must contain: $line", line in source) }
+        val viewModel = File("src/main/java/com/kienhoang/dualsubreplay/ui/AppViewModel.kt").readText()
+        assertTrue("AppViewModel must save the mode through the settings store", "settings.saveSubtitleTranslator(translator)" in viewModel)
     }
 }

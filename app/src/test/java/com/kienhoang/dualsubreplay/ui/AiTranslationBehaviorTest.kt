@@ -66,6 +66,9 @@ class AiTranslationBehaviorTest {
 
         @Volatile var garbage = false
 
+        /** Requests after this many fail with an IOException (before that, the other settings apply). */
+        @Volatile var failAfter = Int.MAX_VALUE
+
         override suspend fun ask(
             system: String,
             user: String,
@@ -78,6 +81,7 @@ class AiTranslationBehaviorTest {
                     List(sentenceRows.length()) { sentenceRows.getString(it) }.joinToString(" ")
                 }
             hold?.await()
+            if (requests.size > failAfter) throw IOException("busy")
             if (failNext > 0) {
                 failNext--
                 throw IOException("busy")
@@ -260,7 +264,31 @@ class AiTranslationBehaviorTest {
                 } catch (_: IOException) {
                 }
             }
-            assertEquals(1, model.requests.size)
+            // The first call asks once more with the "not the JSON asked for" prompt (upstream, AiAskAgain.NOT_JSON); the other four ask nothing.
+            assertEquals(2, model.requests.size)
+        }
+
+    @Test
+    fun aFailedSecondAskOfAnUnreadableReplyLeavesTheAiRestingAndNothingIsAskedMeanwhile() =
+        runBlocking {
+            val clock = 1_000_000L
+            val model =
+                GateModel().apply {
+                    garbage = true
+                    failAfter = 1
+                }
+            val translator = AiSubtitleTranslator(null, now = { clock })
+            try {
+                translator.translateAll(model, "en", "vi", texts(0..19))
+            } catch (_: IOException) {
+            }
+            assertEquals("the first request and one more, never a third", 2, model.requests.size)
+            assertTrue("the failed second ask starts the rest", translator.restMs() > 0)
+            try {
+                translator.translateAll(model, "en", "vi", texts(20..39))
+            } catch (_: IOException) {
+            }
+            assertEquals("other lines wait out the rest", 2, model.requests.size)
         }
 
     private class UsageLimitApi : ChatGptApi {

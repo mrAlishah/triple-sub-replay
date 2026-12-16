@@ -127,7 +127,10 @@ internal class BrowserTabController(
     private fun isLeftTabReport(url: String): Boolean = url == leftTabUrl && SystemClock.elapsedRealtime() < leftTabUrlUntil
 
     private fun changeTabs(change: (BrowserTabs) -> BrowserTabs) {
-        val previousIds = tabStore.value.tabs.map { it.id }.toSet()
+        val previousIds =
+            tabStore.value.tabs
+                .map { it.id }
+                .toSet()
         tabStore.update(change)
         tabSettings.tabsChanged(previousIds, tabStore.value)
         if (state.value.browserTabs != tabStore.value) state.update { it.copy(browserTabs = tabStore.value) }

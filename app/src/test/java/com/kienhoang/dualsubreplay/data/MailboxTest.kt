@@ -4,6 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class MailboxTest {
     private val day = 24L * 60 * 60 * 1000
@@ -25,6 +26,29 @@ class MailboxTest {
         assertEquals(AppMessage.entries.toSet(), FORK_MAILBOX_MESSAGES)
         assertEquals(AppMessage.entries.toList(), messagesForBuild(AppMessage.entries, playBuild = false))
         assertEquals(emptyList<AppMessage>(), messagesForBuild(AppMessage.entries, playBuild = true))
+    }
+
+    @Test
+    fun theForkNeverAsksForTheSignedMessagesFileWhateverTheSetting() {
+        assertFalse(FORK_SIGNED_MESSAGES_REQUESTED)
+        assertFalse(signedMessagesRequested(messagesFromUs = true))
+        assertFalse(signedMessagesRequested(messagesFromUs = false))
+        // The policy only narrows upstream's rule: where it allows the request, Messages from us still decides.
+        assertTrue(signedMessagesRequested(messagesFromUs = true, forkRequestsThem = true))
+        assertFalse(signedMessagesRequested(messagesFromUs = false, forkRequestsThem = true))
+    }
+
+    @Test
+    fun theHourlyCheckAsksForTheSignedFileOnlyBehindThatPolicy() {
+        val source = File("src/main/java/com/kienhoang/dualsubreplay/update/RemoteSwitchFetcher.kt").readText()
+        val gate = source.indexOf("signedMessagesRequested(")
+        val request = source.indexOf("fetch(REMOTE_MESSAGES_URL")
+        assertTrue("the gate must exist", gate >= 0)
+        assertTrue("the signed file is fetched", request >= 0)
+        assertTrue("and in one place only", source.indexOf("fetch(REMOTE_MESSAGES_URL", request + 1) < 0)
+        assertTrue("the gate comes before the request", gate in 0 until request)
+        // The saved messages are still applied at start: without them the mailbox would not even show the built-in ones.
+        assertTrue("applyMessages(preferences.getString(MESSAGES_JSON_KEY, null))" in source)
     }
 
     @Test

@@ -33,6 +33,7 @@ cd browser-extension && for f in $(find . -name '*.js'); do node --check "$f"; d
   and the source of `icon16/32/48/128.png`; regenerate them with an SVG renderer that draws gradients, for example
   `python3 -I -c "import cairosvg; cairosvg.svg2png(url='logo.svg', write_to='icon128.png', output_width=128, output_height=128)"`
   (and the other sizes). ImageMagick without rsvg cannot read the SVG.
+- Fork additions: `data/full-backup.js` and `ui/full-backup.js` (full backup on the Saved words page), `test/full-backup.test.js` and `test/triplesub-identity.test.js`; the fixed ID and the zip are described in [FC-11](../development/fork-customizations.md#fc-11-chrome-extension-browser-extension). Build and check the zip with `python3 tools/build_chrome_extension_zip.py OUT.zip`. Publishing is manual (Run workflow on `mydevelop`, `triplesub-extension.yml`): each run rebuilds from its commit, rewrites the release notes with the version, the full source commit and the zip's SHA-256, and replaces `TripleSub-Chrome-extension.zip` and its `.sha256` together; the pre-release `triplesub-extension-preview` is never the latest release. After the first publish, add the direct download link to both READMEs (only then).
 - Try it: `chrome://extensions` → Developer mode → Load unpacked → `browser-extension/`. After a change, press ↻ on the
   extension and reload the YouTube tab.
 - Branded Google Chrome ignores `--load-extension`. Automated checks load the folder with the DevTools

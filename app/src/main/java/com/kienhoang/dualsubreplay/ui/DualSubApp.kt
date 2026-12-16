@@ -591,7 +591,8 @@ private fun DualSubExperience(
                 Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.Top) {
                     Box(Modifier.clearOfCornerCutout(start = true, TOP_BAR_BUTTON_WIDTH, TOP_BAR_BUTTON_HEIGHT)) { menuButton() }
                     Spacer(Modifier.weight(1f))
-                    CinemaToggleButton(visible = sideBySide, hasVideo = state.activeVideoId != null)
+                    // On TV the button switches Standard and Cinema only (owner decision 2026-12-16); `hasVideo` false skips Fullscreen.
+                    CinemaToggleButton(visible = sideBySide, hasVideo = state.activeVideoId != null && !tvLayout)
                     // Translation problems show here instead of interrupting the video: in the
                     // assistant panel when the assistant is on, otherwise in their own icon.
                     val tryGoogleAgain = LocalTranslationEngineActions.current?.tryGoogleAgain ?: {}

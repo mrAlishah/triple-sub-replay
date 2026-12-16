@@ -1,6 +1,6 @@
 # Upstream sync: `main` 66349061 into `mydevelop`
 
-Owner request 2026-12-16 (integration prompt). Record: [Sync 2026-12-16](../development/upstream-integration.md#sync-2026-12-16).
+Owner request 2026-12-16 (integration prompt). Record: [Sync 2026-12-16](../development/upstream-sync-history.md#sync-2026-12-16).
 
 ## Acceptance criteria
 
@@ -17,7 +17,7 @@ Adopt upstream's controller split, Settings redesign and overlay layer; port the
 
 - Passed: `./gradlew :app:assembleDebug`, `:app:compileDebugUnitTestKotlin`, `:app:compileDebugAndroidTestKotlin`, `node --check` on extension scripts.
 - Not run (owner tests manually): `formatCheck`, `complexityCheck`, `testDebugUnitTest`, `lintDebug`, `assembleDebugAndroidTest`, device and UI tests, Python and Node tests.
-- Unverified: live behavior on a phone and TV; Chrome extension after the merge; `tools/claude_instructions.py check` (needs `sync` after the `AGENTS.md` change).
+- Unverified: live behavior on a phone and TV; Chrome extension after the merge. The instruction generator was removed afterwards ([lean agent context](2026-12-16-lean-agent-context.md)).
 
 ## Deviations and open decisions
 

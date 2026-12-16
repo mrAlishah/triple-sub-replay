@@ -2,6 +2,8 @@
 
 ## Status
 
+Superseded 2026-12-16 by [2026-12-16-lean-agent-context](../2026-12-16-lean-agent-context.md): upstream slimmed `AGENTS.md`, so the derived core (`CLAUDE.md` core, `.claude/rules/*`, `AGENTS.override.md`, `tools/claude_instructions.py` and its map) was removed and `CLAUDE.md` is `@AGENTS.md`. Historical record only.
+
 Implemented (2026-11-15), uncommitted, in the `chore_claude_context_optimization` worktree. The owner authorized implementation and local validation only; commit, push, PR and merge are not authorized. Checks that were not run are listed in the Implementation record.
 
 ## Context / problem

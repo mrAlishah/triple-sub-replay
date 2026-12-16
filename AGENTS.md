@@ -1,5 +1,22 @@
 # AGENTS.md
 
+## Personal SoT bootstrap (fork)
+
+- Repository: `mrAlishah/myPersonal-SoT`
+- Ref: `main`
+- Entrypoint: `workspace/adapters/runtime_entrypoint.md`
+- Local checkout: `~/Projects/myPersonal-SoT`
+- start_language: en
+
+Before coding or mutating Git:
+1. Resolve the current SoT from local `main` without switching branches.
+2. Otherwise use authenticated private GitHub access.
+3. Follow the canonical entrypoint and its referenced contracts.
+4. Load `workspace/context/personal/policies/development_conventions.md`.
+5. Do not use stale or copied policies.
+
+If canonical instructions are unavailable, report and stop dependent mutations.
+
 ## Project & commands
 
 Android app (`:app`, `com.kienhoang.dualsubreplay`) + test-only `:benchmark`: Kotlin, Jetpack Compose / Material 3, Gradle wrapper, JDK 17, compileSdk 37.2, targetSdk 36, minSdk 26. Browser extension in `browser-extension/` ([context](docs/project/browser-extension.md), `release:skip` when extension-only; Android PRs need not update it).
@@ -54,39 +71,32 @@ Full checklist in [pr-and-testing-guide.md](docs/agents/pr-and-testing-guide.md)
 - Every bug fix adds a failing-without-fix test; inspect changed `saveUiEvidence` screenshots / `saveUiMotion` GIFs from CI's **UI screenshots** comment before handoff.
 - No direct `.apk` links—send `https://github.com/hoangkien1703/dual-sub-replay/releases/tag/preview` + `DualSub-Replay-PR<N>-build<run>-preview.apk`.
 
-## Fork maintenance
+## TripleSub Replay fork (this repository)
 
-Before any upstream sync or fork refactor, read [fork-customizations.md](docs/development/fork-customizations.md) (what must be preserved) and [upstream-integration.md](docs/development/upstream-integration.md) (how to decide).
+This repository is **TripleSub Replay**, a fork of DualSub Replay. Upstream's sections here apply unless a line below says otherwise. This file is the only one loaded at startup (Claude through `CLAUDE.md`, Codex directly): the rules below MUST hold even when no other file is read. Read other files only when the task needs them:
 
-## Branding (fork rule, owner decision 2026-10-31)
+| Task | Read |
+| --- | --- |
+| Any app change | the touched `docs/project/areas/*.md` ([file-map.md](docs/project/file-map.md) finds it) and [tech-stack.md](docs/project/tech-stack.md) |
+| A fork feature (slots, AI Connection, ChatGPT, translation modes, saved words, Anki, per-tab settings, Cinema/TV, extension) | its FC section in [fork-customizations.md](docs/development/fork-customizations.md) |
+| Upstream sync or fork refactor | [upstream-integration.md](docs/development/upstream-integration.md) and [fork-customizations.md](docs/development/fork-customizations.md) |
+| Why an earlier sync decided something | [upstream-sync-history.md](docs/development/upstream-sync-history.md) (history; never overrides the two files above) |
+| Chrome extension | [browser-extension.md](docs/project/browser-extension.md) and FC-11 |
+| Anything users see | [ui-rules.md](docs/agents/ui-rules.md); motion and look: [ui-and-motion.md](docs/project/ui-and-motion.md) |
+| PR, CI, tests, release label | [pr-and-testing-guide.md](docs/agents/pr-and-testing-guide.md) (Claude: skill `pr-handoff-release`); releases: [releasing.md](docs/releasing.md) |
+| A feature or risky fix | its spec in `docs/specs/` ([rules](docs/specs/README.md)); `docs/specs/archive/` only to trace past rationale |
+| Fork change log | [myCHANGELOG.md](myCHANGELOG.md) |
 
-- The product users see is **TripleSub Replay**: launcher label, drawer, welcome and help text, notices, share text, and the AI assistant's self-identification (shared `assets/ai/assistant-guide.md`, never a per-provider prompt). Take the name from `R.string.app_name` instead of a literal.
-- **DualSub Replay** is the upstream project. Keep it wherever it is true: credits, license and copyright text (`LICENSE`, `THIRD_PARTY_NOTICES.md`, `navigation_license_summary`, `assets/licenses/`), the Original/Forked links, and fork history. The assistant must say truthfully that the app is a fork of DualSub Replay when asked.
-- Never rename technical contracts for branding: applicationId, packages, `Theme.DualSubReplay`, the backup format value `"DualSubReplay"`, `ANKI_DECK_NAME`, Anki note types, preference keys, APK/preview asset names, OAuth and deep links. Classify each occurrence; no global search-and-replace.
+Must never break:
 
-## Merge conflict priorities (fork rule, owner decision 2026-10-29)
-
-When `main` (or any upstream) is merged into `mydevelop`:
-
-- **`mydevelop` wins** for the Google Translate hand-off (`ui/GoogleTranslateLink.kt`, the Translate/Google Translate actions and bar in `ui/PhraseSelection.kt`, their strings, specs and tests) and for the Settings → Languages UI (the Original / Subtitle 1 / Subtitle 2 accordions and language cards in `ui/SubtitleSettingsDialog.kt`). Keep the `mydevelop` code, drop the other side's version of the same behavior, and remove references the dropped code leaves behind.
-- Formatting-only hunks (line wrapping, trailing commas) take the `mydevelop` side so triple-subtitle code keeps its shape.
-- Everything else: resolve by meaning, keep non-conflicting upstream changes (CI, release, AI translation, docs), and never accept a whole side blindly.
-- Resolve hunk by hunk, never by checking out a whole file, which would drop upstream changes that merged cleanly. Back up or keep the merge reversible until the build passes.
-- Before committing the merge: no conflict markers, `testDebugUnitTest` and `assembleDebug` pass, and the discarded side's specs/tests are removed or updated. Note the decision in the relevant spec. Do not commit or push the merge without explicit authorization.
-
-## Fork architecture rules (fork, details in [fork-customizations.md](docs/development/fork-customizations.md) and [tech-stack.md](docs/project/tech-stack.md))
-
-- **ChatGPT Subscription** (`chatgpt/`): only OpenAI's official Sign in with ChatGPT plan-usage preview with the documented `http://127.0.0.1:<port>/auth/callback` loopback listener (raw socket, never global cleartext). Never use ChatGPT's website, cookies, `backend-api` or any undocumented endpoint, never add a project client secret, and never fall back from it to a keyed service: a missing or failing session means Google or the device. `AiWireFormat.CHATGPT_RESPONSES` goes only through `ChatGptChatTransport` (`AiTransportRouter`). The assistant cannot connect, change or read it. Claude and Gemini work only through API keys.
-- **AI connections**: all keys, the ChatGPT sign-in, models and Chat thinking live in Settings → AI Connection (`assistant/AiConnection.kt`); the Chat AI Service row and the Translation AI Service row (`ai_translation_provider`) are two independent assignments. Chat thinking (`thinkingFor(provider)`, Settings → AI Connection) and Subtitle translation thinking (`ai_translation_effort_<id>`, Settings → Captions & translation) are two independent levels per service (owner decision 2026-11-30, which supersedes the earlier decision that the per-service Thinking level also covers translation): Subtitle 1 and Subtitle 2 share the translation level, ChatGPT Subscription stays Automatic only, and the assistant has no tool for it. Upstream's separate "AI thinking for translation" setting (Off, Low, Medium) is still not adopted.
-- **Anki**: new cards use the `TripleSub Replay v5` note type (v4 and v3 stay as AnkiConnect fallbacks and are never changed; upstream's "DualSub Replay audio" type is only an AnkiConnect fallback). A changed field list needs a new note type name.
-
-## Subtitle slot conventions (fork, [spec](docs/specs/2026-10-27-subtitle-roles-order-size-and-alignment.md))
-
-- Three logical slots, named by role, never by language: **Original Subtitle** (`SubtitleSlot.ORIGINAL`), **Subtitle 1** (`SECOND`, the "Second Subtitle": the first translation) and **Subtitle 2** (`THIRD`, the "Third Subtitle": the second translation). Subtitle 1 is not the video's original track.
-- Short labels (`subtitle_role_*`, `slotRoleLabel`) go in rows, fields and chips; the descriptive names (`settings_slot_*`) go in longer text. A label may add the slot's current language as a hint (`Subtitle 1 · English`), resolved from the settings and dropped when it is Auto or unresolved; never write a language into a role label. Never call a slot "Meaning (xx)" in the UI; "meaning" stays only where it means a dictionary meaning.
-- Display naming and persistence: do not rename `SavedWord.meaning`/`meanings`/`personalNotes`, the JSON backup keys (they are also the storage keys), or language codes. Anki and TSV use the role names since 2026-10-27 ([spec](docs/specs/2026-10-27-anki-field-names-follow-subtitle-roles.md)): note type `TripleSub Replay v5` (v4 plus `Word audio` and `Sentence audio`, owner pick 2026-11-12, [spec](docs/specs/2026-11-12-triplesub-anki-v5-card-media.md); v4 is v3 plus a `Source Title` field, owner request 2026-10-29, [spec](docs/specs/2026-10-29-source-title-tracking-and-filtering.md); v4 and v3 stay as AnkiConnect fallbacks and are never changed) with fields `Subtitle 1`, `Subtitle 2`, `Text` (formerly `Meaning 1`, `Meaning 2`, `Desc`); TSV columns `subtitle1`, `subtitle1Language`, `subtitle2`, `text`, and import still reads the old headers. Changing a field list needs a new note type name, because AnkiDroid reuses a type only when name and fields match exactly.
-- Slot identity and visual position are separate. Language, visibility, RTL, size, translation state and every meaning/export mapping stay keyed by the slot (`stableId`); the top-to-bottom order is only the `subtitle_order` preference (`SubtitleSlotLayout.kt`) and must never change them. Hidden slots are skipped without a gap and keep their place; normal, fullscreen and the subtitle list use the same `TripleSubtitleControls.order`. Without a saved order the older Above/Below translation position decides; choosing it clears the saved order.
-- Size is a per-slot multiplier (`font_scale_<id>`, 0.7 to 1.6, default 1) on top of the global text size. Alignment follows direction: a line flush left when left-to-right and flush right when right-to-left (the RTL checkbox forces it, otherwise the text's own script), in every display mode; the overlay's placement does not change. Each slot also has its own alignment (`subtitle_alignment_<id>`: Auto, Left, Center, Right; default Auto, which is the direction rule above; the old single `subtitle_alignment` is only read as the default) in the Subtitle languages dialog and the Languages card of Settings; left and right are absolute, not tied to the interface language. On the Settings page, Languages and Reading (which includes Default view) are upstream's single-open More settings sections, all closed at first (owner decision 2026-11-07, [sync record](docs/specs/2026-10-30-low-divergence-fork-architecture.md#upstream-sync-record-e88009a-into-mydevelop-2026-11-07)); inside Languages, each subtitle slot (Original, Subtitle 1, Subtitle 2) is still its own `SettingsExpandableCard` panel, closed at first and independent of the others, and Search settings opens the slot's panel before it scrolls to a slot's language button (owner request 2026-10-28, [spec](docs/specs/2026-10-28-subtitle-slot-accordions-and-whole-sentence-default.md)).
+- **Upstream-only text:** "Owner's two agents" below, the preview link above and the main-only workflows (Play, Discussions, messages) describe upstream's owner and repository (`hoangkien1703/dual-sub-replay`). Here, Git and GitHub actions follow the Personal SoT: no commit, push, PR, merge or release without explicit authorization for that action, and never approve your own PR.
+- **Default settings (adds to the guardrail above):** a setting that spends a user's AI key quota MUST NOT be turned on by default, in a migration, or run in the background.
+- **Branding:** users see **TripleSub Replay** (name from `R.string.app_name`, never a literal); **DualSub Replay** stays where true (credits, licences, Original/Forked links, fork history); never rename technical contracts for branding ([Branding](docs/development/fork-customizations.md#branding)).
+- **Subtitle slots:** three slots named by role, never by language: Original (`ORIGINAL`), Subtitle 1 (`SECOND`), Subtitle 2 (`THIRD`); settings stay keyed by the slot (`stableId`), visual order is only `subtitle_order`; Subtitle 2 is translated from the Original, never from Subtitle 1 ([FC-01](docs/development/fork-customizations.md#fc-01-triple-subtitles-three-slots)).
+- **Stored names:** never rename `SavedWord.meaning`, `meanings`, `personalNotes`, the JSON backup keys or language codes; a changed Anki field list needs a new note type name (current `TripleSub Replay v5`) ([FC-07](docs/development/fork-customizations.md#fc-07-anki-mapping-and-transfer)).
+- **ChatGPT Subscription:** only OpenAI's official Sign in with ChatGPT plan-usage path; never ChatGPT's website, cookies, `backend-api` or an undocumented endpoint, no project client secret, never a fallback to a keyed service; live sign-in is unverified on a device, never report it as working ([FC-03](docs/development/fork-customizations.md#fc-03-chatgpt-subscription-oauth-translation-and-chat)).
+- **AI services:** Chat AI Service and Translation AI Service are independent, and so are Chat thinking and Subtitle translation thinking per service ([FC-04](docs/development/fork-customizations.md#fc-04-translation-and-chat-ai-service-assignment)).
+- **Merging upstream into `mydevelop`:** `mydevelop` wins for the Google Translate hand-off and the Settings → Languages accordions; everything else by meaning, hunk by hunk ([priorities](docs/development/upstream-integration.md#merge-conflict-priorities)).
 
 ## Owner's two agents: Claude & Antigravity
 

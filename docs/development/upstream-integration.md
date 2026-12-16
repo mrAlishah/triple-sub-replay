@@ -53,6 +53,8 @@ Fork rule, owner decision 2026-10-29. When `main` (or any upstream) is merged in
 
 Compile with `./gradlew :app:assembleDebug --console=plain`; the owner runs tests and device checks. Do not claim device behavior.
 
+The tool tests (`python3 -m unittest discover -s tools/tests -p 'test_*.py'`) need Python 3.10 or newer: macOS's Xcode `python3` is 3.9 and cannot import `tools/check_play_bundle.py` (use `python3.12`). `README.md` is fork-owned but two of those tests read it: keep the `ALL-CONTRIBUTORS-BADGE` block (its count follows `.all-contributorsrc`; `npx all-contributors-cli generate` rewrites it) and the original project's "Chrome extension" link.
+
 ## Third-line translation seam (Stage 2)
 
 - Ownership: `ui/ThirdLineTranslation.kt` is fork-owned. `AppViewModel` owns the load lifecycle, `loadGeneration` and the translation scope; `SubtitleTranslationPipeline` (built by `AppViewModel` as `translations`) builds the class once (`thirdLineTranslation`) and calls `start(...)` once per translation run; the returned `Job` is cancelled with the run. The one shared call into fork code is `translationDiagnostics.noteAiFallback(...)` in `followGoogleTranslation` (Subtitle 1).

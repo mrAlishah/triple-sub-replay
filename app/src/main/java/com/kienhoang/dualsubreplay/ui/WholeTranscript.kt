@@ -5,6 +5,8 @@ import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -127,6 +129,23 @@ internal class WholeTranscript(
             first = range.last + 1
         }
         return matches
+    }
+
+    /** Streams every row of the transcript in bounded batches without holding the whole video in memory. */
+    suspend fun forEachBatch(
+        batchSize: Int = SCAN_ROWS,
+        action: suspend (List<SubtitleSegment>) -> Unit,
+    ): Boolean {
+        val step = batchSize.coerceAtLeast(1)
+        var first = 0
+        while (first < size) {
+            currentCoroutineContext().ensureActive()
+            val range = first..minOf(size - 1, first + step - 1)
+            val rows = read(range) ?: return false
+            action(rows)
+            first = range.last + 1
+        }
+        return true
     }
 
     /**

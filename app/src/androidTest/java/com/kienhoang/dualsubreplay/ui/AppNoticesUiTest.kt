@@ -2,6 +2,7 @@ package com.kienhoang.dualsubreplay.ui
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -10,6 +11,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kienhoang.dualsubreplay.data.AppUpdate
+import com.kienhoang.dualsubreplay.data.CrashKind
+import com.kienhoang.dualsubreplay.data.CrashRecord
+import com.kienhoang.dualsubreplay.data.CrashReports
 import com.kienhoang.dualsubreplay.data.ProblemArea
 import com.kienhoang.dualsubreplay.data.ProblemLog
 import com.kienhoang.dualsubreplay.data.RemoteNotice
@@ -18,12 +22,14 @@ import com.kienhoang.dualsubreplay.data.RemoteSwitches
 import com.kienhoang.dualsubreplay.data.UpdateReminder
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import com.kienhoang.dualsubreplay.update.AppUpdater
+import com.kienhoang.dualsubreplay.update.PlayUpdateRestart
 import com.kienhoang.dualsubreplay.update.UPDATE_REMINDERS_PREFERENCE
 import com.kienhoang.dualsubreplay.update.UpdateState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 
@@ -49,8 +55,14 @@ class AppNoticesUiTest {
             critical = critical,
         )
 
+    @Before
+    fun onTheHomePage() {
+        YouTubeHomePage.set(true)
+    }
+
     @After
     fun forget() {
+        YouTubeHomePage.set(false)
         preferences
             .edit()
             .remove(UPDATE_REMINDERS_PREFERENCE)
@@ -67,6 +79,9 @@ class AppNoticesUiTest {
         AppUpdater.hideDialog()
         RemoteSwitchState.set(RemoteSwitches())
         ProblemLog.clear()
+        CrashReports.showForTest(null)
+        PlayUpdateRestart.offerAgain {}
+        PlayUpdateRestart.clear()
     }
 
     @Test
@@ -84,6 +99,25 @@ class AppNoticesUiTest {
     }
 
     @Test
+    fun theBannerWaitsForTheHomePageThenStaysUntilItsTimeIsUp() {
+        // The app opened straight into a video: the banner waits for the home page (owner rule 2026-12-16).
+        YouTubeHomePage.set(false)
+        AppUpdater.showReminderForTest(update(), UpdateReminder.BANNER)
+        composeRule.setContent { DualSubTheme { AppNoticesHost() } }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("update_banner").assertDoesNotExist()
+        composeRule.runOnIdle { YouTubeHomePage.set(true) }
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("update_banner")).fetchSemanticsNodes().isNotEmpty() }
+        // Another page opening does not take it away.
+        composeRule.runOnIdle { YouTubeHomePage.set(false) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("update_banner").assertIsDisplayed()
+        // Left alone, it goes after its time.
+        composeRule.mainClock.advanceTimeBy(HOME_CARD_SHOW_MS + 1_000)
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("update_banner")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
     fun aSecurityUpdateAsksAtOnceAndCanBeDeclined() {
         AppUpdater.showReminderForTest(update(critical = true), UpdateReminder.SECURITY)
         composeRule.setContent { DualSubTheme { AppNoticesHost() } }
@@ -97,6 +131,20 @@ class AppNoticesUiTest {
         composeRule.onNodeWithTag("security_update_not_now").performClick()
         composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("security_update_message")).fetchSemanticsNodes().isEmpty() }
         composeRule.runOnIdle { assertEquals(UpdateReminder.NONE, AppUpdater.reminder.value) }
+    }
+
+    @Test
+    fun thePlayBuildsDownloadedUpdateAsksForARestart() {
+        var restarts = 0
+        PlayUpdateRestart.offer { restarts++ }
+        composeRule.setContent { DualSubTheme { AppNoticesHost() } }
+        composeRule.onNodeWithText("A new version is ready.").assertIsDisplayed()
+        composeRule.onNodeWithTag("play_update_not_now").assertIsDisplayed()
+        composeRule.onNodeWithTag("play_update_restart").assertIsDisplayed()
+        saveUiEvidence("play-update-restart")
+        composeRule.onNodeWithTag("play_update_restart").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("play_update_ready")).fetchSemanticsNodes().isEmpty() }
+        composeRule.runOnIdle { assertEquals(1, restarts) }
     }
 
     @Test
@@ -129,6 +177,38 @@ class AppNoticesUiTest {
         saveUiEvidence("report-a-problem")
         composeRule.onNodeWithTag(DIALOG_CLOSE_TAG).performClick()
         composeRule.runOnIdle { assertTrue(closed) }
+    }
+
+    @Test
+    fun afterACrashACardOffersToSendTheReport() {
+        val details =
+            "Thread: main\njava.lang.IllegalStateException: Check failed.\n" +
+                "    at com.kienhoang.dualsubreplay.ui.AppViewModel.open(AppViewModel.kt:10)"
+        CrashReports.showForTest(CrashRecord(System.currentTimeMillis(), CrashKind.CRASH, "1.9.40", details))
+        composeRule.setContent { DualSubTheme { AppNoticesHost() } }
+        composeRule.onNodeWithText("DualSub Replay closed unexpectedly last time.").assertIsDisplayed()
+        composeRule.onNodeWithTag("crash_notice_not_now").assertIsDisplayed()
+        // The card itself: the CI emulator's own "isn't responding" dialog can cover a whole-screen shot.
+        saveUiEvidence("crash-notice", composeRule.onNodeWithTag("crash_notice").captureToImage())
+        composeRule.onNodeWithTag("crash_notice_send").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("crash_notice")).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithText("AppViewModel.open(AppViewModel.kt:10)", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Last crash (UTC)", substring = true).assertIsDisplayed()
+        // The CI emulator's own "isn't responding" dialog would cover the screenshot.
+        closeSystemDialogs()
+        Thread.sleep(DIALOG_FADE_IN_MS)
+        saveUiEvidence("report-a-problem-crash")
+        composeRule.runOnIdle { assertEquals(null, CrashReports.pending.value) }
+    }
+
+    @Test
+    fun aFreezeCardCanBeClosedWithNotNow() {
+        CrashReports.showForTest(CrashRecord(System.currentTimeMillis(), CrashKind.FREEZE, "1.9.40", "\"main\" prio=5 tid=1 Blocked"))
+        composeRule.setContent { DualSubTheme { AppNoticesHost() } }
+        composeRule.onNodeWithText("DualSub Replay stopped responding last time.").assertIsDisplayed()
+        composeRule.onNodeWithTag("crash_notice_not_now").performClick()
+        composeRule.waitUntil(5_000) { composeRule.onAllNodes(hasTestTag("crash_notice")).fetchSemanticsNodes().isEmpty() }
+        composeRule.onNodeWithTag("problem_report_text").assertDoesNotExist()
     }
 
     @Test

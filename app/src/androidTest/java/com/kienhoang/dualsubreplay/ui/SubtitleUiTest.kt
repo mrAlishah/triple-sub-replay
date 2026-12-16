@@ -1,18 +1,24 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsOff
@@ -29,6 +35,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
@@ -126,6 +133,33 @@ class SubtitleUiTest {
         } finally {
             WebVideoBridge.publish(null)
         }
+    }
+
+    @Test
+    fun theOriginalLanguageListOffersTheTextOnTheVideo() {
+        // Owner OK 2026-12-08: burned-in subtitles can be read in place of YouTube's own captions.
+        var selected: String? = null
+        val actions = AiSubtitleActions(make = {}, openAiSettings = {}, screenTextChoice = { true })
+        composeRule.setContent {
+            DualSubTheme {
+                CompositionLocalProvider(LocalAiSubtitleActions provides actions) {
+                    QuickLanguageSettingsDialog(
+                        sourcePreference = "auto",
+                        targetLanguage = "vi",
+                        availableSourceLanguages = listOf(CaptionLanguage("ja", "Japanese (auto-generated)", "a.ja", generated = true)),
+                        onSourceChange = { selected = it },
+                        onTargetChange = {},
+                        onOpenAllSettings = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("source_language_picker").performClick()
+        Thread.sleep(700)
+        saveUiEvidence("original-language-text-on-the-video")
+        composeRule.onNodeWithTag("language_option_source_$SCREEN_TEXT_CHOICE").performClick()
+        composeRule.runOnIdle { assertEquals(SCREEN_TEXT_CHOICE, selected) }
     }
 
     @Test
@@ -409,7 +443,7 @@ class SubtitleUiTest {
         composeRule.setContent {
             DualSubTheme {
                 WebPageErrorCard(
-                    message = "Renderer stopped",
+                    problem = PageProblem("Renderer stopped"),
                     onReload = { reloaded = true },
                 )
             }
@@ -417,6 +451,33 @@ class SubtitleUiTest {
 
         composeRule.onNodeWithText("YouTube unavailable").assertIsDisplayed()
         composeRule.onNodeWithText("Renderer stopped").assertIsDisplayed()
+        composeRule.onNodeWithText("Reload").performClick()
+        composeRule.runOnIdle { assertTrue(reloaded) }
+    }
+
+    @Test
+    fun offlinePageSaysNoInternetWithoutWebViewWords() {
+        var reloaded = false
+        composeRule.setContent {
+            DualSubTheme {
+                // A failed WebView paints its own error document behind the app notice.
+                Box(Modifier.fillMaxSize().background(Color.Magenta)) {
+                    WebPageErrorCard(
+                        problem = PageProblem("No internet connection", offline = true),
+                        onReload = { reloaded = true },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("page_offline_card").assertIsDisplayed()
+        composeRule.onNodeWithText("No internet connection").assertIsDisplayed()
+        composeRule.onAllNodesWithText("YouTube unavailable").assertCountEquals(0)
+        val screen = composeRule.onRoot().captureToImage()
+        saveUiEvidence("page-offline-card", screen)
+        val pixels = screen.toPixelMap()
+        assertTrue("WebView still visible beside the notice", pixels[4, screen.height / 2] != Color.Magenta)
         composeRule.onNodeWithText("Reload").performClick()
         composeRule.runOnIdle { assertTrue(reloaded) }
     }
@@ -621,6 +682,59 @@ class SubtitleUiTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Original line 4").assertIsDisplayed()
         composeRule.onNodeWithTag("jump_back_pill").assertDoesNotExist()
+    }
+
+    @Test
+    fun aPageTurnWaitsWhileReadingBackButASeekStillWins() {
+        val segments =
+            List(90) { index ->
+                SubtitleSegment(
+                    id = index.toLong(),
+                    startMs = index * 2_000L,
+                    endMs = index * 2_000L + 1_900L,
+                    originalText = "Line $index",
+                    translatedText = "Translation $index",
+                )
+            }
+        var state by mutableStateOf(
+            DualSubUiState(segments = segments, currentIndex = 30, wordLearningEnabled = false, tapToLearnEnabled = false),
+        )
+        composeRule.setContent {
+            DualSubTheme {
+                Box(Modifier.fillMaxWidth().height(300.dp).testTag("page")) {
+                    SubtitleTimeline(state, onReplay = {})
+                }
+            }
+        }
+        val page = composeRule.onNodeWithTag("page")
+        composeRule.onNodeWithText("Line 30").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+        try {
+            page.performTouchInput { swipeDown() }
+            composeRule.mainClock.advanceTimeBy(1_200)
+            composeRule.onNodeWithText("Now playing · 1:00").assertIsDisplayed()
+            state = state.copy(currentIndex = 31)
+            composeRule.mainClock.advanceTimeBy(600)
+            composeRule.onNodeWithText("Now playing · 1:02").assertIsDisplayed()
+            composeRule.onNodeWithText("Line 31").assertDoesNotExist()
+
+            // Ending the grace period alone must not pull the page away.
+            composeRule.mainClock.advanceTimeBy(JUMP_BACK_LINGER_MS + 500)
+            composeRule.onNodeWithTag("jump_back_pill").assertDoesNotExist()
+            composeRule.onNodeWithText("Line 31").assertDoesNotExist()
+            state = state.copy(currentIndex = 32)
+            composeRule.mainClock.advanceTimeBy(1_500)
+            composeRule.onNodeWithText("Line 32").assertIsDisplayed()
+
+            page.performTouchInput { swipeDown() }
+            composeRule.mainClock.advanceTimeBy(1_200)
+            composeRule.onNodeWithTag("jump_back_pill").assertIsDisplayed()
+            state = state.copy(currentIndex = 80)
+            composeRule.mainClock.advanceTimeBy(400)
+            composeRule.onNodeWithText("Line 80").assertIsDisplayed()
+        } finally {
+            composeRule.mainClock.autoAdvance = true
+        }
     }
 
     @Test

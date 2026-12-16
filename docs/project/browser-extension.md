@@ -1,7 +1,12 @@
 # Browser extension: technical context
 
-The Chrome extension in `browser-extension/` brings the app's learning to YouTube on a computer. Commands and
-rules are in [AGENTS.md](../../AGENTS.md#browser-extension); this page is its source map and boundaries.
+The Chrome extension in `browser-extension/` brings the app's learning to YouTube on a computer, ported from the app's
+own code: the same caption capture, sentence joining, translation endpoints, AI prompt, word colors, English tagger and
+grammar catalogue, review intervals and backup format. Its specs are `docs/specs/*-browser-extension-*.md`. It never
+changes the APK, so a PR that only touches it, its specs and its tools takes `release:skip`. Port learner-facing
+behavior from the app rather than inventing it, and say so in a spec. Android PRs don't have to update the extension:
+it follows the app when its maintainer (@parastouh, named in `browser-extension/README.md`) ports a change. Core PR and
+safety rules are in [AGENTS.md](../../AGENTS.md).
 
 Bring DualSub Replay's way of learning from YouTube to the computer: watch real videos with the original subtitle
 and its translation together, hear any line again with one click, understand every word, and keep the words worth
@@ -13,6 +18,50 @@ service is slow or blocked, and must say so plainly when one fails.
 
 The Android app is the reference for learner-facing behavior: colors, word help and practice. The browser
 version changes only what the platform needs it to.
+
+## Commands
+
+```bash
+cd browser-extension && node --test                       # all unit tests (test/*.test.js)
+cd browser-extension && for f in $(find . -name '*.js'); do node --check "$f"; done   # syntax check
+```
+
+- Data: `python3 -I tools/english/build_extension_english_data.py <opennlp jar> <wordnet jar> browser-extension/data/learner-data`
+  extracts the tagger model and WordNet lists; `python3 -I tools/english/build_extension_english_grammar.py . <commit>`
+  regenerates the grammar catalogue. Never hand-edit generated files.
+- Icons: `browser-extension/icons/logo.svg` is the app's logo (the same art as `site/favicon.svg` and the launcher icon)
+  and the source of `icon16/32/48/128.png`; regenerate them with an SVG renderer that draws gradients, for example
+  `python3 -I -c "import cairosvg; cairosvg.svg2png(url='logo.svg', write_to='icon128.png', output_width=128, output_height=128)"`
+  (and the other sizes). ImageMagick without rsvg cannot read the SVG.
+- Try it: `chrome://extensions` → Developer mode → Load unpacked → `browser-extension/`. After a change, press ↻ on the
+  extension and reload the YouTube tab.
+- Branded Google Chrome ignores `--load-extension`. Automated checks load the folder with the DevTools
+  `Extensions.loadUnpacked` command (`--remote-debugging-pipe --enable-unsafe-extension-debugging`).
+- YouTube returns empty caption replies to headless Chrome. Headless checks feed a sample track through the same
+  `window.postMessage` the page hook sends. They never fake a user agent to get past YouTube's bot detection.
+
+## Rules
+
+These rules must never break:
+
+- **Captions:** `page/hook.js` only reads `/api/timedtext` replies from the page's own player on YouTube hosts. It
+  never changes a request, never sends the page's token anywhere, and only `postMessage`s the reply to the page's
+  own origin. Its one request of its own is the original of a track the player asked for translated: the same
+  YouTube address without `tlang`, once per address (as the app's page fetch).
+- **Network:** only `background.js` makes requests (apart from the hook's one YouTube request above), and only to the
+  hosts in `manifest.json`'s `host_permissions`.
+  Never add a project server or a shared key. AI features use only the user's own key, kept in `chrome.storage.local`
+  (never `sync`) and sent only to the chosen service; subtitle text goes to the model as JSON data, never as instructions.
+- **Page text:** caption, dictionary and saved text always reaches the page through `textContent` or DOM nodes, never
+  `innerHTML`. Wiktionary's HTML is parsed with `DOMParser`, which runs no scripts, and only its text is kept.
+- **Data modules:** `data/*.js` hold the logic and stay free of DOM and page code so Node can test them. They add
+  their names to `globalThis.DualSub`. Classic scripts share one global scope (content scripts, the service worker
+  with its `importScripts`, and each page), so pages use those names through `DualSub.` and never redeclare them.
+  `test/scopes.test.js` fails on a name declared twice in one group.
+- **Saved words:** live in `chrome.storage.local` under `words`, read and written only through `data/vocabulary.js`.
+  Keep old entries loadable: add fields with defaults in `savedWords()`, never rename them.
+- **Android parity:** colors, part-of-speech rules and review intervals are ports of the Android code named in the
+  file headers. Change them on purpose, say so in a spec, and keep the test that pins them.
 
 ## Stack
 
@@ -45,7 +94,8 @@ version changes only what the platform needs it to.
 | `ui/guide.*` | Guide: watching, word help, AI setup per service, error table; opens on install | `GuideScreen`, `strings_ai.xml` (`ai_setup_step_*`) |
 | `ui/theme.css` | The extension pages' shared colors | `ui/SubtitleColors.kt` |
 | `ui/saved-words.*` | Saved words list and Practice | `ui/SavedWordsScreen.kt` |
-| `ui/popup.*` | Translation language and the way to Saved words | Settings → Captions & translation |
+| `ui/popup.*` | Translation language, subtitle size and the way to Saved words | Settings → Captions & translation, Reading (Text size, Fullscreen text size) |
+| `data/text-size.js` | Subtitle size range, stored values, the size the overlay uses | `MIN_FONT_SCALE`, `normalizeFontScale` in `ui/DualSubUiState.kt`, `ui/FullscreenTextSize.kt` |
 
 ## Captions
 
@@ -56,7 +106,7 @@ proof-of-origin token, which YouTube now demands. The player only downloads capt
 `ui/content.js` presses CC once per video if it is off, and hides YouTube's own caption window while DualSub's
 overlay shows. Only json3, the format the desktop player asks for, is parsed.
 
-Found testing in a real Chrome (2026-11-23 to 25, [spec](../specs/2026-11-23-browser-extension-review-changes.md)):
+Found testing in a real Chrome (2026-11-23 to 25, [spec](../specs/archive/2026-11-23-browser-extension-review-changes.md)):
 
 - With YouTube's auto-translate on, the player downloads only the translated track (`tlang`). The hook then asks once
   for the same address without `tlang`, from the page, and gets the original.
@@ -73,9 +123,9 @@ Found testing in a real Chrome (2026-11-23 to 25, [spec](../specs/2026-11-23-bro
 
 - Google's batches and the AI's requests start with the part being played (or the address's `t=` time before the
   player jumps), so a video opened from a saved word is translated there first
-  ([spec](../specs/2026-11-21-browser-extension-android-look-guide-and-playing-first.md)).
+  ([spec](../specs/archive/2026-11-21-browser-extension-android-look-guide-and-playing-first.md)).
 - Caption pieces are joined into sentences before anything else (`sentenceLines`, Android's `sentenceCaptionUnits`;
-  [spec](../specs/2026-11-21-browser-extension-whole-sentence-translation.md)). Rows, replay and translation all use sentences, like
+  [spec](../specs/archive/2026-11-21-browser-extension-whole-sentence-translation.md)). Rows, replay and translation all use sentences, like
   Android's Whole sentence format. Translating pieces alone gave broken Persian.
 - Lines are translated in batches of at most 50 texts and 4,000 characters. The first endpoint that answers wins.
 - Google's dictionary endpoint (`translate_a/single`) answered 429 or was refused on the contributor's network
@@ -87,11 +137,11 @@ Found testing in a real Chrome (2026-11-23 to 25, [spec](../specs/2026-11-23-bro
 
 ## AI translation
 
-Toolbar menu → Translate subtitles with → AI translation ([spec](../specs/2026-11-21-browser-extension-ai-subtitle-translation.md)).
+Toolbar menu → Translate subtitles with → AI translation ([spec](../specs/archive/2026-11-21-browser-extension-ai-subtitle-translation.md)).
 Google translates every line, while at the same time `translation/ai.js` batches the sentences into requests of 60
 sentences or 6,000 characters, each with the 4 sentences before it as context. The batch at the playing time goes
 first. The prompt is Android's, except that a piece of a longer sentence is translated on its own and never moves
-meaning into another line's translation (version 3, [follow-up](../specs/2026-11-21-browser-extension-ai-subtitle-translation.md)). Each answered line replaces Google's, Google keeps what the AI leaves
+meaning into another line's translation (version 3, [follow-up](../specs/archive/2026-11-21-browser-extension-ai-subtitle-translation.md)). Each answered line replaces Google's, Google keeps what the AI leaves
 out. A busy service is asked again after 1 s and 3 s, then after a 30 s rest while Google's lines show, as Android
 does; other failures stop the AI for that load. The service, key and model live in `chrome.storage.local.ai`
 (never synced), and the key is sent only to that service's API host. Answers are kept per sentence under `aic:` keys
@@ -114,16 +164,50 @@ as `zh`.
 
 Pronounce uses Google's voice (`translate_tts`, as Android's `GoogleWebSpeech`), played as a `data:` URL on the page,
 and the browser's `speechSynthesis` when that fails. A second word clicked in the same line selects the phrase between
-the two. English lines are tagged by the service worker with Android's OpenNLP model and analyzed as on Android: WordNet
+the two. Words selected with the mouse in one line open the card for them (`drawnLines` keeps each drawn line's
+tokens; `selectedTokens` widens the range to whole words), and ☆ on a row opens it for the whole line, with the row's
+translation and no dictionary. Pressing the mouse on a line pauses the video, so the line stays put while words are
+selected. The card's meaning is a `textarea` (YouTube's shortcuts skip form fields, not `contenteditable`) and the card
+has a note; they go into the saved word's existing `translation` and `notes`
+([spec](../specs/2026-12-05-browser-extension-phrases-edited-meanings-and-notes.md)). English lines are tagged by the service worker with Android's OpenNLP model and analyzed as on Android: WordNet
 dictionary forms, CEFR-J levels, IPA, and the grammar points of the clicked word in its sentence
-([spec](../specs/2026-11-21-browser-extension-english-grammar-points.md)). The data in `data/learner-data/` is extracted by
+([spec](../specs/archive/2026-11-21-browser-extension-english-grammar-points.md)). The data in `data/learner-data/` is extracted by
 `tools/english/build_extension_english_data.py` from the same Maven Central jars as Android's build; the catalogue is generated
 from the Android source by `tools/english/build_extension_english_grammar.py`.
+
+## Subtitle size
+
+TripleSub Replay (fork): there are no menu sliders and no `text-size.js` callers. Size is per slot and per surface (`data/slots.js`,
+`data/overlay.js`, Settings → Appearance); the text below describes upstream's DualSub Replay.
+
+The menu's **Subtitle size** and **Fullscreen subtitle size** sliders are the app's Text size and Fullscreen text size:
+80% to 200% of the overlay's 24 px original and 20 px translation, 100% by default. Fullscreen follows the normal size
+until it is moved. Both live in `chrome.storage.sync` (`textScale`, `fullscreenTextScale`), saved when a slider is
+let go; the content script sets `--ds-text-scale` on the overlay and again on `fullscreenchange`
+([spec](../specs/2026-12-11-browser-extension-subtitle-size.md)). The transcript panel keeps its size.
+
+## Listening tools and quick settings
+
+TripleSub Replay (fork): the settings sheet, SVG icons, the drag handle (`overlayLift`) and the "Back to the playing line" button are not
+ported; the fork keeps its own overlay drag, gear and Settings pages. Ported: the A, S and D keys (`stepLine`), blur-until-pointed-at and
+the `shortcuts` option, both set under Settings → Learning (`ui/options.html`, `chrome.storage.sync` `blurTranslations` and `shortcuts`; the
+blur covers every slot except the Original). The text below describes upstream's DualSub Replay.
+
+The panel's sliders button opens a settings sheet in place of the list: target language, Google or AI, both subtitle
+sizes (the overlay follows while a slider moves), and two learning options that the toolbar menu also has. Options
+live in `chrome.storage.sync`: `blurTranslations` (false by default) blurs translations on the video and in the list
+until pointed at; `shortcuts` (true by default) turns on A, S and D for the previous sentence, the same sentence and the
+next one, read from `KeyboardEvent.code` with no modifier and never inside a form field or while composing text
+(`data/captions.js` `stepLine`). Dragging the handle above the overlay saves `overlayLift`, the overlay's bottom as a
+share of the player's height (2% to 90%, `data/text-size.js` `normalizeOverlayLift`); double-clicking the handle, or
+**Reset position** in the menu, removes it. Scrolling the list stops it following the video until **Back to the
+playing line** is clicked; clicking a row follows again. Icons are inline SVG built with `createElementNS`
+([spec](../specs/2026-12-11-browser-extension-listening-tools.md)).
 
 ## Spoken word
 
 Auto-generated json3 pieces keep their chunk times (`words`). Pieces are cut at sentence ends inside them before
-joining ([spec](../specs/2026-11-21-browser-extension-spoken-word-and-sentence-splits.md)). The content script underlines the latest
+joining ([spec](../specs/archive/2026-11-21-browser-extension-spoken-word-and-sentence-splits.md)). The content script underlines the latest
 word whose time has come, every 150 ms.
 
 ## AI sentence splitting
@@ -131,7 +215,7 @@ word whose time has come, every 150 ms.
 With AI translation on, a track without punctuation and with word timing is split into sentences by the AI, in the
 same requests that translate it (`aiSegment`, chunks of up to 300 words cut at long pauses, cached under `ais:` keys).
 Each chunk's lines replace the ones in its time range. A line keeps the AI's punctuated text only when it has the
-same words ([spec](../specs/2026-11-21-browser-extension-ai-sentence-splitting.md)). Rows live on their line objects, so translations
+same words ([spec](../specs/archive/2026-11-21-browser-extension-ai-sentence-splitting.md)). Rows live on their line objects, so translations
 for replaced lines go nowhere.
 
 ## Part of speech
@@ -147,10 +231,10 @@ Android's other analyzers (OpenNLP for Spanish and German, Kuromoji, jieba) are 
 `chrome.storage.local.words` is an array, newest first. Each entry holds `id` (word + sentence, so saving the same
 word from the same line updates it; an imported word keeps its Android id), `word`, `pos`, `translation`, `meanings`,
 `sentence`, `sentenceTr`, `lang`, `target`, `videoId`, `title`, `time`, `end`, `added`, `dueAt`, `intervalMs`, and
-the optional `notes`, `base`, `ipa` and `level`. Export and import use Android's JSON backup v1 and Anki TSV
-([spec](../specs/2026-11-21-browser-extension-word-card-and-practice-parity.md)), so words move between the phone and the browser. Practice shows due words, oldest first, and
-uses Android's intervals: Again 10 min; Hard, Good and Easy 1, 3 and 7 days for a new word, otherwise ×1.2, ×2 and
-×3 of the last interval, capped at 10 years.
+the optional `notes`, `base`, `ipa`, `level`, and FSRS-5 fields (`fsrsStability`, `fsrsDifficulty`, `fsrsReps`,
+`fsrsLapses`, `fsrsLastReviewAt`). Export and import use Android's JSON backup v1 and Anki TSV
+([spec](../specs/archive/2026-11-21-browser-extension-word-card-and-practice-parity.md)), so words move between the phone and the browser. Practice shows due words, oldest first, and
+uses Android's FSRS-5 scheduler (`FsrsScheduler.kt`): Again 10 min; Hard, Good and Easy start at 1, 3 and 16 days for a new word and adapt to stability, difficulty, elapsed time and lapses on later reviews (capped at 10 years). Legacy cards without FSRS fields seed stability from `intervalMs`.
 
 ## Subtitle slots, appearance and pages (TripleSub Replay)
 

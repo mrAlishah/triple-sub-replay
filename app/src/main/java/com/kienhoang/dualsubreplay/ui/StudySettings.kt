@@ -44,6 +44,12 @@ internal const val STUDY_LISTEN_REPLAY_PREFERENCE = "study_listen_first_replay"
 internal const val STUDY_LISTEN_HIDDEN_PLAYS_PREFERENCE = "study_listen_first_hidden_plays"
 internal const val STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE = "study_listen_first_shown_plays"
 
+/**
+ * With Then replay it with subtitles on: after a line's last play the video pauses until the learner
+ * plays on or taps ⏭, instead of going on (lion737, #81, 2026-12-07). Off by default.
+ */
+internal const val STUDY_LISTEN_PAUSE_AFTER_PREFERENCE = "study_listen_first_pause_after"
+
 /** Study tools → Slow replay on a second tap (25kiuo, Discussion #81, 2026-11-21), off by default. */
 internal const val SLOW_REPLAY_PREFERENCE = "slow_replay_second_tap"
 
@@ -53,6 +59,12 @@ internal const val SKIP_SILENCE_PREFERENCE = "skip_silence"
 internal const val KNOWN_WORDS_PREFERENCE = "known_words_mode"
 internal const val KNOWN_WORDS_AFTER_PREFERENCE = "known_words_after"
 internal const val MARK_NEW_WORDS_PREFERENCE = "mark_new_words"
+
+/** Word learning → Mark saved words in subtitles (lion737, #259, 2026-12-06), off by default. */
+internal const val MARK_LEARNING_WORDS_PREFERENCE = "mark_learning_words"
+
+/** Word learning → Mark looked-up words (lion737, #81, 2026-12-10): a yellow mark + 👁 count, off by default. */
+internal const val MARK_LOOKED_UP_WORDS_PREFERENCE = "mark_looked_up_words"
 internal const val ANKIDROID_PREFERENCE = "ankidroid_enabled"
 
 /** Where Send to sends words: the last app picked on the button's list or in Settings. */
@@ -109,9 +121,9 @@ internal const val PAGE_TOKEN_NEEDED_PREFERENCE = "page_token_needed"
 internal const val LOOP_BUTTON_PREFERENCE = "line_loop_button"
 
 /**
- * Study tools → Replay and Next buttons on the subtitle box (lion737, #81, 2026-12-04; owner rule:
- * settings over extra on-screen buttons, so off by default): ↻ before the line plays it again, ▶
- * after it plays the next line.
+ * Study tools → Previous and Next buttons on the subtitle box (lion737, #81, 2026-12-04; owner rule:
+ * settings over extra on-screen buttons, so off by default): ⏮ before the line plays the previous line,
+ * ⏭ after it plays the next one. ⏮ replaced a ↻ Replay button at lion737's request (2026-12-05).
  */
 internal const val OVERLAY_LINE_BUTTONS_PREFERENCE = "overlay_line_buttons"
 
@@ -142,12 +154,15 @@ internal val STUDY_SETTING_KEYS =
         STUDY_LISTEN_REPLAY_PREFERENCE,
         STUDY_LISTEN_HIDDEN_PLAYS_PREFERENCE,
         STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE,
+        STUDY_LISTEN_PAUSE_AFTER_PREFERENCE,
         SLOW_REPLAY_PREFERENCE,
         SLOW_REPLAY_SPEED_PREFERENCE,
         SKIP_SILENCE_PREFERENCE,
         KNOWN_WORDS_PREFERENCE,
         KNOWN_WORDS_AFTER_PREFERENCE,
         MARK_NEW_WORDS_PREFERENCE,
+        MARK_LEARNING_WORDS_PREFERENCE,
+        MARK_LOOKED_UP_WORDS_PREFERENCE,
         ANKIDROID_PREFERENCE,
         SEND_TO_APP_PREFERENCE,
         ANKICONNECT_DECK_PREFERENCE,
@@ -189,6 +204,9 @@ enum class StudyPlayMode(
     /** Lines stay hidden until the learner checks what they typed (owner pick 2026-11-09); see `Dictation.kt`. */
     DICTATION("dictation", R.string.study_play_mode_dictation, R.string.study_play_mode_dictation_description),
     REPEAT_LINE("repeat_line", R.string.study_play_mode_repeat, R.string.study_play_mode_repeat_description),
+
+    /** Pauses after each line while the learner says it aloud, then plays on (owner pick 2026-12-08); see `ShadowingTurn.kt`. */
+    SHADOWING("shadowing", R.string.study_play_mode_shadowing, R.string.study_play_mode_shadowing_description),
     NEW_WORD_LINES("new_word_lines", R.string.study_play_mode_new_word, R.string.study_play_mode_new_word_description),
 }
 
@@ -331,6 +349,8 @@ internal data class StudySettings(
     /** With [listenFirstReplay]: plays of each line without subtitles, then with them. */
     val listenHiddenPlays: Int = DEFAULT_LISTEN_PLAYS,
     val listenShownPlays: Int = DEFAULT_LISTEN_PLAYS,
+    /** With [listenFirstReplay]: pause after a line's last play instead of going on. */
+    val listenPauseAfter: Boolean = false,
     /** Tapping the line that is replaying again plays it once more, slower. */
     val slowReplay: Boolean = false,
     val slowReplaySpeed: SlowReplaySpeed = SlowReplaySpeed.HALF,
@@ -340,6 +360,8 @@ internal data class StudySettings(
     val knownWordsMode: KnownWordsMode = KnownWordsMode.OFF,
     val knownWordsAfter: Int = DEFAULT_KNOWN_WORDS_AFTER,
     val markNewWords: Boolean = false,
+    val markLearningWords: Boolean = false,
+    val markLookedUpWords: Boolean = false,
     val ankiDroid: Boolean = true,
     val sendTo: FlashcardApp = FlashcardApp.ANKIDROID,
     val ankiConnectDeck: String? = null,
@@ -426,6 +448,7 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
                 preferences.getInt(STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE, DEFAULT_LISTEN_PLAYS),
                 LISTEN_SHOWN_PLAYS_RANGE,
             ),
+        listenPauseAfter = preferences.getBoolean(STUDY_LISTEN_PAUSE_AFTER_PREFERENCE, false),
         slowReplay = preferences.getBoolean(SLOW_REPLAY_PREFERENCE, false),
         slowReplaySpeed = storedSlowReplaySpeed(preferences.getString(SLOW_REPLAY_SPEED_PREFERENCE, null)),
         loopButton = preferences.getBoolean(LOOP_BUTTON_PREFERENCE, false),
@@ -434,6 +457,8 @@ internal fun readStudySettings(preferences: SharedPreferences): StudySettings =
         knownWordsMode = storedKnownWordsMode(preferences.getString(KNOWN_WORDS_PREFERENCE, null)),
         knownWordsAfter = storedKnownWordsAfter(preferences.getInt(KNOWN_WORDS_AFTER_PREFERENCE, DEFAULT_KNOWN_WORDS_AFTER)),
         markNewWords = preferences.getBoolean(MARK_NEW_WORDS_PREFERENCE, false),
+        markLearningWords = preferences.getBoolean(MARK_LEARNING_WORDS_PREFERENCE, false),
+        markLookedUpWords = preferences.getBoolean(MARK_LOOKED_UP_WORDS_PREFERENCE, false),
         ankiDroid = preferences.getBoolean(ANKIDROID_PREFERENCE, true),
         sendTo = storedFlashcardApp(preferences.getString(SEND_TO_APP_PREFERENCE, null)),
         ankiConnectDeck = preferences.getString(ANKICONNECT_DECK_PREFERENCE, null)?.takeIf { it.isNotBlank() },

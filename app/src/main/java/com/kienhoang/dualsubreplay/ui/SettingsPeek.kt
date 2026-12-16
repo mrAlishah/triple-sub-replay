@@ -22,8 +22,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -57,6 +55,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.DialogWindowProvider
 import com.kienhoang.dualsubreplay.R
+import com.kienhoang.dualsubreplay.ui.theme.Button
 import kotlin.math.roundToInt
 
 /**
@@ -70,6 +69,7 @@ internal class SettingsPeekState {
 
     /** The sliders that change how the subtitles look: holding one hides the page but that slider. */
     val fontScaleSlider = PeekSlider(this)
+    val fullscreenFontScaleSlider = PeekSlider(this)
     val panelPositionSlider = PeekSlider(this)
 
     /** The slider being held, shown alone on [HeldSliderCard] while the page is hidden. */

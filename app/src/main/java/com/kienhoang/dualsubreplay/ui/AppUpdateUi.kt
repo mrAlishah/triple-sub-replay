@@ -1,6 +1,7 @@
 package com.kienhoang.dualsubreplay.ui
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,14 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,10 +41,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.R
-import com.kienhoang.dualsubreplay.data.PLAY_STORE_PAGE_URL
+import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
+import com.kienhoang.dualsubreplay.data.MESSAGES_FROM_US_PREFERENCE
 import com.kienhoang.dualsubreplay.data.UPDATE_PREVIEW_PAGE_URL
 import com.kienhoang.dualsubreplay.data.UPDATE_RELEASES_PAGE_URL
 import com.kienhoang.dualsubreplay.data.UpdateChannel
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import com.kienhoang.dualsubreplay.update.APP_AUTO_UPDATE_PREFERENCE
 import com.kienhoang.dualsubreplay.update.AppUpdater
 import com.kienhoang.dualsubreplay.update.UPDATE_REMINDERS_PREFERENCE
@@ -53,7 +54,7 @@ import com.kienhoang.dualsubreplay.update.UpdateProblem
 import com.kienhoang.dualsubreplay.update.UpdateState
 import com.kienhoang.dualsubreplay.update.canUpdateItself
 
-/** The drawer's Check for updates row: it asks GitHub only when tapped; the Play build opens its Play Store page. */
+/** The drawer's Check for updates row: it asks GitHub only when tapped; the Play build asks Google Play. */
 @Composable
 internal fun CheckForUpdatesRow(onOpen: () -> Unit) {
     val context = LocalContext.current
@@ -72,9 +73,9 @@ internal fun CheckForUpdatesRow(onOpen: () -> Unit) {
                 .clip(RoundedCornerShape(28.dp))
                 .clickable(role = Role.Button) {
                     onOpen()
-                    // Google Play updates the Play build: its Play Store page shows whether one is waiting.
+                    // Google Play updates the Play build: it asks Play, which offers a waiting update or opens the Play Store page.
                     if (AppUpdater.channel(context) == UpdateChannel.GooglePlay) {
-                        openExternalPage(context, PLAY_STORE_PAGE_URL)
+                        AppUpdater.check(context)
                         return@clickable
                     }
                     AppUpdater.showDialog()
@@ -295,11 +296,32 @@ private fun Busy(
     }
 }
 
-/** Settings → App updates. */
+/**
+ * Settings → Updates & messages. The Play build shows only Messages from us: Google Play updates it
+ * (owner request 2026-12-09: a way to turn our messages off in both builds).
+ */
 @Composable
-internal fun AppUpdateSettingsSection() {
+internal fun AppUpdateSettingsSection(playStore: Boolean = IS_PLAY_BUILD) {
     val context = LocalContext.current
     val preferences = remember(context) { context.getSharedPreferences("dual_sub_preferences", 0) }
+    if (!playStore) GitHubUpdateSwitches(preferences)
+    var messages by remember { mutableStateOf(preferences.getBoolean(MESSAGES_FROM_US_PREFERENCE, true)) }
+    SettingsSwitchRow(
+        title = stringResource(R.string.messages_from_us_title),
+        description = stringResource(R.string.messages_from_us_description),
+        checked = messages,
+        onCheckedChange = {
+            messages = it
+            preferences.edit().putBoolean(MESSAGES_FROM_US_PREFERENCE, it).apply()
+        },
+        testTag = "messages_from_us_switch",
+    )
+    HolidayEffectsSetting()
+}
+
+@Composable
+private fun GitHubUpdateSwitches(preferences: SharedPreferences) {
+    val context = LocalContext.current
     var reminders by remember { mutableStateOf(preferences.getBoolean(UPDATE_REMINDERS_PREFERENCE, true)) }
     var auto by remember { mutableStateOf(preferences.getBoolean(APP_AUTO_UPDATE_PREFERENCE, false)) }
     val channel = remember(context) { AppUpdater.channel(context) }

@@ -33,11 +33,20 @@ class PhraseSelectionTest {
 
     @Test
     fun addToAnkiPicksCountOnlyWithinOneDay() {
-        assertEquals(1, ankiPicksAfterOneMore(null, today = 100))
-        assertEquals(3, ankiPicksAfterOneMore("100:2", today = 100))
-        assertEquals(1, ankiPicksAfterOneMore("99:2", today = 100))
-        assertEquals(1, ankiPicksAfterOneMore("broken", today = 100))
+        assertEquals(1, picksAfterOneMore(null, today = 100))
+        assertEquals(3, picksAfterOneMore("100:2", today = 100))
+        assertEquals(1, picksAfterOneMore("99:2", today = 100))
+        assertEquals(1, picksAfterOneMore("broken", today = 100))
         assertFalse(TapBarButton.ANKI.inBarByDefault)
+    }
+
+    @Test
+    fun theListOnlyActionsJoinTheBarAfterPicksAndKeepTheirOldKey() {
+        val joining = TapBarButton.entries.filter { it.joinsBarAfterPicks }
+        assertEquals(listOf(TapBarButton.ANKI, TapBarButton.GOOGLE_TRANSLATE, TapBarButton.DICTIONARIES), joining)
+        assertTrue(joining.none { it.inBarByDefault })
+        // Picks counted before this change keep counting.
+        assertEquals("tap_bar_anki_picks", TapBarButton.ANKI.picksPreference)
     }
 
     @Test
@@ -189,6 +198,25 @@ class PhraseSelectionTest {
     }
 
     @Test
+    fun barGoesBelowRatherThanCoverTheOtherLinesLitUpWords() {
+        // A word of the translation line is selected; the original line above it lights up a word.
+        val selection = IntRect(left = 200, top = 500, right = 400, bottom = 540)
+        val litUp = IntRect(left = 150, top = 440, right = 260, bottom = 480)
+
+        fun place(
+            avoid: IntRect?,
+            windowHeight: Int = 2_000,
+        ) = phraseBarPosition(selection, 200, 80, 1_000, 60, 10, 16, belowGap = 50, avoid = avoid, windowHeight = windowHeight)
+
+        assertEquals(IntOffset(200, 540 + 50), place(litUp))
+        // Nothing lit up, or lit-up words the bar would not cover: above, as always.
+        assertEquals(IntOffset(200, 500 - 10 - 80), place(null))
+        assertEquals(IntOffset(200, 500 - 10 - 80), place(IntRect(left = 700, top = 440, right = 800, bottom = 480)))
+        // No room below: above, even over the lit-up words.
+        assertEquals(IntOffset(200, 500 - 10 - 80), place(litUp, windowHeight = 600))
+    }
+
+    @Test
     fun barStaysInsideTheWindowHorizontally() {
         val atLeftEdge = IntRect(left = 0, top = 500, right = 40, bottom = 540)
         assertEquals(16, phraseBarPosition(atLeftEdge, 300, 80, 1_000, 0, 10, 16).x)
@@ -203,6 +231,44 @@ class PhraseSelectionTest {
         assertEquals("ja", learningSourceLanguage("ja", "auto"))
         assertEquals("fr", learningSourceLanguage(null, "fr"))
         assertEquals("en", learningSourceLanguage(null, "auto"))
+    }
+
+    @Test
+    fun closingASelectionPlaysOnOnlyWhenItPausedAPlayingVideo() {
+        var playing = true
+        var plays = 0
+        val controller = PhraseSelectionController()
+        controller.actions =
+            PhraseActions(
+                pause = { playing = false },
+                play = {
+                    plays++
+                    playing = true
+                },
+                isPlaying = { playing },
+            )
+        val line = Any()
+
+        // The video played, the word paused it: a tap elsewhere closes the bar and plays on (lion737, #81).
+        controller.tap(line, 2)
+        // A word in another line keeps that, though the video is paused by then.
+        controller.tap(Any(), 0)
+        controller.dismiss()
+        assertNull(controller.selection)
+        assertEquals(1, plays)
+
+        // The video was already paused: it stays paused.
+        playing = false
+        controller.tap(line, 1)
+        controller.dismiss()
+        assertEquals(1, plays)
+
+        // Playing again in between already closed it; nothing to resume.
+        playing = true
+        controller.tap(line, 1)
+        controller.clearAll()
+        controller.dismiss()
+        assertEquals(1, plays)
     }
 
     @Test

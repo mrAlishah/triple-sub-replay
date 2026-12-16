@@ -18,10 +18,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +53,7 @@ import com.kienhoang.dualsubreplay.data.AnkiSendResult
 import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.LearningWordSelection
 import com.kienhoang.dualsubreplay.data.LineEncounters
+import com.kienhoang.dualsubreplay.data.LookedUpWordsRepository
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.VideoComprehension
 import com.kienhoang.dualsubreplay.data.knownWordKey
@@ -62,6 +61,8 @@ import com.kienhoang.dualsubreplay.data.knownWordLanguage
 import com.kienhoang.dualsubreplay.data.lineWordKeys
 import com.kienhoang.dualsubreplay.data.savedWordFrom
 import com.kienhoang.dualsubreplay.data.videoComprehension
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -73,6 +74,12 @@ private const val SCORE_ANIMATION_MS = 600
 
 /** How strongly a new word's background shows the highlight color. */
 private const val NEW_WORD_TINT_ALPHA = 0.24f
+
+/** How strongly a saved (learning) word's background shows the warm accent color. */
+private const val LEARNING_WORD_TINT_ALPHA = 0.28f
+
+/** A looked-up word's yellow: the same warm accent, a little lighter than a saved word's. */
+private const val LOOKED_UP_WORD_TINT_ALPHA = 0.2f
 
 /**
  * The Study tools of the open video (Settings → Study tools): its known words and how much of it is
@@ -87,6 +94,8 @@ internal class StudyTools(
     private val scope: CoroutineScope,
     /** The cards' sounds (Settings → Study tools → Add audio to cards); null where nothing records them. */
     private val cardMedia: AnkiCardMedia? = null,
+    /** Mark looked-up words' counts; null in screens built without them. */
+    internal val lookups: LookedUpWordsRepository? = null,
 ) {
     var settings by mutableStateOf(StudySettings())
         internal set
@@ -102,12 +111,20 @@ internal class StudyTools(
     var known by mutableStateOf<Set<String>>(emptySet())
         internal set
 
+    /** Words explicitly ignored by the learner (proper nouns, names, noise). */
+    var ignored by mutableStateOf<Set<String>>(emptySet())
+        internal set
+
     /** Automatic known words: how often each word of [language] not known yet was seen. */
     var seen by mutableStateOf<Map<String, Int>>(emptyMap())
         internal set
 
-    /** Saved words of [language], which count as being learned rather than new. */
+    /** Saved words of [wordsLanguage], which count as being learned rather than new. */
     var learning by mutableStateOf<Set<String>>(emptySet())
+        internal set
+
+    /** Mark looked-up words: how many times each word of [wordsLanguage] was looked up; empty while it is off. */
+    var lookedUp by mutableStateOf<Map<String, Int>>(emptyMap())
         internal set
 
     var comprehension by mutableStateOf<VideoComprehension?>(null)
@@ -152,11 +169,35 @@ internal class StudyTools(
     /** AnkiDroid asks for its permission before the first card; AnkiConnect asks for none. */
     fun needsPermission(app: FlashcardApp): Boolean = app == FlashcardApp.ANKIDROID && anki.installed() && !anki.permitted()
 
-    /** True when words that are neither known nor saved get a tint in subtitles in [languageCode]. */
+    /** True when words that are neither known, ignored nor saved get a tint in subtitles in [languageCode]. */
     fun marksNewWords(languageCode: String?): Boolean =
         settings.knownWords && settings.markNewWords && language != null && knownWordLanguage(languageCode) == language
 
-    fun isNew(token: AnalyzedToken): Boolean = knownWordKey(token)?.let { it !in known && it !in learning } ?: false
+    /** True when saved (Practice) words get a distinct warm tint in subtitles in [languageCode]. */
+    fun marksLearningWords(languageCode: String?): Boolean =
+        settings.markLearningWords && wordsLanguage != null && knownWordLanguage(languageCode) == wordsLanguage
+
+    /** True when looked-up words get a yellow mark in subtitles in [languageCode] (lion737, #81, 2026-12-10). */
+    fun marksLookedUpWords(languageCode: String?): Boolean =
+        settings.markLookedUpWords && wordsLanguage != null && knownWordLanguage(languageCode) == wordsLanguage
+
+    fun isNew(token: AnalyzedToken): Boolean = knownWordKey(token)?.let { it !in known && it !in learning && it !in ignored } ?: false
+
+    fun isLearning(token: AnalyzedToken): Boolean = knownWordKey(token)?.let { it in learning && it !in known && it !in ignored } ?: false
+
+    /** A looked-up word not known, ignored or saved yet: saved words keep their own mark. */
+    fun isLookedUp(token: AnalyzedToken): Boolean =
+        knownWordKey(token)?.let { it in lookedUp && it !in learning && it !in known && it !in ignored } ?: false
+
+    /** Counts one more look at [key]'s meaning in [languageCode], while Mark looked-up words is on there. */
+    fun countLookup(
+        languageCode: String?,
+        key: String,
+    ) {
+        val repository = lookups ?: return
+        val language = wordsLanguage?.takeIf { marksLookedUpWords(languageCode) } ?: return
+        scope.launch { repository.count(language, key) }
+    }
 
     fun setKnown(
         language: String,
@@ -164,6 +205,14 @@ internal class StudyTools(
         known: Boolean,
     ) {
         scope.launch { repository.setKnown(language, listOf(key), known) }
+    }
+
+    fun setIgnored(
+        language: String,
+        key: String,
+        ignored: Boolean,
+    ) {
+        scope.launch { repository.setIgnored(language, listOf(key), ignored) }
     }
 
     fun markAllNewKnown() {
@@ -196,19 +245,23 @@ internal fun rememberStudyTools(
                 AnkiConnectNotes.create(context),
                 scope,
                 CardMediaSource(context),
+                LookedUpWordsRepository.get(context),
             )
         }
     val settings by rememberStudySettings()
     val sourceCode = state.resolvedSourceLanguage
     val wordsLanguage = knownWordLanguage(sourceCode)
     val language = wordsLanguage.takeIf { settings.knownWords }
-    // Kept even while Known words is off, for the word card's "I know this word".
+    // Kept even while Known words is off, for the word card and saved-word subtitle highlights.
     val known by remember(wordsLanguage) { wordsLanguage?.let(tools.repository::words) ?: NO_WORDS }.collectAsState()
+    val ignored by remember(wordsLanguage) { wordsLanguage?.let(tools.repository::ignored) ?: NO_WORDS }.collectAsState()
     val seen by remember(language) { language?.let(tools.repository::seen) ?: NO_COUNTS }.collectAsState()
+    val lookedUpLanguage = wordsLanguage.takeIf { settings.markLookedUpWords }
+    val lookedUp by remember(lookedUpLanguage) { lookedUpLanguage?.let { tools.lookups?.counts(it) } ?: NO_COUNTS }.collectAsState()
     val learning =
-        remember(savedWords, language) {
+        remember(savedWords, wordsLanguage) {
             savedWords
-                .filter { language != null && knownWordLanguage(it.wordLanguage) == language }
+                .filter { wordsLanguage != null && knownWordLanguage(it.wordLanguage) == wordsLanguage }
                 .mapNotNull { knownWordKey(it.word) }
                 .toSet()
         }
@@ -226,7 +279,7 @@ internal fun rememberStudyTools(
         value = videoId to withContext(Dispatchers.Default) { lineWordKeys(segments, sourceCode) }
     }
     val lineKeys = counted?.takeIf { it.first == videoId }?.second
-    val comprehension = remember(lineKeys, known, learning) { lineKeys?.let { videoComprehension(it, known, learning) } }
+    val comprehension = remember(lineKeys, known, learning, ignored) { lineKeys?.let { videoComprehension(it, known, learning, ignored) } }
     LaunchedEffect(settings.ankiDroid) { tools.ankiInstalled = settings.ankiDroid && tools.anki.installed() }
     CountPlayedLines(tools, state, language, lineKeys, learning, settings)
     SideEffect {
@@ -236,8 +289,10 @@ internal fun rememberStudyTools(
         tools.language = language
         tools.wordsLanguage = wordsLanguage
         tools.known = known
+        tools.ignored = ignored
         tools.seen = seen
         tools.learning = learning
+        tools.lookedUp = lookedUp
         tools.comprehension = comprehension
     }
     return tools
@@ -259,7 +314,7 @@ private fun CountPlayedLines(
     val lines = remember { LineEncounters() }
     val counting = settings.knownWordsMode == KnownWordsMode.AUTO && language != null && lineKeys != null
     val videoId = state.activeVideoId
-    val index = state.currentIndex
+    val index = currentPlaybackIndex(state)
     val playing = !state.playbackPaused
     LaunchedEffect(counting, videoId, index, playing) {
         if (!counting || !playing || videoId == null || language == null) return@LaunchedEffect
@@ -272,6 +327,11 @@ private fun CountPlayedLines(
 
 /** The background of a word that is neither known nor saved, from the highlight color. */
 internal fun newWordTint(highlight: Color) = highlight.copy(alpha = NEW_WORD_TINT_ALPHA)
+
+/** The warm background of a word saved in Practice, from the theme's tertiary color. */
+internal fun learningWordTint(tertiary: Color) = tertiary.copy(alpha = LEARNING_WORD_TINT_ALPHA)
+
+internal fun lookedUpWordTint(tertiary: Color) = tertiary.copy(alpha = LOOKED_UP_WORD_TINT_ALPHA)
 
 /** "Known 78%" in the subtitle panel's header; opens how much of the video is known. */
 @Composable

@@ -66,7 +66,7 @@ YouTube-like page and measures CPU milliseconds a second of the app's process an
 page (`sandboxed_process`) processes: 30 s playing, 30 s paused, 30 s on a page without a video.
 The "Report page CPU use" step prints the numbers in the job summary; the test fails over its
 budget. Emulator numbers include software rendering and are noisy, so compare runs of the same
-workflow, not absolute values. See the [spec](specs/2026-10-22-lighter-cpu-use.md) for the
+workflow, not absolute values. See the [spec](specs/archive/2026-10-22-lighter-cpu-use.md) for the
 pacing rules (100 ms page reads only while a video plays) and the measured before/after.
 
 On a phone, compare the released app and a preview build under the same conditions (same
@@ -83,6 +83,16 @@ video, brightness, Wi-Fi, about the same battery level and temperature):
   Add both lines: the app's own process and WebView's `sandboxed_process` (the page). Repeat
   paused and on the home feed. Android Studio's profiler (CPU, system trace) shows where the time
   goes when a number looks wrong.
+
+## Memory in the background
+
+Google Play's memory rule (from Feb 15, 2027) compares an app's anonymous RSS, swap and bitmap memory with other
+apps'. Big data the app keeps in memory and can rebuild (word analyzers, tables, picture caches) implements
+`Releasable` and registers with `BackgroundMemory` (`data/BackgroundMemory.kt`). When Android puts the app in its
+background list (`TRIM_MEMORY_BACKGROUND`), `DualSubApplication.onTrimMemory` frees all of it, and each holder loads
+again on next use. `BackgroundLoaded` registers itself, so a new analyzer built on it needs nothing more. A new cache
+or loaded data outside `BackgroundLoaded` must register too. The real numbers are in Play Console's Android vitals.
+See the [spec](specs/2026-12-16-free-memory-in-background.md).
 
 ## Translation evaluation
 

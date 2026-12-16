@@ -12,12 +12,14 @@
     <string name="study_play_mode_listen_first">Əvvəl dinlə</string>
     <string name="study_play_mode_listen_first_description">Video oynayarkən altyazıları gizlədir, sonra hər sətirdən sonra dayanıb onları göstərir.</string>
     <string name="study_listen_first_replay_title">Sonra altyazı ilə təkrar oxut</string>
-    <string name="study_listen_first_replay_description">Hər sətir əvvəl altyazısız, sonra altyazı ilə, burada seçdiyiniz qədər oxunur və video davam edir.</string>
+    <string name="study_listen_first_replay_description">Hər sətir əvvəl altyazısız, sonra altyazı ilə, burada seçdiyiniz qədər oxunur.</string>
     <string name="study_listen_hidden_plays">Altyazısız</string>
     <string name="study_listen_shown_plays">Altyazı ilə</string>
-    <string name="study_overlay_line_buttons_title">Altyazı qutusunda Təkrar və Növbəti düymələri</string>
-    <string name="study_overlay_line_buttons_description">Sətirdən əvvəlki ↻ onu yenidən oxudur; sonrakı ▶ növbəti sətri oxudur.</string>
-    <string name="study_overlay_replay_line">Bu sətri yenidən oxut</string>
+    <string name="study_listen_pause_after_title">Son oxunuşdan sonra dayandır</string>
+    <string name="study_listen_pause_after_description">Siz oynat düyməsinə basana qədər sətirdə dayanır.</string>
+    <string name="study_overlay_line_buttons_title">Altyazı qutusunda Əvvəlki və Növbəti düymələri</string>
+    <string name="study_overlay_line_buttons_description">Sətirdən əvvəlki ⏮ əvvəlki sətri oxudur; sonrakı ⏭ növbəti sətri oxudur.</string>
+    <string name="study_overlay_previous_line">Əvvəlki sətri oxut</string>
     <string name="study_overlay_next_line">Növbəti sətri oxut</string>
     <string name="study_play_mode_dictation">Diktə</string>
     <string name="study_play_mode_dictation_description">Eşitdiyinizi yazana qədər hər sətri gizlədir. Hər sətirdən sonra video dayanır; nəyi qaçırdığınızı görmək üçün Yoxla düyməsinə toxunun. İnsanların hazırladığı altyazılarla daha yaxşı işləyir: avtomatik altyazılarda səhvlər ola bilər.</string>
@@ -175,6 +177,11 @@
     <string name="dictation_type_what_you_heard">Eşitdiyinizi yazın</string>
     <string name="dictation_replay">Yenidən dinlə</string>
     <string name="dictation_show">Göstər</string>
+    <string name="dictation_hint">İpucu</string>
+    <string name="study_play_mode_shadowing">Shadowing (ucadan təkrar)</string>
+    <string name="study_play_mode_shadowing_description">Hər sətirdən sonra siz sətri ucadan deyərkən video gözləyir, sonra davam edir.</string>
+    <string name="shadowing_your_turn">Sizin növbəniz: sətri deyin</string>
+    <string name="shadowing_done">Hazır</string>
     <string name="dictation_check">Yoxla</string>
     <string name="dictation_next">Növbəti</string>
     <string name="dictation_perfect">Mükəmməl!</string>
@@ -206,4 +213,13 @@
     <string name="study_card_front_meaning_description">Üzdə sözün mənası və cümlənin tərcüməsi sizin dilinizdə görünür: sözü deyin, sonra kartı çevirib onu cümlədə görün.</string>
     <string name="study_card_front_fill_gap">Boşluğu doldur</string>
     <string name="study_card_front_fill_gap_description">Üzdə söz gizlədilmiş cümlə görünür; arxada söz öz yerində, mənası ilə birlikdə görünür.</string>
+    <string name="study_ignore_word_toggle">Bu sözü məhəl qoyma</string>
+    <string name="study_mark_learning_words_title">Yadda saxlanılmış sözləri altyazılarda işarələ</string>
+    <string name="study_mark_learning_words_description">Məşq siyahısında saxlanılmış sözlərə altyazılarda isti rəngli fon verir.</string>
+    <string name="study_mark_looked_up_words_title">Baxılmış sözləri işarələ</string>
+    <string name="study_mark_looked_up_words_description">Toxunma panelində baxdığınız sözlər altyazılarda sarı ilə işarələnir, panel isə hər sözə neçə dəfə baxdığınızı göstərir.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="one">%1$d dəfə baxılıb</item>
+        <item quantity="other">%1$d dəfə baxılıb</item>
+    </plurals>
 </resources>

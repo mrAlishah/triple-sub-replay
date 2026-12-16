@@ -59,6 +59,7 @@ class AiAssistantViewModel(
                 },
             searchKeys = AiSearchKeyStore(secrets, KeystoreSecretCipher()),
             poster = transport,
+            guide = { parsedGuide },
         )
 
     /**
@@ -69,4 +70,6 @@ class AiAssistantViewModel(
         router.chatGpt = ChatGptChatTransport(subscription.chatBackend())
         controller.attachChatGpt(subscription.state, subscription::refresh)
     }
+
+    private val parsedGuide: AiGuide by lazy { parseAiGuide(guide) }
 }

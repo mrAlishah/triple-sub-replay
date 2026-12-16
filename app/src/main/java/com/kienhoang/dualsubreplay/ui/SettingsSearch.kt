@@ -20,11 +20,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -57,13 +55,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.assistant.AiProvider
+import com.kienhoang.dualsubreplay.data.AI_SENTENCE_BREAKS_PREFERENCE
 import com.kienhoang.dualsubreplay.data.CardFront
 import com.kienhoang.dualsubreplay.data.CardSoundFirst
 import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
+import com.kienhoang.dualsubreplay.data.MESSAGES_FROM_US_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.AI_TRANSLATION_ONLY_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.AI_TRANSLATION_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.GOOGLE_WAIT_PREFERENCE
 import com.kienhoang.dualsubreplay.translation.TRANSLATION_ENGINE_PREFERENCE
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
 import com.kienhoang.dualsubreplay.update.APP_AUTO_UPDATE_PREFERENCE
 import com.kienhoang.dualsubreplay.update.UPDATE_REMINDERS_PREFERENCE
 import java.text.Normalizer
@@ -93,6 +94,12 @@ internal enum class SearchableSetting(
     ),
     TRANSLATE_TO(R.string.settings_translate_to, MoreSettingsSection.LANGUAGES, "target_language_picker", setOf("target_language")),
     TEXT_SIZE(R.string.settings_text_size_name, MoreSettingsSection.READING, "font_scale", setOf("font_scale")),
+    FULLSCREEN_TEXT_SIZE(
+        R.string.settings_fullscreen_text_size_name,
+        MoreSettingsSection.READING,
+        FULLSCREEN_FONT_SCALE_PREFERENCE,
+        setOf(FULLSCREEN_FONT_SCALE_PREFERENCE),
+    ),
     ORIGINAL_CAPTIONS(
         R.string.settings_original_captions_name,
         MoreSettingsSection.READING,
@@ -168,6 +175,12 @@ internal enum class SearchableSetting(
         "natural_subtitles_switch",
         setOf(NATURAL_SUBTITLES_PREFERENCE),
     ),
+    AI_SENTENCE_BREAKS(
+        R.string.settings_ai_sentence_breaks_title,
+        MoreSettingsSection.TRANSLATION,
+        "ai_sentence_breaks_switch",
+        setOf(AI_SENTENCE_BREAKS_PREFERENCE),
+    ),
     HIDE_SOUND_CUES(
         R.string.settings_hide_sound_cues_title,
         MoreSettingsSection.TRANSLATION,
@@ -229,6 +242,12 @@ internal enum class SearchableSetting(
         "tap_bar_reading_switch",
         setOf(TAP_BAR_READING_PREFERENCE),
     ),
+    LINKED_WORDS(
+        R.string.settings_linked_words_title,
+        MoreSettingsSection.WORD_LEARNING,
+        "linked_words_switch",
+        setOf(LINKED_WORDS_PREFERENCE),
+    ),
     TAP_BAR_BUTTONS(
         R.string.settings_tap_bar_buttons_title,
         MoreSettingsSection.WORD_LEARNING,
@@ -238,13 +257,13 @@ internal enum class SearchableSetting(
     ),
     WORD_LEARNING_MODE(
         R.string.settings_word_learning_mode_title,
-        MoreSettingsSection.WORD_LEARNING,
+        MoreSettingsSection.WORD_COLORS,
         "word_learning_mode_switch",
         setOf(WORD_LEARNING_ENABLED_PREFERENCE),
     ),
     COLORED_LINES(
         R.string.settings_colored_lines_title,
-        MoreSettingsSection.WORD_LEARNING,
+        MoreSettingsSection.WORD_COLORS,
         "colored_lines",
         setOf(WORD_LEARNING_TARGET_PREFERENCE),
     ),
@@ -256,9 +275,22 @@ internal enum class SearchableSetting(
     ),
     ACTIVE_SENTENCE_ONLY(
         R.string.settings_active_sentence_only_title,
-        MoreSettingsSection.WORD_LEARNING,
+        MoreSettingsSection.WORD_COLORS,
         "word_learning_active_only_switch",
         setOf(WORD_LEARNING_ACTIVE_ONLY_PREFERENCE),
+    ),
+    WORD_TYPES(
+        R.string.settings_word_types_title,
+        MoreSettingsSection.WORD_COLORS,
+        WORD_TYPES_ANCHOR,
+        setOf(WORD_COLOR_HIDDEN_PREFERENCE),
+        WORD_COLOR_TYPES.map(::partOfSpeechLabel),
+    ),
+    AI_WORD_MATCHING(
+        R.string.settings_ai_word_matching_title,
+        MoreSettingsSection.WORD_COLORS,
+        "ai_word_matching_switch",
+        setOf(AI_WORD_MATCHING_PREFERENCE),
     ),
     PLAY_MODE(
         R.string.study_play_mode_title,
@@ -279,6 +311,12 @@ internal enum class SearchableSetting(
         MoreSettingsSection.STUDY,
         "listen_first_replay_switch",
         setOf(STUDY_LISTEN_REPLAY_PREFERENCE, STUDY_LISTEN_HIDDEN_PLAYS_PREFERENCE, STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE),
+    ),
+    LISTEN_FIRST_PAUSE_AFTER(
+        R.string.study_listen_pause_after_title,
+        MoreSettingsSection.STUDY,
+        "listen_first_pause_after_switch",
+        setOf(STUDY_LISTEN_PAUSE_AFTER_PREFERENCE),
     ),
     LOOP_BUTTON(R.string.study_loop_button_title, MoreSettingsSection.STUDY, "loop_button_switch", setOf(LOOP_BUTTON_PREFERENCE)),
     OVERLAY_LINE_BUTTONS(
@@ -305,6 +343,18 @@ internal enum class SearchableSetting(
         MoreSettingsSection.WORD_LEARNING,
         "mark_new_words_switch",
         setOf(MARK_NEW_WORDS_PREFERENCE),
+    ),
+    MARK_LEARNING_WORDS(
+        R.string.study_mark_learning_words_title,
+        MoreSettingsSection.WORD_LEARNING,
+        "mark_learning_words_switch",
+        setOf(MARK_LEARNING_WORDS_PREFERENCE),
+    ),
+    MARK_LOOKED_UP_WORDS(
+        R.string.study_mark_looked_up_words_title,
+        MoreSettingsSection.WORD_LEARNING,
+        "mark_looked_up_words_switch",
+        setOf(MARK_LOOKED_UP_WORDS_PREFERENCE),
     ),
     SAVED_WORD_VIDEO_EXAMPLE(
         R.string.study_saved_word_video_example_title,
@@ -458,7 +508,13 @@ internal enum class SearchableSetting(
         "box_background",
         setOf(SUBTITLE_BOX_BACKGROUND_PREFERENCE),
     ),
-    APP_COLORS(R.string.settings_app_colors_title, MoreSettingsSection.COLORS, "app_colors", setOf(APP_COLOR_THEME_PREFERENCE)),
+    APP_COLORS(
+        R.string.settings_app_theme_title,
+        MoreSettingsSection.COLORS,
+        "app_colors",
+        setOf(APP_COLOR_THEME_PREFERENCE),
+        alsoFinds = listOf(R.string.settings_app_colors_title) + AppColorThemeOption.entries.map { it.labelRes },
+    ),
     ACCENT_COLOR(R.string.settings_accent_color_title, MoreSettingsSection.COLORS, "theme_accent", setOf(APP_THEME_ACCENT_PREFERENCE)),
     FLAT_SUBTITLE_LINES(
         R.string.settings_flat_subtitle_lines_title,
@@ -466,6 +522,13 @@ internal enum class SearchableSetting(
         "flat_subtitle_lines_switch",
         setOf(FLAT_SUBTITLE_LINES_PREFERENCE),
     ),
+    BRIGHT_PLAYING_LINE(
+        R.string.settings_bright_playing_line_title,
+        MoreSettingsSection.COLORS,
+        "bright_playing_line_switch",
+        setOf(BRIGHT_PLAYING_LINE_PREFERENCE),
+    ),
+    RESET_COLORS(R.string.settings_reset_colors_title, MoreSettingsSection.COLORS, "reset_colors", emptySet()),
     DIFFERENT_TAB_ACCOUNTS(
         R.string.tabs_different_accounts_title,
         MoreSettingsSection.TABS,
@@ -500,8 +563,21 @@ internal enum class SearchableSetting(
         setOf(UPDATE_REMINDERS_PREFERENCE),
     ),
     AUTO_UPDATE(R.string.updates_auto_title, MoreSettingsSection.UPDATES, "auto_update_switch", setOf(APP_AUTO_UPDATE_PREFERENCE)),
+    MESSAGES_FROM_US(
+        R.string.messages_from_us_title,
+        MoreSettingsSection.UPDATES,
+        "messages_from_us_switch",
+        setOf(MESSAGES_FROM_US_PREFERENCE),
+    ),
+    HOLIDAY_EFFECTS(
+        R.string.settings_holiday_effects_title,
+        MoreSettingsSection.UPDATES,
+        "holiday_effects_switch",
+        setOf(HOLIDAY_EFFECTS_PREFERENCE),
+    ),
     BILIBILI(R.string.beta_bilibili_title, MoreSettingsSection.BETA, "beta_bilibili_switch", setOf(BETA_BILIBILI_PREFERENCE)),
     BILIBILI_TV(R.string.beta_bilibili_tv_title, MoreSettingsSection.BETA, "beta_bilibili_tv_switch", setOf(BETA_BILIBILI_TV_PREFERENCE)),
+    TEXT_ON_THE_VIDEO(R.string.screen_text_title, MoreSettingsSection.BETA, "beta_screen_text_switch", setOf(BETA_SCREEN_TEXT_PREFERENCE)),
     TV_LAYOUT(R.string.tv_layout_title, MoreSettingsSection.BETA, "tv_layout_switch", setOf(TV_LAYOUT_PREFERENCE)),
     TV_SEARCH_VISIBLE(
         R.string.tv_search_visible_title,
@@ -509,6 +585,9 @@ internal enum class SearchableSetting(
         "tv_search_visible_switch",
         setOf(TV_SETTINGS_SEARCH_PREFERENCE),
     ),
+    APP_LANGUAGE(R.string.navigation_app_language, MoreSettingsSection.APP_LANGUAGE, "app_language_list", emptySet()),
+    PRIVACY_POLICY(R.string.navigation_privacy_policy, MoreSettingsSection.ABOUT, "privacy_policy_link", emptySet()),
+    OPEN_SOURCE_LICENSES(R.string.navigation_licenses, MoreSettingsSection.ABOUT, "open_source_licenses", emptySet()),
 
     // The assistant's own settings (owner pick 2026-11-11: Search found none of them). They live in the
     // assistant's preferences, which Often changed does not follow, so they have no keys.
@@ -591,10 +670,11 @@ internal enum class SearchableSetting(
     }
 }
 
-/** Whether this build shows the setting: the Play build has no Ads & sponsors, App updates or Bilibili switches. */
+/** Whether this build shows the setting: the Play build has no Ads & sponsors, app update or Bilibili switches. */
 internal fun SearchableSetting.inBuild(playStore: Boolean = IS_PLAY_BUILD): Boolean {
     val betaSite = this == SearchableSetting.BILIBILI || this == SearchableSetting.BILIBILI_TV
-    return section.inBuild(playStore) && (!betaSite || betaSitesInBuild(playStore).isNotEmpty())
+    val gitHubUpdates = this == SearchableSetting.UPDATE_REMINDERS || this == SearchableSetting.AUTO_UPDATE
+    return section.inBuild(playStore) && (!betaSite || betaSitesInBuild(playStore).isNotEmpty()) && !(playStore && gitHubUpdates)
 }
 
 /** One search result: a setting, or a whole settings section when its name matches. */

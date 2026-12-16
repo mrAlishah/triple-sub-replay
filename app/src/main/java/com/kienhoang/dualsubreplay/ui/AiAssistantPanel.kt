@@ -38,12 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AddComment
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -74,6 +71,7 @@ import com.kienhoang.dualsubreplay.assistant.AiRole
 import com.kienhoang.dualsubreplay.assistant.ChatHistoryRetention
 import com.kienhoang.dualsubreplay.assistant.aiProblemContext
 import com.kienhoang.dualsubreplay.assistant.aiSystemPrompt
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -337,7 +335,7 @@ private fun LazyListScope.aiMessages(
                 Column(Modifier.testTag("ai_draft")) { AiMessageText(AiChatMessage("draft", AiRole.ASSISTANT, aiState.draft, 0L)) }
             }
         } else {
-            item(key = "thinking") { AiThinkingRow() }
+            item(key = "thinking") { AiThinkingRow(aiState.progress) }
         }
     }
     // After actions that ran, the question has an answer, so asking it again is left to the user.

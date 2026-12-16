@@ -42,7 +42,9 @@ class AiTranslationAccessTest {
     }
 
     @Test fun thinkingIsTurnedOffWhereTheServiceAllowsIt() {
-        assertEquals("none", aiTranslationEffort(AiProvider.GEMINI, "gemini-flash-lite-latest"))
+        assertNull(aiTranslationEffort(AiProvider.GEMINI, "gemini-flash-lite-latest"))
+        assertNull(aiTranslationEffort(AiProvider.GEMINI, " GEMINI-Flash-Lite-Latest "))
+        assertEquals("none", aiTranslationEffort(AiProvider.GEMINI, "gemini-2.5-flash"))
         assertEquals("none", aiTranslationEffort(AiProvider.OPENAI, "gpt-6-luna"))
         assertEquals("minimal", aiTranslationEffort(AiProvider.OPENAI, "gpt-5-mini"))
         assertNull(aiTranslationEffort(AiProvider.CLAUDE, "claude-haiku-5-5"))
@@ -301,5 +303,50 @@ class AiTranslationAccessTest {
             assertEquals(3, formats.size)
             assertTrue(formats[0] != null)
             assertEquals(listOf<String?>(null, null), formats.drop(1))
+        }
+
+    // Owner report 2026-12-11: an unrelated 400 dropped the schema for the whole app run, and
+    // Gemini then answered in plain text ("The AI reply has no JSON.") with three working keys.
+    @Test fun aRequestRefusedWithoutTheSchemaTooKeepsTheSchema() =
+        runBlocking {
+            val store = AiKeyStore(MapStorage(), FakeCipher())
+            store.add(AiProvider.GEMINI, "AIzaOnlyKey0000000000000000000000000000")
+            val formats = mutableListOf<String?>()
+            var refuse = true
+            val transport =
+                AiChatTransport { request ->
+                    formats += request.responseFormat
+                    if (refuse) throw AiChatException(AiErrorKind.BAD_REQUEST, "Request contains an invalid argument.")
+                    AiReply("{\"sentences\":[]}")
+                }
+            val model = aiTranslationModel(gemini, null, store, transport, AiKeyPacer(intervalMs = 0))!!
+            assertTrue(runCatching { model.ask("system", "user") }.isFailure)
+            val refused = formats.size
+            refuse = false
+            model.ask("system", "user")
+            aiTranslationModel(gemini, null, store, transport, AiKeyPacer(intervalMs = 0))!!.ask("system", "user")
+            assertTrue(formats[0] != null)
+            assertNull(formats[1])
+            assertEquals(refused + 2, formats.size)
+            assertTrue(formats.drop(refused).all { it != null })
+        }
+
+    // lion737, #81, 2026-12-13: a tapped word's meaning was held to the subtitle JSON schema, and
+    // Gemini answered {"sentences": [{"id": 1, "rows": ["təxminən"]}]}, which the bar showed as is.
+    @Test fun aPlainTextRequestCarriesNoJsonSchema() =
+        runBlocking {
+            val store = AiKeyStore(MapStorage(), FakeCipher())
+            store.add(AiProvider.GEMINI, "AIzaOnlyKey0000000000000000000000000000")
+            val formats = mutableListOf<String?>()
+            val transport =
+                AiChatTransport { request ->
+                    formats += request.responseFormat
+                    AiReply("təxminən")
+                }
+            val pacer = AiKeyPacer(intervalMs = 0)
+            aiTranslationModel(gemini, null, store, transport, pacer, shape = AiReplyShape.PLAIN_TEXT)!!.ask("system", "user")
+            aiTranslationModel(gemini, null, store, transport, pacer)!!.ask("system", "user")
+            assertNull(formats[0])
+            assertTrue(formats[1] != null)
         }
 }

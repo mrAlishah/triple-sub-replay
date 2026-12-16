@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">続ける</string>
     <string name="onboarding_language_skip_for_now">今はスキップ</string>
     <string name="onboarding_goal_setup_title">1日の目標を設定</string>
-    <string name="onboarding_goal_setup_body">新しい言語で毎日何分視聴しますか？視聴時間と連続日数はメニューの「進捗」で確認でき、目標もそこでいつでも変更できます。</string>
+    <string name="onboarding_goal_setup_body">進捗からいつでも変更できます。</string>
+    <string name="onboarding_goal_per_day">分 / 日</string>
     <string name="onboarding_goal_set">目標を設定</string>
     <string name="onboarding_goal_off">オフ</string>
     <string name="onboarding_goal_dialog_title">1日の目標</string>

@@ -112,7 +112,8 @@ internal fun aiTranslationEffort(
     val id = modelId.lowercase()
     return when (provider) {
         // Pro models and Gemini 3 cannot turn thinking off (also behind an alias such as gemini-pro-latest), so nothing is forced on them.
-        AiProvider.GEMINI -> if ("-pro" in id || "gemini-3" in id) null else "none"
+        // "gemini-flash-lite-latest" rejected "none" with INVALID_ARGUMENT even without the schema.
+        AiProvider.GEMINI -> if ("-pro" in id || "gemini-3" in id || id.trim() == "gemini-flash-lite-latest") null else "none"
         AiProvider.OPENAI -> openAiNoThinkingEffort(modelId)
         else -> null
     }

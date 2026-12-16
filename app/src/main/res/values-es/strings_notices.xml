@@ -10,6 +10,9 @@
     <string name="report_problem_copy">Copiar</string>
     <string name="report_problem_copied">Copiado</string>
     <string name="report_problem_also_copied">También se copió. Si GitHub muestra un formulario vacío, elige Bug report y pégalo en Screenshots or logs.</string>
+    <string name="crash_notice_closed">TripleSub Replay se cerró inesperadamente la última vez.</string>
+    <string name="crash_notice_froze">TripleSub Replay dejó de responder la última vez.</string>
+    <string name="crash_notice_send">Enviar informe</string>
     <string name="star_prompt_title">¡Guau, qué gran trabajo!</string>
     <string name="star_prompt_since">Aprendiendo con nosotros desde %1$s</string>
     <string name="star_prompt_time_label">aprendiendo con DualSub Replay</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">Hitos</string>
     <string name="progress_milestone_reached">%1$s alcanzadas</string>
     <string name="progress_milestone_next">Siguiente: %1$s</string>
+    <string name="ocean_offer_text">Hay un tema nuevo: Océano</string>
+    <string name="ocean_offer_try">Probar</string>
 </resources>

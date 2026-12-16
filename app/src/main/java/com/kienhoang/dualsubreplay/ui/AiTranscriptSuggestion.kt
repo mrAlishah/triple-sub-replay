@@ -10,14 +10,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -33,6 +30,8 @@ import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoPlayback
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
+import com.kienhoang.dualsubreplay.ui.theme.FilledTonalButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 
 /**
  * Words in a title that mark a song: lyric and music videos, official audio, covers, karaoke, and
@@ -87,6 +86,27 @@ internal fun aiTranscriptChoiceLabel(): String? {
     val actions = LocalAiSubtitleActions.current ?: return null
     if (LocalAiAssistant.current == null || !actions.videoOpen()) return null
     return stringResource(R.string.ai_transcript_choice)
+}
+
+/** The Original language list's "Text on the video" (owner OK 2026-12-08), while a YouTube video is open. */
+@Composable
+internal fun screenTextChoiceLabel(): String? {
+    val actions = LocalAiSubtitleActions.current ?: return null
+    if (!actions.screenTextChoice()) return null
+    return stringResource(R.string.screen_text_title)
+}
+
+/**
+ * "AI live real-time (Gemini)" in the Original language list, for any open video (GitHub build only), or
+ * none. "AI live translate (Gemini 4)" was removed (owner 2026-12-12).
+ */
+@Composable
+internal fun liveAiCaptionChoices(): List<LanguageChoice> {
+    val actions = LocalAiSubtitleActions.current ?: return emptyList()
+    if (!LIVE_AUDIO_CAPTIONS_BUILT || !actions.liveAudioChoice()) return emptyList()
+    return listOf(
+        LanguageChoice(LIVE_AI_CHOICE, stringResource(R.string.live_audio_choice)),
+    )
 }
 
 /**

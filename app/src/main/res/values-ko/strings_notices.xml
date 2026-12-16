@@ -10,6 +10,9 @@
     <string name="report_problem_copy">복사</string>
     <string name="report_problem_copied">복사됨</string>
     <string name="report_problem_also_copied">복사도 했습니다. GitHub에 빈 양식이 보이면 Bug report를 선택하고 Screenshots or logs에 붙여 넣으세요.</string>
+    <string name="crash_notice_closed">지난번에 TripleSub Replay가 예기치 않게 종료되었습니다.</string>
+    <string name="crash_notice_froze">지난번에 TripleSub Replay가 응답하지 않았습니다.</string>
+    <string name="crash_notice_send">신고 보내기</string>
     <string name="star_prompt_title">와, 정말 대단해요!</string>
     <string name="star_prompt_since">%1$s부터 함께 공부 중</string>
     <string name="star_prompt_time_label">DualSub Replay로 공부한 시간</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">마일스톤</string>
     <string name="progress_milestone_reached">%1$s 달성</string>
     <string name="progress_milestone_next">다음 목표: %1$s</string>
+    <string name="ocean_offer_text">새 테마 \'오션\'이 나왔어요</string>
+    <string name="ocean_offer_try">사용해 보기</string>
 </resources>

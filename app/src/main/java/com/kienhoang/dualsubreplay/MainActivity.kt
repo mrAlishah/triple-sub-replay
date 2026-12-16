@@ -7,6 +7,7 @@ import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -15,14 +16,29 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import com.kienhoang.dualsubreplay.data.CrashReports
 import com.kienhoang.dualsubreplay.data.ProblemLog
 import com.kienhoang.dualsubreplay.ui.AppLanguageSettings
+import com.kienhoang.dualsubreplay.ui.AppOpenHost
 import com.kienhoang.dualsubreplay.ui.AppViewModel
+import com.kienhoang.dualsubreplay.ui.GAME_CONTROLLER_SEEN_PREFERENCE
+import com.kienhoang.dualsubreplay.ui.GameControllerKeys
 import com.kienhoang.dualsubreplay.ui.LearningPlayerRoot
 import com.kienhoang.dualsubreplay.ui.SetupLinkInbox
 import com.kienhoang.dualsubreplay.ui.TvRemoteKeys
+import com.kienhoang.dualsubreplay.ui.dropLeftoverFullscreenRotation
+import com.kienhoang.dualsubreplay.ui.markGameControllerSeen
+import com.kienhoang.dualsubreplay.ui.playAppOpenOnSplash
+import com.kienhoang.dualsubreplay.ui.startAppOpen
+import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import com.kienhoang.dualsubreplay.update.AppUpdater
+import com.kienhoang.dualsubreplay.update.REMOTE_SWITCH_CHECK_MS
 import com.kienhoang.dualsubreplay.update.RemoteSwitchFetcher
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: AppViewModel by viewModels()
@@ -33,12 +49,35 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashReports.install(this, BuildConfig.VERSION_NAME)
         ProblemLog.init(cacheDir)
         enableEdgeToEdge()
         allowContentInDisplayCutout()
         updateImmersiveMode(resources.configuration)
-        setContent { LearningPlayerRoot(viewModel) }
+        dropLeftoverFullscreenRotation()
+        // A cold start (not a rotation) gets the app-open animation once the first page is ready (AppOpenMotion.kt):
+        // on Android 12+ it moves the system's own splash view, before that the app draws the logo itself.
+        val openStyle = if (savedInstanceState == null) startAppOpen(this) else null
+        val systemSplash = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        if (openStyle != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) playAppOpenOnSplash(openStyle)
+        // The app theme wraps everything once, here: a dialog or overlay added anywhere below can't
+        // fall back to Material's default purple (owner screenshot, 2026-12-12). AppThemeRootTest checks it.
+        setContent { DualSubTheme { AppOpenHost(openStyle, drawLogo = !systemSplash) { LearningPlayerRoot(viewModel) } } }
+        // The first controller button lists Settings → Game controller from then on.
+        if (!getSharedPreferences("dual_sub_preferences", 0).getBoolean(GAME_CONTROLLER_SEEN_PREFERENCE, false)) {
+            GameControllerKeys.onSeen = { markGameControllerSeen(applicationContext) }
+        }
         handleIntent(intent)
+        // Opening the app checks the switches and messages (at most hourly); this keeps checking every hour
+        // while it stays open, and stops while it is in the background (owner request 2026-12-08).
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(REMOTE_SWITCH_CHECK_MS)
+                    RemoteSwitchFetcher.onAppStarted(this@MainActivity)
+                }
+            }
+        }
     }
 
     override fun onStart() {
@@ -58,10 +97,16 @@ class MainActivity : ComponentActivity() {
         handleIntent(intent)
     }
 
-    // The TV layout's remote keys come first; elsewhere TvRemoteKeys takes nothing. androidx.core marks
-    // its ComponentActivity override restricted, but overriding Activity.dispatchKeyEvent is public API.
+    // The TV layout's remote keys come first; elsewhere TvRemoteKeys takes nothing. Then a game controller's
+    // buttons on a phone layout. androidx.core marks its ComponentActivity override restricted, but
+    // overriding Activity.dispatchKeyEvent is public API.
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean = TvRemoteKeys.dispatch(event, currentFocus) || super.dispatchKeyEvent(event)
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        TvRemoteKeys.dispatch(event, currentFocus) || GameControllerKeys.dispatch(event) || super.dispatchKeyEvent(event)
+
+    // A controller whose D-pad moves hat axes: read before the YouTube page could take them.
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean =
+        GameControllerKeys.dispatchMotion(event) || super.dispatchGenericMotionEvent(event)
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -75,10 +120,11 @@ class MainActivity : ComponentActivity() {
 
     private fun allowContentInDisplayCutout() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
-        window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode =
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        }
+        window.attributes =
+            window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
     }
 
     private fun updateImmersiveMode(configuration: Configuration) {
@@ -99,11 +145,12 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent?) {
-        val sharedText = when (intent?.action) {
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
-            Intent.ACTION_VIEW -> intent.dataString
-            else -> null
-        }
+        val sharedText =
+            when (intent?.action) {
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+                Intent.ACTION_VIEW -> intent.dataString
+                else -> null
+            }
         if (sharedText.isNullOrBlank()) return
         // A shared setup link (Settings → Backup & sharing) asks before it changes any setting.
         if (SetupLinkInbox.offer(sharedText)) return

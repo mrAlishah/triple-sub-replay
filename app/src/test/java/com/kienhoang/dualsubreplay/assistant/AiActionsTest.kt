@@ -101,7 +101,9 @@ class AiActionsTest {
         assertEquals("dictation", setting("study_play_mode", "Dictation"))
         assertEquals("pause_after_line", setting("study_play_mode", "pause after each line"))
         assertEquals("normal", setting("study_play_mode", "off"))
-        assertEquals(null, setting("study_play_mode", "shadowing"))
+        assertEquals("shadowing", setting("study_play_mode", "Shadowing"))
+        assertEquals("shadowing", setting("study_play_mode", "say it back"))
+        assertEquals(null, setting("study_play_mode", "karaoke"))
         assertEquals("3", setting("study_repeat_count", "3 times"))
         assertEquals("4", setting("study_repeat_count", "4"))
         assertEquals("10", setting("study_repeat_count", "10 times"))
@@ -160,7 +162,7 @@ class AiActionsTest {
                 "show an Apply button" in
                 description,
         )
-        assertTrue("app_colors: deep_teal, black, navy, slate, plum, forest or light" in description)
+        assertTrue("app_colors: ocean, deep_teal, black, navy, slate, plum, forest or light" in description)
     }
 
     @Test

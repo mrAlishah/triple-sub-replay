@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">先听</string>
     <string name="study_play_mode_listen_first_description">播放时隐藏字幕，每行之后暂停并显示字幕。</string>
     <string name="study_listen_first_replay_title">然后带字幕重播</string>
-    <string name="study_listen_first_replay_description">每句先不带字幕、再带字幕，按这里选的次数播放，然后视频继续。</string>
+    <string name="study_listen_first_replay_description">每句先不带字幕、再带字幕，按这里选的次数播放。</string>
     <string name="study_listen_hidden_plays">不带字幕</string>
     <string name="study_listen_shown_plays">带字幕</string>
-    <string name="study_overlay_line_buttons_title">字幕框上的重播和下一句按钮</string>
-    <string name="study_overlay_line_buttons_description">句前的 ↻ 重播这一句；句后的 ▶ 播放下一句。</string>
-    <string name="study_overlay_replay_line">重播这一句</string>
+    <string name="study_listen_pause_after_title">最后一遍后暂停</string>
+    <string name="study_listen_pause_after_description">停在这一句，直到你按播放。</string>
+    <string name="study_overlay_line_buttons_title">字幕框上的上一句和下一句按钮</string>
+    <string name="study_overlay_line_buttons_description">句前的 ⏮ 播放上一句；句后的 ⏭ 播放下一句。</string>
+    <string name="study_overlay_previous_line">播放上一句</string>
     <string name="study_overlay_next_line">播放下一句</string>
     <string name="study_play_mode_dictation">听写</string>
     <string name="study_play_mode_dictation_description">在你输入听到的内容之前隐藏每一行。每行之后视频会暂停，点“检查”查看漏听的部分。人工制作的字幕效果最好，自动字幕可能有错误。</string>
@@ -169,6 +171,11 @@
     <string name="dictation_type_what_you_heard">输入你听到的内容</string>
     <string name="dictation_replay">重听</string>
     <string name="dictation_show">显示</string>
+    <string name="dictation_hint">提示</string>
+    <string name="study_play_mode_shadowing">跟读</string>
+    <string name="study_play_mode_shadowing_description">每行之后视频会等你把这一行说出来，然后继续播放。</string>
+    <string name="shadowing_your_turn">轮到你了：说出这一行</string>
+    <string name="shadowing_done">完成</string>
     <string name="dictation_check">检查</string>
     <string name="dictation_next">下一句</string>
     <string name="dictation_perfect">完全正确！</string>
@@ -200,4 +207,12 @@
     <string name="study_card_front_meaning_description">正面显示单词的释义和句子的翻译（你的语言）：先说出这个单词，再翻面看它在句子里的样子。</string>
     <string name="study_card_front_fill_gap">填空</string>
     <string name="study_card_front_fill_gap_description">正面显示隐藏了单词的句子；背面在原位置显示这个单词和它的释义。</string>
+    <string name="study_ignore_word_toggle">忽略这个词</string>
+    <string name="study_mark_learning_words_title">在字幕中标记已保存的词</string>
+    <string name="study_mark_learning_words_description">在字幕中用暖色背景标出已保存到练习中的单词。</string>
+    <string name="study_mark_looked_up_words_title">标记查过的单词</string>
+    <string name="study_mark_looked_up_words_description">在点按栏中查过的单词会在字幕中以黄色标记，点按栏还会显示每个单词查过的次数。</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="other">已查 %1$d 次</item>
+    </plurals>
 </resources>

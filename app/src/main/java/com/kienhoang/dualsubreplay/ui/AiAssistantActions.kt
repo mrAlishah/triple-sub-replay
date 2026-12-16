@@ -22,6 +22,7 @@ import com.kienhoang.dualsubreplay.assistant.AiPlayback
 import com.kienhoang.dualsubreplay.assistant.AiSetting
 import com.kienhoang.dualsubreplay.assistant.aiActionNote
 import com.kienhoang.dualsubreplay.data.CardPlace
+import com.kienhoang.dualsubreplay.data.MESSAGES_FROM_US_PREFERENCE
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.learningSourceLanguage
 import com.kienhoang.dualsubreplay.data.savedWordId
@@ -144,8 +145,10 @@ internal data class AiStoredSettings(
     val meaningInContext: Boolean = false,
     val meaningOrder: String = MEANING_ORDER_SENTENCE_FIRST,
     val prepareMeanings: Boolean = false,
+    val aiWordMatching: Boolean = false,
     val translateAgain: Boolean = false,
     val tapBarReading: Boolean = false,
+    val linkedWords: Boolean = false,
     val overlayInFullscreen: Boolean = true,
     val overlayWhenRotated: Boolean = true,
     val overlayOnShorts: Boolean = true,
@@ -157,6 +160,8 @@ internal data class AiStoredSettings(
     val study: StudySettings = StudySettings(),
     val updateReminders: Boolean = true,
     val autoUpdate: Boolean = false,
+    val messagesFromUs: Boolean = true,
+    val holidayEffects: Boolean = true,
     val adSkip: AdSkipSettings = AdSkipSettings(),
     val differentTabAccounts: Boolean = false,
     val sleepTimerInQuickSettings: Boolean = false,
@@ -164,6 +169,7 @@ internal data class AiStoredSettings(
     val bilibili: Boolean = false,
     val bilibiliTv: Boolean = false,
     val tvLayout: Boolean = false,
+    val textOnTheVideo: Boolean = false,
 )
 
 /** On/off settings the assistant writes straight to their preference, as their settings pages do. */
@@ -171,6 +177,8 @@ private val STORED_SWITCHES =
     mapOf(
         AiSetting.UPDATE_REMINDERS to UPDATE_REMINDERS_PREFERENCE,
         AiSetting.APP_AUTO_UPDATE to APP_AUTO_UPDATE_PREFERENCE,
+        AiSetting.MESSAGES_FROM_US to MESSAGES_FROM_US_PREFERENCE,
+        AiSetting.HOLIDAY_EFFECTS to HOLIDAY_EFFECTS_PREFERENCE,
         AiSetting.SKIP_ADS to SKIP_ADS_PREFERENCE,
         AiSetting.SKIP_SPONSORS to SKIP_SPONSORS_PREFERENCE,
         AiSetting.ALWAYS_SKIP_SPONSORS to ALWAYS_SKIP_SPONSORS_PREFERENCE,
@@ -180,6 +188,7 @@ private val STORED_SWITCHES =
         AiSetting.TV_LAYOUT to TV_LAYOUT_PREFERENCE,
         AiSetting.BILIBILI to BETA_BILIBILI_PREFERENCE,
         AiSetting.BILIBILI_TV to BETA_BILIBILI_TV_PREFERENCE,
+        AiSetting.TEXT_ON_THE_VIDEO to BETA_SCREEN_TEXT_PREFERENCE,
     )
 
 internal fun readAiStoredSettings(context: Context): AiStoredSettings {
@@ -194,8 +203,10 @@ internal fun readAiStoredSettings(context: Context): AiStoredSettings {
         meaningInContext = preferences.getBoolean(MEANING_IN_CONTEXT_PREFERENCE, false),
         meaningOrder = storedMeaningOrder(preferences.getString(MEANING_ORDER_PREFERENCE, null)),
         prepareMeanings = preferences.getBoolean(PREPARE_MEANINGS_PREFERENCE, false),
+        aiWordMatching = preferences.getBoolean(AI_WORD_MATCHING_PREFERENCE, false),
         translateAgain = preferences.getBoolean(TRANSLATE_AGAIN_PREFERENCE, false),
         tapBarReading = preferences.getBoolean(TAP_BAR_READING_PREFERENCE, false),
+        linkedWords = preferences.getBoolean(LINKED_WORDS_PREFERENCE, false),
         overlayInFullscreen = preferences.getBoolean(AUTO_OVERLAY_FULLSCREEN_PREFERENCE, true),
         overlayWhenRotated = preferences.getBoolean(AUTO_OVERLAY_LANDSCAPE_PREFERENCE, true),
         overlayOnShorts = preferences.getBoolean(AUTO_OVERLAY_SHORTS_PREFERENCE, true),
@@ -206,6 +217,8 @@ internal fun readAiStoredSettings(context: Context): AiStoredSettings {
         study = readStudySettings(preferences),
         updateReminders = preferences.getBoolean(UPDATE_REMINDERS_PREFERENCE, true),
         autoUpdate = preferences.getBoolean(APP_AUTO_UPDATE_PREFERENCE, false),
+        messagesFromUs = preferences.getBoolean(MESSAGES_FROM_US_PREFERENCE, true),
+        holidayEffects = preferences.getBoolean(HOLIDAY_EFFECTS_PREFERENCE, true),
         adSkip = readAdSkipSettings(preferences),
         differentTabAccounts = preferences.getBoolean(DIFFERENT_TAB_ACCOUNTS_PREFERENCE, false),
         sleepTimerInQuickSettings = preferences.getBoolean(SLEEP_TIMER_QUICK_PREFERENCE, false),
@@ -213,6 +226,7 @@ internal fun readAiStoredSettings(context: Context): AiStoredSettings {
         bilibili = preferences.getBoolean(BETA_BILIBILI_PREFERENCE, false),
         bilibiliTv = preferences.getBoolean(BETA_BILIBILI_TV_PREFERENCE, false),
         tvLayout = readTvLayout(preferences, isTelevisionDevice(context)),
+        textOnTheVideo = preferences.getBoolean(BETA_SCREEN_TEXT_PREFERENCE, false),
     )
 }
 
@@ -246,6 +260,8 @@ private fun aiStoredSettingValue(
         AiSetting.APP_LANGUAGE -> stored.appLanguage
         AiSetting.UPDATE_REMINDERS -> onOff(stored.updateReminders)
         AiSetting.APP_AUTO_UPDATE -> onOff(stored.autoUpdate)
+        AiSetting.MESSAGES_FROM_US -> onOff(stored.messagesFromUs)
+        AiSetting.HOLIDAY_EFFECTS -> onOff(stored.holidayEffects)
         AiSetting.SKIP_ADS -> onOff(stored.adSkip.skipAds)
         AiSetting.SKIP_SPONSORS -> onOff(stored.adSkip.skipSponsors)
         AiSetting.ALWAYS_SKIP_SPONSORS -> onOff(stored.adSkip.alwaysSkipSponsors)
@@ -265,12 +281,15 @@ private fun aiWordSettingValue(
         AiSetting.MEANING_IN_CONTEXT -> onOff(stored.meaningInContext)
         AiSetting.MEANING_ORDER -> stored.meaningOrder
         AiSetting.PREPARE_MEANINGS -> onOff(stored.prepareMeanings)
+        AiSetting.AI_WORD_MATCHING -> onOff(stored.aiWordMatching)
         AiSetting.TRANSLATE_AGAIN -> onOff(stored.translateAgain)
         AiSetting.TAP_BAR_READING -> onOff(stored.tapBarReading)
+        AiSetting.LINKED_WORDS -> onOff(stored.linkedWords)
         AiSetting.SLEEP_TIMER_QUICK -> onOff(stored.sleepTimerInQuickSettings)
         AiSetting.WHOLE_TRANSCRIPT -> onOff(stored.wholeTranscript)
         AiSetting.BILIBILI -> onOff(stored.bilibili)
         AiSetting.BILIBILI_TV -> onOff(stored.bilibiliTv)
+        AiSetting.TEXT_ON_THE_VIDEO -> onOff(stored.textOnTheVideo)
         else -> null
     }
 
@@ -314,7 +333,10 @@ private fun aiReplaySettingValue(
         AiSetting.LISTEN_FIRST_REPLAY -> onOff(study.listenFirstReplay)
         AiSetting.LISTEN_HIDDEN_PLAYS -> study.listenHiddenPlays.toString()
         AiSetting.LISTEN_SHOWN_PLAYS -> study.listenShownPlays.toString()
+        AiSetting.LISTEN_PAUSE_AFTER -> onOff(study.listenPauseAfter)
         AiSetting.OVERLAY_LINE_BUTTONS -> onOff(study.overlayLineButtons)
+        AiSetting.MARK_LEARNING_WORDS -> onOff(study.markLearningWords)
+        AiSetting.MARK_LOOKED_UP_WORDS -> onOff(study.markLookedUpWords)
         AiSetting.SLOW_REPLAY -> if (study.slowReplay) study.slowReplaySpeed.storageValue else "off"
         AiSetting.CARD_TRANSLATION -> study.cardTranslation.storageValue
         else -> aiFlashcardSwitchValue(study, setting)
@@ -503,7 +525,7 @@ internal class AppAiActions(
     private val fullAccess: AiFullAccessActions? = null,
     private val screen: AiScreenCapture? = null,
 ) : AiAppActions {
-    private val state: DualSubUiState get() = viewModel.state.value
+    private val state: DualSubUiState get() = viewModel.currentStateSnapshot()
 
     private fun string(
         @StringRes id: Int,
@@ -742,8 +764,10 @@ internal class AppAiActions(
             AiSetting.MEANING_IN_CONTEXT -> editor.putBoolean(MEANING_IN_CONTEXT_PREFERENCE, on)
             AiSetting.MEANING_ORDER -> editor.putString(MEANING_ORDER_PREFERENCE, storedMeaningOrder(value))
             AiSetting.PREPARE_MEANINGS -> editor.putBoolean(PREPARE_MEANINGS_PREFERENCE, on)
+            AiSetting.AI_WORD_MATCHING -> editor.putBoolean(AI_WORD_MATCHING_PREFERENCE, on)
             AiSetting.TRANSLATE_AGAIN -> editor.putBoolean(TRANSLATE_AGAIN_PREFERENCE, on)
             AiSetting.TAP_BAR_READING -> editor.putBoolean(TAP_BAR_READING_PREFERENCE, on)
+            AiSetting.LINKED_WORDS -> editor.putBoolean(LINKED_WORDS_PREFERENCE, on)
             AiSetting.OVERLAY_IN_FULLSCREEN -> editor.putBoolean(AUTO_OVERLAY_FULLSCREEN_PREFERENCE, on)
             AiSetting.OVERLAY_WHEN_ROTATED -> editor.putBoolean(AUTO_OVERLAY_LANDSCAPE_PREFERENCE, on)
             AiSetting.OVERLAY_ON_SHORTS -> editor.putBoolean(AUTO_OVERLAY_SHORTS_PREFERENCE, on)
@@ -814,7 +838,10 @@ internal class AppAiActions(
                 editor.putInt(STUDY_LISTEN_HIDDEN_PLAYS_PREFERENCE, storedListenPlays(value.toIntOrNull() ?: 0, LISTEN_HIDDEN_PLAYS_RANGE))
             AiSetting.LISTEN_SHOWN_PLAYS ->
                 editor.putInt(STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE, storedListenPlays(value.toIntOrNull() ?: -1, LISTEN_SHOWN_PLAYS_RANGE))
+            AiSetting.LISTEN_PAUSE_AFTER -> editor.putBoolean(STUDY_LISTEN_PAUSE_AFTER_PREFERENCE, value == "on")
             AiSetting.OVERLAY_LINE_BUTTONS -> editor.putBoolean(OVERLAY_LINE_BUTTONS_PREFERENCE, value == "on")
+            AiSetting.MARK_LEARNING_WORDS -> editor.putBoolean(MARK_LEARNING_WORDS_PREFERENCE, value == "on")
+            AiSetting.MARK_LOOKED_UP_WORDS -> editor.putBoolean(MARK_LOOKED_UP_WORDS_PREFERENCE, value == "on")
             AiSetting.SLOW_REPLAY -> {
                 editor.putBoolean(SLOW_REPLAY_PREFERENCE, value != "off")
                 if (value != "off") editor.putString(SLOW_REPLAY_SPEED_PREFERENCE, storedSlowReplaySpeed(value).storageValue)
@@ -1001,6 +1028,7 @@ internal class AppAiActions(
             AiSetting.PAGE_TOKEN_CAPTIONS -> named(R.string.study_page_token_title, string(pageTokenModeLabel(storedPageTokenMode(value))))
             AiSetting.UPDATE_REMINDERS -> switch(R.string.updates_reminders_title, value)
             AiSetting.APP_AUTO_UPDATE -> switch(R.string.updates_auto_title, value)
+            AiSetting.MESSAGES_FROM_US -> switch(R.string.messages_from_us_title, value)
             AiSetting.SKIP_ADS -> switch(R.string.ads_skip_ads_title, value)
             AiSetting.SKIP_SPONSORS -> switch(R.string.ads_skip_sponsors_title, value)
             AiSetting.ALWAYS_SKIP_SPONSORS -> switch(R.string.ads_always_skip_sponsors_title, value)
@@ -1018,6 +1046,7 @@ internal class AppAiActions(
     ): String =
         when (setting) {
             AiSetting.STUDY_REPEAT_PAUSE -> named(R.string.study_repeat_pause_title, string(storedRepeatPause(value).labelRes))
+            AiSetting.HOLIDAY_EFFECTS -> switch(R.string.settings_holiday_effects_title, value)
             AiSetting.LISTEN_HIDDEN_PLAYS, AiSetting.LISTEN_SHOWN_PLAYS -> {
                 val count = value.toIntOrNull() ?: DEFAULT_LISTEN_PLAYS
                 named(
@@ -1031,6 +1060,8 @@ internal class AppAiActions(
                 } else {
                     named(R.string.study_slow_replay_title, string(storedSlowReplaySpeed(value).labelRes))
                 }
+            AiSetting.MARK_LEARNING_WORDS -> switch(R.string.study_mark_learning_words_title, value)
+            AiSetting.MARK_LOOKED_UP_WORDS -> switch(R.string.study_mark_looked_up_words_title, value)
             else -> flashcardSettingLabel(setting, value)
         }
 
@@ -1042,6 +1073,7 @@ internal class AppAiActions(
         when (setting) {
             AiSetting.BILIBILI -> switch(R.string.beta_bilibili_title, value)
             AiSetting.BILIBILI_TV -> switch(R.string.beta_bilibili_tv_title, value)
+            AiSetting.TEXT_ON_THE_VIDEO -> switch(R.string.screen_text_title, value)
             AiSetting.SEND_TO_ANKIDROID -> switch(R.string.study_anki_title, value)
             AiSetting.SEND_TO_APP -> named(R.string.study_send_to_app_title, string(storedFlashcardApp(value).nameRes))
             AiSetting.SEND_SAVED_WORDS -> switch(R.string.study_send_on_save_title, value)
@@ -1146,10 +1178,13 @@ private val SETTING_SWITCH_TITLES =
         AiSetting.PHONE_VOICE to R.string.settings_phone_voice_title,
         AiSetting.MEANING_IN_CONTEXT to R.string.settings_meaning_in_context_title,
         AiSetting.LISTEN_FIRST_REPLAY to R.string.study_listen_first_replay_title,
+        AiSetting.LISTEN_PAUSE_AFTER to R.string.study_listen_pause_after_title,
         AiSetting.OVERLAY_LINE_BUTTONS to R.string.study_overlay_line_buttons_title,
         AiSetting.PREPARE_MEANINGS to R.string.settings_prepare_meanings_title,
+        AiSetting.AI_WORD_MATCHING to R.string.settings_ai_word_matching_title,
         AiSetting.TRANSLATE_AGAIN to R.string.settings_translate_again_title,
         AiSetting.TAP_BAR_READING to R.string.settings_tap_bar_reading_title,
+        AiSetting.LINKED_WORDS to R.string.settings_linked_words_title,
         AiSetting.FLAT_SUBTITLE_LINES to R.string.settings_flat_subtitle_lines_title,
         AiSetting.OVERLAY_IN_FULLSCREEN to R.string.settings_overlay_fullscreen_title,
         AiSetting.OVERLAY_WHEN_ROTATED to R.string.settings_overlay_landscape_title,

@@ -31,6 +31,8 @@
     <string name="settings_color_amber">앰버</string>
     <string name="settings_color_rose">로즈</string>
     <string name="settings_color_lavender">라벤더</string>
+    <string name="settings_color_ocean">오션</string>
+    <string name="settings_color_match_theme">앱 테마에 맞춤</string>
     <string name="settings_color_deep_teal">딥 틸</string>
     <string name="settings_color_black">검정</string>
     <string name="settings_color_light">밝게</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">스위치, 슬라이더, 버튼, 활성 테두리 등 앱의 강조 색상을 바꿔요.</string>
     <string name="settings_flat_subtitle_lines_title">테두리 없는 자막 줄</string>
     <string name="settings_flat_subtitle_lines_description">자막 패널의 줄을 상자 없이 표시합니다. 재생 중인 줄에만 옅은 배경이 표시됩니다.</string>
+    <string name="settings_bright_playing_line_title">재생 중인 줄 더 밝게</string>
+    <string name="settings_bright_playing_line_description">자막 패널에서 재생 중인 줄의 배경을 이전 버전처럼 더 밝게 표시합니다.</string>
+    <string name="settings_theme_default_tag">기본값</string>
+    <string name="settings_reset_colors_title">색상을 기본값으로 재설정</string>
+    <string name="settings_reset_colors_hint">자막 색상, 자막 상자 배경, 앱 테마와 강조 색상이 처음 상태로 돌아갑니다.</string>
+    <string name="settings_theme_changed">테마를 %1$s(으)로 바꿨습니다</string>
+    <string name="settings_colors_reset_done">색상을 기본값으로 되돌렸습니다</string>
+    <string name="settings_colors_undo">실행 취소</string>
     <string name="settings_app_colors_title">앱 색상</string>
     <string name="settings_app_colors_hint">앱 전체의 배경, 카드, 메뉴, 글자 색을 바꿉니다. 동영상 위 오버레이는 자체 배경을 유지합니다.</string>
     <string name="settings_section_layout_title">화면 레이아웃</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">언어</string>
     <string name="settings_section_reading_title">자막 글자</string>
     <string name="settings_text_size">글자 크기: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">전체 화면 글자 크기: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">말하는 단어 강조</string>
     <string name="settings_highlight_spoken_words_description">지금 말하는 단어에 색을 입혀 따라가기 쉽게 해요.</string>
     <string name="settings_group_default_view">기본 보기</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">말하는 단어 강조 색상</string>
     <string name="settings_natural_flow_title">자연스러운 자막 흐름 및 문장 부호</string>
     <string name="settings_natural_flow_description">자동 생성 자막을 말의 쉼과 절 단위로 합치고 대소문자를 바르게 고쳐요.</string>
+    <string name="settings_ai_sentence_breaks_title">AI로 문장 나누기 고치기</string>
+    <string name="settings_ai_sentence_breaks_description">문장 부호가 없는 자동 생성 자막에 AI 번역 서비스가 문장 부호를 넣어, 각 문장이 알맞은 줄에서 시작하고 끝나게 해요. 단어와 타이밍은 그대로예요. AI 키를 사용해요.</string>
     <string name="settings_hide_sound_cues_title">소리 설명 숨기기</string>
     <string name="settings_hide_sound_cues_description">번역하기 전에 [Music], [Applause] 같은 설명을 없애요. 노래 가사는 ♪ 표시 없이 남아요.</string>
     <string name="settings_preload_models_title">백그라운드에서 번역 모델 미리 받기</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">탭 바의 ▾ 목록에 다시 번역을 추가합니다. 줄의 번역이 이상해 보이면 그 줄의 단어를 선택하고 다시 번역을 고르세요. 설정 → AI 도우미의 AI가 앞뒤 줄을 참고해 문장 전체를 다시 번역합니다. 키는 이것을 고를 때만 사용됩니다.</string>
     <string name="settings_tap_bar_reading_title">탭 바에 발음 표시</string>
     <string name="settings_tap_bar_reading_description">단어 하나를 탭하면 위의 바에도 읽는 법을 보여 줍니다. 영어는 IPA, 일본어는 가나, 중국어는 병음입니다.</string>
+    <string name="settings_linked_words_title">다른 줄의 같은 뜻 단어 강조</string>
+    <string name="settings_linked_words_description">단어를 탭하면 다른 줄에서 같은 뜻의 단어도 함께 빛납니다.</string>
     <string name="settings_tap_bar_buttons_title">탭 바 버튼</string>
     <string name="settings_tap_bar_buttons_description">탭한 단어 위 바에 표시할 버튼을 고르세요. 나머지는 ▾ 목록에 남습니다. Anki에 추가는 플래시카드 및 Anki에서 카드를 보낼 수 있을 때 나타나며, 하루에 ▾ 목록에서 3번 고르면 아이콘이 바에 추가됩니다.</string>
-    <string name="settings_word_learning_mode_title">단어 학습 모드(품사별 색상)</string>
+    <string name="settings_word_learning_mode_title">품사별로 단어 색칠</string>
     <string name="settings_word_learning_mode_description">문법 역할(명사, 동사, 형용사, 조사)에 따라 단어에 색을 입혀 문장 구조를 보여 줘요.</string>
+    <string name="settings_word_types_title">품사</string>
+    <string name="settings_ai_word_matching_title">AI로 단어 맞추기</string>
+    <string name="settings_ai_word_matching_description">줄이 재생되는 동안 번역의 어떤 단어가 그 줄의 각 단어에 해당하는지 AI에 물어 같은 색으로 칠합니다. 재생되는 모든 줄에 키를 사용합니다.</string>
     <string name="settings_colored_lines_title">색상을 입힐 자막 줄</string>
     <string name="settings_colored_lines_original">원본</string>
     <string name="settings_colored_lines_translation">번역</string>
@@ -210,6 +228,7 @@
     <string name="settings_often_changed">자주 바꾸는 설정</string>
     <string name="settings_often_changed_empty">일주일에 두 번 바꾼 설정이 여기에 표시됩니다.</string>
     <string name="settings_text_size_name">글자 크기</string>
+    <string name="settings_fullscreen_text_size_name">전체 화면 글자 크기</string>
     <string name="settings_pronunciation_volume_name">발음 음량</string>
     <string name="settings_original_captions_name">원본 자막</string>
     <string name="settings_translated_captions_name">번역 자막</string>

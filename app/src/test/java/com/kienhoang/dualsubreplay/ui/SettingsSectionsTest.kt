@@ -3,17 +3,28 @@ package com.kienhoang.dualsubreplay.ui
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsSectionsTest {
     @Test
-    fun toggleOpensOneSectionAtATime() {
-        val layout = toggleMoreSettingsSection(null, MoreSettingsSection.LAYOUT)
-        assertEquals(MoreSettingsSection.LAYOUT, layout)
-        assertEquals(MoreSettingsSection.COLORS, toggleMoreSettingsSection(layout, MoreSettingsSection.COLORS))
-        assertNull(toggleMoreSettingsSection(layout, MoreSettingsSection.LAYOUT))
+    fun backPressUnpeeksThenClearsSearchThenPopsSubpageThenCloses() {
+        assertEquals(
+            SettingsBackAction.UNPEEK,
+            settingsBackAction(peekLocked = true, searchFocused = true, openSection = MoreSettingsSection.LAYOUT),
+        )
+        assertEquals(
+            SettingsBackAction.CLEAR_SEARCH_FOCUS,
+            settingsBackAction(peekLocked = false, searchFocused = true, openSection = MoreSettingsSection.LAYOUT),
+        )
+        assertEquals(
+            SettingsBackAction.BACK_TO_HOME,
+            settingsBackAction(peekLocked = false, searchFocused = false, openSection = MoreSettingsSection.LAYOUT),
+        )
+        assertEquals(
+            SettingsBackAction.CLOSE_DIALOG,
+            settingsBackAction(peekLocked = false, searchFocused = false, openSection = null),
+        )
     }
 
     @Test
@@ -43,6 +54,23 @@ class SettingsSectionsTest {
         val (group, sections) = settingsGroupsOnPage(withAiAssistant = true).last()
         assertEquals(SettingsGroup.APP, group)
         assertEquals(MoreSettingsSection.BACKUP, sections.last())
+    }
+
+    @Test
+    fun appLanguageThenAboutSitJustAboveBackupAtTheEndOfApp() {
+        val (group, sections) = settingsGroupsOnPage(withAiAssistant = true).last()
+        assertEquals(SettingsGroup.APP, group)
+        assertEquals(
+            listOf(MoreSettingsSection.APP_LANGUAGE, MoreSettingsSection.ABOUT, MoreSettingsSection.BACKUP),
+            sections.takeLast(3),
+        )
+        val play = settingsGroupsOnPage(withAiAssistant = false, playStore = true).flatMap { it.second }
+        assertTrue(MoreSettingsSection.ABOUT in play)
+        assertTrue(MoreSettingsSection.APP_LANGUAGE in play)
+        val about = SearchableSetting.entries.filter { it.section == MoreSettingsSection.ABOUT }.map { it.anchor }
+        assertEquals(listOf("privacy_policy_link", "open_source_licenses"), about)
+        val language = SearchableSetting.entries.filter { it.section == MoreSettingsSection.APP_LANGUAGE }.map { it.anchor }
+        assertEquals(listOf("app_language_list"), language)
     }
 
     @Test

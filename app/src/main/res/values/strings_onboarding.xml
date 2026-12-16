@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">Continue</string>
     <string name="onboarding_language_skip_for_now">Skip for now</string>
     <string name="onboarding_goal_setup_title">Set a daily goal</string>
-    <string name="onboarding_goal_setup_body">How many minutes do you want to watch in your new language each day? Track your time and streak under Progress in the menu, and change the goal there anytime.</string>
+    <string name="onboarding_goal_setup_body">Change it anytime in Progress.</string>
+    <string name="onboarding_goal_per_day">min a day</string>
     <string name="onboarding_goal_set">Set goal</string>
     <string name="onboarding_goal_off">Off</string>
     <string name="onboarding_goal_dialog_title">Daily goal</string>

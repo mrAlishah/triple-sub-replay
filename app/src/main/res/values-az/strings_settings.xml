@@ -31,6 +31,8 @@
     <string name="settings_color_amber">Kəhrəba</string>
     <string name="settings_color_rose">Qızılgül</string>
     <string name="settings_color_lavender">Lavanda</string>
+    <string name="settings_color_ocean">Okean</string>
+    <string name="settings_color_match_theme">Tətbiq mövzusuna uyğun</string>
     <string name="settings_color_deep_teal">Tünd firuzəyi</string>
     <string name="settings_color_black">Qara</string>
     <string name="settings_color_light">Açıq</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">Açarları, sürüşdürücüləri, düymələri, aktiv çərçivələri və tətbiqin digər vurğularını dəyişir.</string>
     <string name="settings_flat_subtitle_lines_title">Çərçivəsiz altyazı sətirləri</string>
     <string name="settings_flat_subtitle_lines_description">Altyazı panelindəki sətirləri qutusuz göstərir. Yalnız oxunan sətrin yumşaq fonu olur.</string>
+    <string name="settings_bright_playing_line_title">Oxunan sətir daha parlaq</string>
+    <string name="settings_bright_playing_line_description">Altyazı panelində oxunan sətrə əvvəlki versiyalardakı kimi daha parlaq fon verir.</string>
+    <string name="settings_theme_default_tag">Standart</string>
+    <string name="settings_reset_colors_title">Rəngləri standarta qaytar</string>
+    <string name="settings_reset_colors_hint">Altyazı rəngləri, altyazı qutusunun fonu, tətbiq mövzusu və vurğu rəngi ilkin vəziyyətə qayıdır.</string>
+    <string name="settings_theme_changed">Mövzu dəyişdi: %1$s</string>
+    <string name="settings_colors_reset_done">Rənglər standarta qaytarıldı</string>
+    <string name="settings_colors_undo">Geri al</string>
     <string name="settings_app_colors_title">Tətbiq rəngləri</string>
     <string name="settings_app_colors_hint">Bütün tətbiqin fonlarını, kartlarını, menyularını və mətnini dəyişir. Videonun üzərindəki qat öz fonunu saxlayır.</string>
     <string name="settings_section_layout_title">Ekran düzülüşü</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">Dillər</string>
     <string name="settings_section_reading_title">Altyazı mətni</string>
     <string name="settings_text_size">Mətn ölçüsü: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">Tam ekranda mətn ölçüsü: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">Deyilən sözləri vurğula</string>
     <string name="settings_highlight_spoken_words_description">İzləyə bilməniz üçün deyilən sözü rəngləyir.</string>
     <string name="settings_group_default_view">Standart görünüş</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">Deyilən sözün vurğusu</string>
     <string name="settings_natural_flow_title">Təbii altyazı axını və durğu işarələri</string>
     <string name="settings_natural_flow_description">Avtomatik yaradılmış altyazıları nitq fasilələri və cümlə hissələri üzrə birləşdirir, düzgün böyük hərflərlə.</string>
+    <string name="settings_ai_sentence_breaks_title">Cümlə sərhədlərini AI ilə düzəlt</string>
+    <string name="settings_ai_sentence_breaks_description">AI tərcümə xidmətiniz durğu işarəsi olmayan avtomatik altyazılara durğu işarələri əlavə edir ki, hər cümlə düzgün sətirdə başlayıb bitsin. Sözlər və vaxt eyni qalır. AI açarınızdan istifadə edir.</string>
     <string name="settings_hide_sound_cues_title">Səs təsvirlərini gizlət</string>
     <string name="settings_hide_sound_cues_description">Tərcümədən əvvəl [Musiqi], [Alqış] və bənzər qeydləri silir. Mahnı sözləri ♪ işarələri olmadan qalır.</string>
     <string name="settings_preload_models_title">Tərcümə modellərini arxa planda əvvəlcədən yüklə</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">Toxunma panelinin ▾ siyahısına Yenidən tərcümə əlavə edir. Bir sətrin tərcüməsi səhv görünəndə həmin sətirdə bir söz seçin və Yenidən tərcümə seçin: Ayarlar → Sİ köməkçisi bölməsindəki Sİ ətrafdakı sətirlərə baxaraq bütün cümləni yenidən tərcümə edir. Açarınız yalnız bunu seçəndə istifadə olunur.</string>
     <string name="settings_tap_bar_reading_title">Toxunma panelində tələffüz</string>
     <string name="settings_tap_bar_reading_description">Bir sözə toxunanda yuxarıdakı panel onun necə oxunduğunu da göstərir: ingilis dili üçün IPA, yapon dili üçün kana, çin dili üçün pinyin.</string>
+    <string name="settings_linked_words_title">Uyğun sözləri işıqlandır</string>
+    <string name="settings_linked_words_description">Bir sözə toxunduqda digər sətirdə eyni mənalı sözlər də işıqlanır.</string>
     <string name="settings_tap_bar_buttons_title">Toxunma panelinin düymələri</string>
     <string name="settings_tap_bar_buttons_description">Toxunduğunuz sözün üstündəki paneldə hansı düymələrin görünəcəyini seçin. Qalanları onun ▾ siyahısında qalır. Anki-yə əlavə et, Fləşkartlar və Anki kart göndərə bildikdə görünür; bir gündə ▾ siyahısından 3 dəfə seçdikdən sonra onun ikonu panelə əlavə olunur.</string>
-    <string name="settings_word_learning_mode_title">Söz öyrənmə rejimi (nitq hissəsi rəngləri)</string>
+    <string name="settings_word_learning_mode_title">Sözləri nitq hissəsinə görə rənglə</string>
     <string name="settings_word_learning_mode_description">Cümlə quruluşunu görmək üçün sözləri qrammatik roluna görə (isimlər, fellər, sifətlər, ədatlar) rəngləyir.</string>
+    <string name="settings_word_types_title">Söz növləri</string>
+    <string name="settings_ai_word_matching_title">Sözləri Sİ ilə uyğunlaşdır</string>
+    <string name="settings_ai_word_matching_description">Sətir oynayarkən Sİ-dən tərcümənin hansı sözlərinin onun hər sözünü verdiyini soruşur ki, onlar eyni rəngdə olsun. Bu, oynayan hər sətir üçün açarınızı istifadə edir.</string>
     <string name="settings_colored_lines_title">Rəngli altyazı sətirləri</string>
     <string name="settings_colored_lines_original">Orijinal</string>
     <string name="settings_colored_lines_translation">Tərcümə</string>
@@ -211,6 +229,7 @@
     <string name="settings_often_changed">Tez-tez dəyişdirilən</string>
     <string name="settings_often_changed_empty">Bir həftədə iki dəfə dəyişdiyiniz ayarlar burada görünür.</string>
     <string name="settings_text_size_name">Mətn ölçüsü</string>
+    <string name="settings_fullscreen_text_size_name">Tam ekranda mətn ölçüsü</string>
     <string name="settings_pronunciation_volume_name">Tələffüz səsi</string>
     <string name="settings_original_captions_name">Orijinal altyazılar</string>
     <string name="settings_translated_captions_name">Tərcümə altyazıları</string>

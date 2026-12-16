@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">Ouvir primeiro</string>
     <string name="study_play_mode_listen_first_description">Esconde as legendas enquanto o vídeo toca e depois pausa após cada linha e as mostra.</string>
     <string name="study_listen_first_replay_title">Depois repetir com legendas</string>
-    <string name="study_listen_first_replay_description">Cada linha toca sem legendas e depois com elas, quantas vezes você escolher aqui, e o vídeo continua.</string>
+    <string name="study_listen_first_replay_description">Cada linha toca sem legendas e depois com elas, quantas vezes você escolher aqui.</string>
     <string name="study_listen_hidden_plays">Sem legendas</string>
     <string name="study_listen_shown_plays">Com legendas</string>
-    <string name="study_overlay_line_buttons_title">Botões Repetir e Próxima na caixa de legendas</string>
-    <string name="study_overlay_line_buttons_description">↻ antes da linha a repete; ▶ depois toca a próxima.</string>
-    <string name="study_overlay_replay_line">Repetir esta linha</string>
+    <string name="study_listen_pause_after_title">Pausar depois da última vez</string>
+    <string name="study_listen_pause_after_description">Fica na linha até você tocar em reproduzir.</string>
+    <string name="study_overlay_line_buttons_title">Botões Anterior e Próxima na caixa de legendas</string>
+    <string name="study_overlay_line_buttons_description">⏮ antes da linha toca a anterior; ⏭ depois toca a próxima.</string>
+    <string name="study_overlay_previous_line">Tocar a linha anterior</string>
     <string name="study_overlay_next_line">Tocar a próxima linha</string>
     <string name="study_play_mode_dictation">Ditado</string>
     <string name="study_play_mode_dictation_description">Esconde cada linha até você digitar o que ouviu. O vídeo pausa após cada linha; toque em Verificar para ver o que você perdeu. Funciona melhor com legendas feitas por pessoas: as automáticas podem ter erros.</string>
@@ -181,6 +183,11 @@
     <string name="dictation_type_what_you_heard">Digite o que você ouviu</string>
     <string name="dictation_replay">Ouvir de novo</string>
     <string name="dictation_show">Mostrar</string>
+    <string name="dictation_hint">Dica</string>
+    <string name="study_play_mode_shadowing">Shadowing (repetir em voz alta)</string>
+    <string name="study_play_mode_shadowing_description">Depois de cada linha, o vídeo espera enquanto você fala a linha em voz alta e depois continua.</string>
+    <string name="shadowing_your_turn">Sua vez: fale a linha</string>
+    <string name="shadowing_done">Pronto</string>
     <string name="dictation_check">Verificar</string>
     <string name="dictation_next">Próxima</string>
     <string name="dictation_perfect">Perfeito!</string>
@@ -212,4 +219,13 @@
     <string name="study_card_front_meaning_description">A frente mostra o significado da palavra e a tradução da frase no seu idioma: diga a palavra e vire o cartão para vê-la na frase.</string>
     <string name="study_card_front_fill_gap">Complete a lacuna</string>
     <string name="study_card_front_fill_gap_description">A frente mostra a frase com a palavra escondida; o verso mostra a palavra no lugar dela, com o significado.</string>
+    <string name="study_ignore_word_toggle">Ignorar esta palavra</string>
+    <string name="study_mark_learning_words_title">Marcar palavras salvas nas legendas</string>
+    <string name="study_mark_learning_words_description">Destaca com um fundo quente nas legendas as palavras salvas em Prática.</string>
+    <string name="study_mark_looked_up_words_title">Marcar palavras consultadas</string>
+    <string name="study_mark_looked_up_words_description">As palavras que você consulta na barra de toque ficam marcadas em amarelo nas legendas, e a barra mostra quantas vezes você consultou cada uma.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="one">Consultada %1$d vez</item>
+        <item quantity="other">Consultada %1$d vezes</item>
+    </plurals>
 </resources>

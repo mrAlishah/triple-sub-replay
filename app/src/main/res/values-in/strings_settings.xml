@@ -31,6 +31,8 @@
     <string name="settings_color_amber">Kuning amber</string>
     <string name="settings_color_rose">Merah mawar</string>
     <string name="settings_color_lavender">Lavender</string>
+    <string name="settings_color_ocean">Biru samudra</string>
+    <string name="settings_color_match_theme">Ikuti tema aplikasi</string>
     <string name="settings_color_deep_teal">Hijau toska tua</string>
     <string name="settings_color_black">Hitam</string>
     <string name="settings_color_light">Terang</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">Mengubah sakelar, penggeser, tombol, bingkai aktif, dan aksen aplikasi lainnya.</string>
     <string name="settings_flat_subtitle_lines_title">Baris subtitel datar</string>
     <string name="settings_flat_subtitle_lines_description">Menampilkan baris di panel subtitel tanpa kotak. Hanya baris yang sedang diputar yang diberi latar lembut.</string>
+    <string name="settings_bright_playing_line_title">Baris yang diputar lebih terang</string>
+    <string name="settings_bright_playing_line_description">Memberi baris yang sedang diputar di panel subtitel latar yang lebih terang, seperti di versi sebelumnya.</string>
+    <string name="settings_theme_default_tag">Default</string>
+    <string name="settings_reset_colors_title">Setel ulang warna ke default</string>
+    <string name="settings_reset_colors_hint">Warna subtitel, latar kotak subtitel, tema aplikasi, dan warna aksen kembali seperti semula.</string>
+    <string name="settings_theme_changed">Tema diubah ke %1$s</string>
+    <string name="settings_colors_reset_done">Warna kembali ke default</string>
+    <string name="settings_colors_undo">Urungkan</string>
     <string name="settings_app_colors_title">Warna aplikasi</string>
     <string name="settings_app_colors_hint">Mengubah latar, kartu, menu, dan teks di seluruh aplikasi. Overlay di atas video tetap memakai latarnya sendiri.</string>
     <string name="settings_section_layout_title">Tata letak layar</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">Bahasa</string>
     <string name="settings_section_reading_title">Teks subtitel</string>
     <string name="settings_text_size">Ukuran teks: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">Ukuran teks layar penuh: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">Sorot kata yang diucapkan</string>
     <string name="settings_highlight_spoken_words_description">Warnai kata yang sedang diucapkan agar Anda mudah mengikutinya.</string>
     <string name="settings_group_default_view">Tampilan default</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">Sorotan kata yang diucapkan</string>
     <string name="settings_natural_flow_title">Alur dan tanda baca subtitel alami</string>
     <string name="settings_natural_flow_description">Gabungkan subtitel buatan otomatis sesuai jeda bicara dan klausa, dengan huruf kapital yang tepat.</string>
+    <string name="settings_ai_sentence_breaks_title">Perbaiki batas kalimat dengan AI</string>
+    <string name="settings_ai_sentence_breaks_description">Layanan terjemahan AI Anda menambahkan tanda baca ke teks otomatis yang tidak memilikinya, sehingga setiap kalimat dimulai dan berakhir di baris yang tepat. Kata dan waktu tetap sama. Memakai kunci AI Anda.</string>
     <string name="settings_hide_sound_cues_title">Sembunyikan deskripsi suara</string>
     <string name="settings_hide_sound_cues_description">Hapus [Music], [Applause], dan catatan serupa sebelum diterjemahkan. Lirik lagu tetap ada, tanpa tanda ♪.</string>
     <string name="settings_preload_models_title">Pramuat model terjemahan di latar belakang</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">Menambahkan Terjemahkan ulang ke daftar ▾ bilah ketuk. Jika terjemahan sebuah baris tampak salah, pilih satu kata di baris itu lalu pilih Terjemahkan ulang: AI dari Setelan → Asisten AI menerjemahkan ulang seluruh kalimat dengan melihat baris di sekitarnya. Kunci Anda hanya dipakai saat Anda memilihnya.</string>
     <string name="settings_tap_bar_reading_title">Pelafalan di bilah ketuk</string>
     <string name="settings_tap_bar_reading_description">Saat Anda mengetuk satu kata, bilah di atasnya juga menunjukkan cara mengucapkannya: IPA untuk bahasa Inggris, kana untuk Jepang, pinyin untuk Mandarin.</string>
+    <string name="settings_linked_words_title">Sorot kata yang cocok</string>
+    <string name="settings_linked_words_description">Saat Anda mengetuk sebuah kata, kata dengan arti yang sama di baris lain juga ikut menyala.</string>
     <string name="settings_tap_bar_buttons_title">Tombol bilah ketuk</string>
     <string name="settings_tap_bar_buttons_description">Pilih tombol yang tampil di bilah di atas kata yang kamu ketuk. Sisanya tetap ada di daftar ▾. Tambah ke Anki muncul setelah Kartu hafalan &amp; Anki bisa mengirim kartu, dan ikonnya masuk ke bilah setelah kamu memilihnya 3 kali dalam sehari dari daftar ▾.</string>
-    <string name="settings_word_learning_mode_title">Mode belajar kata (warna kelas kata)</string>
+    <string name="settings_word_learning_mode_title">Warnai kata menurut kelas kata</string>
     <string name="settings_word_learning_mode_description">Warnai kata menurut peran tata bahasanya (kata benda, kata kerja, kata sifat, partikel) untuk melihat struktur kalimat.</string>
+    <string name="settings_word_types_title">Jenis kata</string>
+    <string name="settings_ai_word_matching_title">Cocokkan kata dengan AI</string>
+    <string name="settings_ai_word_matching_description">Saat satu baris diputar, AI ditanya kata mana dalam terjemahan yang sesuai dengan setiap katanya, jadi warnanya sama. Ini memakai kuncimu untuk setiap baris yang diputar.</string>
     <string name="settings_colored_lines_title">Baris subtitel berwarna</string>
     <string name="settings_colored_lines_original">Asli</string>
     <string name="settings_colored_lines_translation">Terjemahan</string>
@@ -210,6 +228,7 @@
     <string name="settings_often_changed">Sering diubah</string>
     <string name="settings_often_changed_empty">Pengaturan yang Anda ubah dua kali dalam seminggu muncul di sini.</string>
     <string name="settings_text_size_name">Ukuran teks</string>
+    <string name="settings_fullscreen_text_size_name">Ukuran teks layar penuh</string>
     <string name="settings_pronunciation_volume_name">Volume pengucapan</string>
     <string name="settings_original_captions_name">Subtitel asli</string>
     <string name="settings_translated_captions_name">Subtitel terjemahan</string>

@@ -5,11 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -28,6 +27,8 @@ import com.kienhoang.dualsubreplay.assistant.AiAssistantUiState
 import com.kienhoang.dualsubreplay.assistant.AiProvider
 import com.kienhoang.dualsubreplay.assistant.AiSubtitleProblem
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import com.kienhoang.dualsubreplay.ui.theme.OutlinedButton
 import kotlinx.coroutines.flow.StateFlow
 
 /** What the no-captions card's buttons do: make the subtitles, or open Settings → AI assistant to add a key. */
@@ -47,6 +48,16 @@ internal class AiSubtitleActions(
     val closeSuggestion: () -> Unit = {},
     /** True while a video is open, so the Original language list can offer the AI transcript. */
     val videoOpen: () -> Boolean = { true },
+    /** "Read the text on the video": the text burned into the picture becomes the live line (ScreenTextReader.kt). */
+    val readScreenText: (() -> Unit)? = null,
+    /** True when the Original language list can offer "Text on the video" for the open video. */
+    val screenTextChoice: () -> Boolean = { false },
+    /** A live stream's "Make captions from the sound with AI" (GitHub build only, LiveAudioCaptions.kt); null when not built. */
+    val listenToStream: (() -> Unit)? = null,
+    /** "Stop AI captions" while a live stream's sound is captioned. */
+    val stopListening: () -> Unit = {},
+    /** True when the Original language list can offer the live AI captions (a live stream, GitHub build). */
+    val liveAudioChoice: () -> Boolean = { false },
 )
 
 internal val LocalAiSubtitleActions = staticCompositionLocalOf<AiSubtitleActions?> { null }
@@ -62,11 +73,13 @@ internal fun NoCaptionsCard(
     geminiReady: Boolean,
     actions: AiSubtitleActions?,
     song: Boolean = false,
+    screenTextUnavailable: Boolean = false,
 ) {
     Column(Modifier.fillMaxWidth().testTag("no_captions_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.ai_subtitles_no_captions_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.ai_subtitles_no_captions_body), style = MaterialTheme.typography.bodyMedium)
         if (actions == null) return@Column
+        if (status?.working != true) ReadScreenTextButton(actions.readScreenText, screenTextUnavailable)
         if (status?.working == true) {
             val total = status.totalMs
             if (total != null && total > 0) {
@@ -126,10 +139,42 @@ internal fun NoCaptionsCard(
  * one), so there is no button: the player's own captions show up here if the stream starts sending them.
  */
 @Composable
-internal fun LiveStreamNoCaptionsCard() {
+internal fun LiveStreamNoCaptionsCard(
+    onReadScreenText: (() -> Unit)? = null,
+    screenTextUnavailable: Boolean = false,
+    aiCaptions: @Composable () -> Unit = {},
+) {
     Column(Modifier.fillMaxWidth().testTag("live_no_captions_card"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.live_no_captions_title), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(R.string.live_no_captions_body), style = MaterialTheme.typography.bodyMedium)
+        aiCaptions()
+        ReadScreenTextButton(onReadScreenText, screenTextUnavailable)
+    }
+}
+
+/**
+ * "Read the text on the video" (owner OK 2026-12-08, docs/specs/2026-12-08-read-text-on-the-video.md):
+ * no key, read on the phone. After a failed try it says why under the button.
+ */
+@Composable
+private fun ReadScreenTextButton(
+    onClick: (() -> Unit)?,
+    unavailable: Boolean,
+) {
+    if (onClick == null) return
+    if (unavailable) {
+        Text(
+            stringResource(R.string.screen_text_unavailable),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.testTag("screen_text_unavailable"),
+        )
+        return
+    }
+    OutlinedButton(onClick = onClick, modifier = Modifier.testTag("read_screen_text")) {
+        Icon(Icons.Default.Subtitles, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(stringResource(R.string.screen_text_read))
     }
 }
 
@@ -194,6 +239,7 @@ private fun NoCaptionsSectionWithAssistant(
         geminiReady = geminiReady(aiState),
         actions = LocalAiSubtitleActions.current,
         song = song,
+        screenTextUnavailable = state.screenTextUnavailable(),
     )
 }
 
@@ -204,8 +250,9 @@ internal fun geminiReady(state: AiAssistantUiState): Boolean =
 /** The no-captions card with this screen's actions and the assistant's key state. */
 @Composable
 internal fun NoCaptionsSection(state: DualSubUiState) {
+    val readScreenText = LocalAiSubtitleActions.current?.readScreenText
     if (state.liveStream) {
-        LiveStreamNoCaptionsCard()
+        LiveStreamNoCaptionsCard(readScreenText, state.screenTextUnavailable()) { LiveAudioPanelOffer() }
         return
     }
     val host = LocalAiAssistant.current
@@ -216,7 +263,7 @@ internal fun NoCaptionsSection(state: DualSubUiState) {
         NoCaptionsSectionWithAssistant(state, host.controller.state, song)
     } else {
         // Builds without the assistant: no key to use, so the explanation, a song's free lyrics and the settings button.
-        NoCaptionsCard(status, geminiReady = false, LocalAiSubtitleActions.current, song)
+        NoCaptionsCard(status, geminiReady = false, LocalAiSubtitleActions.current, song, state.screenTextUnavailable())
     }
 }
 
@@ -242,5 +289,19 @@ internal fun BilibiliNoSubtitlesCard(
         Button(onClick = onRetry, modifier = Modifier.testTag("bilibili_try_again")) {
             Text(stringResource(R.string.bilibili_try_again))
         }
+    }
+}
+
+/**
+ * The panel's "Start AI live captions" (or "Add a free Gemini key"), with this screen's actions and the
+ * assistant's key state; after a [problem], why it stopped and Try again. Nothing in the Google Play build.
+ */
+@Composable
+internal fun LiveAudioPanelOffer(problem: AiSubtitleProblem? = null) {
+    if (!LIVE_AUDIO_CAPTIONS_BUILT) return
+    val actions = LocalAiSubtitleActions.current ?: return
+    val assistant = LocalAiAssistant.current?.controller?.state ?: return
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LiveAudioCaptionOffer(assistant, listen = actions.listenToStream, openAiSettings = actions.openAiSettings, problem = problem)
     }
 }

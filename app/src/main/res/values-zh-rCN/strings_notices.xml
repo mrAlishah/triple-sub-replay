@@ -10,6 +10,9 @@
     <string name="report_problem_copy">复制</string>
     <string name="report_problem_copied">已复制</string>
     <string name="report_problem_also_copied">也已复制。如果 GitHub 显示空白表单，请选择 Bug report 并粘贴到 Screenshots or logs 中。</string>
+    <string name="crash_notice_closed">TripleSub Replay 上次意外关闭了。</string>
+    <string name="crash_notice_froze">TripleSub Replay 上次停止响应了。</string>
+    <string name="crash_notice_send">发送报告</string>
     <string name="star_prompt_title">哇，太棒了！</string>
     <string name="star_prompt_since">自 %1$s 起与我们一起学习</string>
     <string name="star_prompt_time_label">用 DualSub Replay 学习的时间</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">里程碑</string>
     <string name="progress_milestone_reached">已达成 %1$s</string>
     <string name="progress_milestone_next">下一个：%1$s</string>
+    <string name="ocean_offer_text">新主题“海洋蓝”上线了</string>
+    <string name="ocean_offer_try">试试看</string>
 </resources>

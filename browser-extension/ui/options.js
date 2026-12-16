@@ -208,6 +208,12 @@ chrome.storage.sync.get({ target: '', translator: 'google', slots: null, overlay
   renderOverview();
 });
 $('translator').onchange = () => chrome.storage.sync.set({ translator: $('translator').value });
+chrome.storage.sync.get({ blurTranslations: false, shortcuts: true }, (v) => {
+  $('blur').checked = v.blurTranslations === true;
+  $('shortcuts').checked = v.shortcuts !== false;
+});
+$('blur').onchange = () => chrome.storage.sync.set({ blurTranslations: $('blur').checked });
+$('shortcuts').onchange = () => chrome.storage.sync.set({ shortcuts: $('shortcuts').checked });
 $('persian-font').onchange = () => {
   settings = { ...settings, persianFont: $('persian-font').value };
   $('sample').style.fontFamily = DualSub.persianFontStack(settings.persianFont);

@@ -10,6 +10,7 @@
     <string name="status_finding_caption_track">最適な字幕トラックを探しています…</string>
     <string name="status_preparing_subtitles">再生位置付近の字幕を準備しています…</string>
     <string name="status_downloading_translation_model">翻訳モデルをダウンロードしています…</string>
+    <string name="status_downloading_translation_language">翻訳用の%1$sをダウンロードしています…</string>
     <string name="status_subtitles_load_failed">字幕を読み込めませんでした。再試行して続けてください。</string>
     <string name="status_original_captions_only">元の字幕のみ · 翻訳は利用できません</string>
     <string name="status_preparing_translation">%1$s への翻訳を準備しています…</string>
@@ -32,6 +33,7 @@
     <string name="translation_issue_try_google">Google をもう一度試す</string>
     <string name="translation_issue_ai_title">AI翻訳を一時停止中</string>
     <string name="translation_issue_ai_message">AI翻訳が失敗したため、Google翻訳の訳を表示しています。30秒後にもう一度AIに問い合わせます。設定 → AI アシスタントで、AIキーと1日の上限を確認してください。</string>
+    <string name="translation_issue_ai_reply_message">AIは返答しましたが、アプリで使える翻訳ではなかったため、その行にはGoogle翻訳の訳を表示しています。次の行も引き続きAIに問い合わせます。AIキーは正常に動作しています。</string>
     <string name="translation_issue_try_ai">AIをもう一度試す</string>
     <string name="problem_detail_show_more">もっと見る</string>
     <string name="problem_detail_show_less">閉じる</string>

@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">Tiếp tục</string>
     <string name="onboarding_language_skip_for_now">Để sau</string>
     <string name="onboarding_goal_setup_title">Đặt mục tiêu hằng ngày</string>
-    <string name="onboarding_goal_setup_body">Mỗi ngày bạn muốn xem bao nhiêu phút bằng ngôn ngữ mới? Theo dõi thời gian và chuỗi ngày trong mục Tiến độ ở menu, và đổi mục tiêu ở đó bất cứ lúc nào.</string>
+    <string name="onboarding_goal_setup_body">Đổi bất cứ lúc nào trong Tiến độ.</string>
+    <string name="onboarding_goal_per_day">phút mỗi ngày</string>
     <string name="onboarding_goal_set">Đặt mục tiêu</string>
     <string name="onboarding_goal_off">Tắt</string>
     <string name="onboarding_goal_dialog_title">Mục tiêu hằng ngày</string>

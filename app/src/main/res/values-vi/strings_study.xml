@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">Nghe trước</string>
     <string name="study_play_mode_listen_first_description">Ẩn phụ đề khi video đang phát, rồi dừng sau mỗi dòng và hiện phụ đề.</string>
     <string name="study_listen_first_replay_title">Rồi phát lại có phụ đề</string>
-    <string name="study_listen_first_replay_description">Mỗi câu phát không có phụ đề, rồi có phụ đề, theo số lần bạn chọn ở đây, sau đó video chạy tiếp.</string>
+    <string name="study_listen_first_replay_description">Mỗi câu phát không có phụ đề, rồi có phụ đề, theo số lần bạn chọn ở đây.</string>
     <string name="study_listen_hidden_plays">Không phụ đề</string>
     <string name="study_listen_shown_plays">Có phụ đề</string>
-    <string name="study_overlay_line_buttons_title">Nút Phát lại và Tiếp theo trên khung phụ đề</string>
-    <string name="study_overlay_line_buttons_description">↻ trước câu để phát lại câu đó; ▶ sau câu để phát câu tiếp theo.</string>
-    <string name="study_overlay_replay_line">Phát lại câu này</string>
+    <string name="study_listen_pause_after_title">Tạm dừng sau lần phát cuối</string>
+    <string name="study_listen_pause_after_description">Dừng ở câu đó cho đến khi bạn bấm phát.</string>
+    <string name="study_overlay_line_buttons_title">Nút Câu trước và Câu tiếp theo trên khung phụ đề</string>
+    <string name="study_overlay_line_buttons_description">⏮ trước câu để phát câu trước; ⏭ sau câu để phát câu tiếp theo.</string>
+    <string name="study_overlay_previous_line">Phát câu trước</string>
     <string name="study_overlay_next_line">Phát câu tiếp theo</string>
     <string name="study_play_mode_dictation">Nghe chép</string>
     <string name="study_play_mode_dictation_description">Ẩn từng dòng cho đến khi bạn gõ lại những gì nghe được. Video dừng sau mỗi dòng; nhấn Kiểm tra để xem chỗ bạn nghe sót. Phụ đề do người làm cho kết quả tốt nhất: phụ đề tự động có thể có lỗi.</string>
@@ -169,6 +171,11 @@
     <string name="dictation_type_what_you_heard">Gõ những gì bạn nghe được</string>
     <string name="dictation_replay">Nghe lại</string>
     <string name="dictation_show">Hiện</string>
+    <string name="dictation_hint">Gợi ý</string>
+    <string name="study_play_mode_shadowing">Nói đuổi (shadowing)</string>
+    <string name="study_play_mode_shadowing_description">Sau mỗi dòng, video chờ trong lúc bạn nói lại câu đó, rồi phát tiếp.</string>
+    <string name="shadowing_your_turn">Đến lượt bạn: nói lại câu</string>
+    <string name="shadowing_done">Xong</string>
     <string name="dictation_check">Kiểm tra</string>
     <string name="dictation_next">Tiếp</string>
     <string name="dictation_perfect">Hoàn hảo!</string>
@@ -200,4 +207,12 @@
     <string name="study_card_front_meaning_description">Mặt trước hiện nghĩa của từ và bản dịch của câu bằng ngôn ngữ của bạn: hãy nói từ đó, rồi lật thẻ để xem nó trong câu.</string>
     <string name="study_card_front_fill_gap">Điền vào chỗ trống</string>
     <string name="study_card_front_fill_gap_description">Mặt trước hiện câu với từ bị ẩn; mặt sau hiện từ ở đúng chỗ của nó, kèm nghĩa.</string>
+    <string name="study_ignore_word_toggle">Bỏ qua từ này</string>
+    <string name="study_mark_learning_words_title">Đánh dấu từ đã lưu trong phụ đề</string>
+    <string name="study_mark_learning_words_description">Tô nền màu ấm cho những từ đã lưu trong Luyện tập trên phụ đề.</string>
+    <string name="study_mark_looked_up_words_title">Đánh dấu từ đã tra</string>
+    <string name="study_mark_looked_up_words_description">Từ bạn tra trong thanh chạm được tô vàng trong phụ đề, và thanh hiện số lần bạn đã tra mỗi từ.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="other">Đã tra %1$d lần</item>
+    </plurals>
 </resources>

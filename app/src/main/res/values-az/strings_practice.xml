@@ -6,15 +6,13 @@
     <string name="practice_load_failed">Saxlanmış sözlər yüklənmədi. Yaddaşı yoxlayın və yenidən cəhd etmək üçün bu ekranı yenidən açın.</string>
     <string name="practice_update_failed">Saxlanmış sözləri yeniləmək mümkün olmadı. Yaddaşı yoxlayın və yenidən cəhd edin.</string>
     <string name="practice_example_video_title">Nümunə video · internet lazımdır</string>
-    <string name="practice_example_video_unavailable_hint">Video əlçatan deyilsə, məşqə davam etmək üçün geri qayıdın.</string>
     <string name="practice_return_to_practice">Məşqə qayıt</string>
-    <string name="practice_session_complete">Sessiya bitdi</string>
-    <string name="practice_session_complete_body">Təkrarlarınız saxlanıldı. Təkrar vaxtı çatan sözlər olanda yenidən gəlin.</string>
     <string name="practice_back_to_saved_words">Saxlanmış sözlərə qayıt</string>
     <string name="practice_word_summary">%1$s · %2$s</string>
     <string name="practice_due_words_button">Vaxtı çatan sözləri məşq et</string>
     <string name="practice_search_label">Söz və ya məna axtar</string>
-    <string name="practice_empty_hint">Kolleksiyanıza başlamaq üçün altyazıdakı sözlərə toxunun, Tərcümə et seçin, sonra Lüğətə saxla seçin.</string>
+    <string name="practice_empty_title">Hələ söz saxlanmayıb</string>
+    <string name="practice_empty_hint">Altyazıdakı sözə toxunun, “%1$s” seçin, sonra “%2$s” düyməsinə toxunun.</string>
     <string name="practice_next_review">Növbəti təkrar: %1$s</string>
     <string name="practice_pronounce">Tələffüz et</string>
     <string name="practice_open_google_translate">Google Tərcümədə aç</string>
@@ -45,7 +43,6 @@
     <string name="practice_rating_hard">Çətin</string>
     <string name="practice_rating_good">Yaxşı</string>
     <string name="practice_rating_easy">Asan</string>
-    <string name="practice_rating_with_interval">%1$s · %2$s</string>
     <string name="practice_interval_ten_minutes">10 dəq</string>
     <string name="practice_delete_word">Sözü sil</string>
     <string name="practice_delete_word_title">%1$s silinsin?</string>
@@ -193,4 +190,9 @@
     <string name="word_card_settings">Söz kartı ayarları</string>
     <string name="practice_from_video">Mənbə: %1$s</string>
     <string name="practice_example_plays_original">Nümunə tərcümə olunmuş sözü yox, orijinal cümləni oynadır.</string>
+    <plurals name="practice_session_reviewed">
+        <item quantity="one">%1$d söz təkrarlandı</item>
+        <item quantity="other">%1$d söz təkrarlandı</item>
+    </plurals>
+    <string name="practice_session_remembered">Yadda qaldı</string>
 </resources>

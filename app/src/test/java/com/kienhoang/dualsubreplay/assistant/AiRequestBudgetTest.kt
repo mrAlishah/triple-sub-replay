@@ -2,6 +2,8 @@ package com.kienhoang.dualsubreplay.assistant
 
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_PART_MS
 import com.kienhoang.dualsubreplay.data.AiSubtitleStore
+import com.kienhoang.dualsubreplay.data.RawCaptionCue
+import com.kienhoang.dualsubreplay.data.punctuateTrack
 import com.kienhoang.dualsubreplay.translation.AiSubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.AiTranslationModel
 import com.kienhoang.dualsubreplay.ui.AiSubtitleRunner
@@ -9,6 +11,7 @@ import com.kienhoang.dualsubreplay.ui.AiWindowTranslation
 import com.kienhoang.dualsubreplay.ui.LineMeanings
 import com.kienhoang.dualsubreplay.ui.MeaningContext
 import com.kienhoang.dualsubreplay.ui.THIRD_LINE_RETRY_MS
+import com.kienhoang.dualsubreplay.ui.liveAudioRetryWaitMs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -77,6 +80,20 @@ private fun translationAnswer(user: String): String {
     return JSONObject().put("sentences", answers).toString()
 }
 
+/** Every sentence answered with a copy of its own rows, as a model that does not translate does. */
+private fun copyAnswer(user: String): String {
+    val sentences = JSONObject(user).getJSONArray("sentences")
+    val answers = JSONArray()
+    for (index in 0 until sentences.length()) {
+        val sentence = sentences.getJSONObject(index)
+        answers.put(JSONObject().put("id", sentence.getInt("id")).put("rows", sentence.getJSONArray("rows")))
+    }
+    return JSONObject().put("sentences", answers).toString()
+}
+
+/** A model that answers in plain text, never the JSON asked for (owner report 2026-12-11). */
+private val plainTextAnswer: (String) -> String = { "Sure, here are the translations." }
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class AiRequestBudgetTest {
     /** Refusals are remembered for the app run; each test starts from a service that refused nothing. */
@@ -95,24 +112,26 @@ class AiRequestBudgetTest {
     private class FakeChatService(
         private val clock: () -> Long,
         private val fails: (request: Int, key: String) -> AiErrorKind?,
+        private val answer: (user: String) -> String = ::translationAnswer,
     ) : AiChatTransport {
         val sent: MutableList<Sent> = Collections.synchronizedList(mutableListOf())
 
         override suspend fun complete(request: AiChatRequest): AiReply {
             sent += Sent(clock(), request.apiKey, request.model)
             fails(sent.size, request.apiKey)?.let { throw AiChatException(it) }
-            return AiReply(translationAnswer(request.messages.last().content))
+            return AiReply(answer(request.messages.last().content))
         }
     }
 
     private fun TestScope.translation(
         keyCount: Int,
+        answer: (user: String) -> String = ::translationAnswer,
         fails: (request: Int, key: String) -> AiErrorKind? = { _, _ -> null },
     ): Triple<AiSubtitleTranslator, AiTranslationModel, FakeChatService> {
         val clock = { testScheduler.currentTime }
         val store = AiKeyStore(MapStorage(), FakeCipher())
         keys.take(keyCount).forEach { store.add(AiProvider.GEMINI, it) }
-        val service = FakeChatService(clock, fails)
+        val service = FakeChatService(clock, fails, answer)
         val model = aiTranslationModel(gemini, null, store, service, AiKeyPacer(now = clock))!!
         return Triple(AiSubtitleTranslator(null, now = clock), model, service)
     }
@@ -125,14 +144,16 @@ class AiRequestBudgetTest {
         minutes: Int,
         translator: AiSubtitleTranslator,
         model: AiTranslationModel,
+        source: String = "en",
+        sentence: (Int) -> String = { "Sentence $it is spoken here." },
     ) {
         var next = 0
         val end = currentTime + minutes * MINUTE_MS
         while (currentTime < end) {
-            val texts = List(20) { "Sentence ${next + it} is spoken here." }
+            val texts = List(20) { sentence(next + it) }
             next += texts.size
             try {
-                translator.translateAll(model, "en", "vi", texts)
+                translator.translateAll(model, source, "vi", texts)
             } catch (_: IOException) {
                 // Google translates while the AI fails; the player carries on.
             }
@@ -167,7 +188,7 @@ class AiRequestBudgetTest {
             val clock = { testScheduler.currentTime }
             val store = AiKeyStore(MapStorage(), FakeCipher())
             store.add(AiProvider.GEMINI, keys[0])
-            val service = FakeChatService(clock) { _, _ -> null }
+            val service = FakeChatService(clock, fails = { _, _ -> null })
             val pacer = AiKeyPacer(now = clock)
             val background = aiTranslationModel(gemini, null, store, service, pacer)!!
             val urgent = aiTranslationModel(gemini, null, store, service, pacer, urgent = true)!!
@@ -199,6 +220,23 @@ class AiRequestBudgetTest {
             assertEquals(keys.toSet(), service.sent.map(Sent::key).toSet())
         }
 
+    /**
+     * AI live captions try a busy Gemini again on their own (owner ask 2026-12-12): one live session per
+     * try, after 2, 5, 10, 20, 30 s and then every 30 s, then they stop and say why.
+     */
+    @Test
+    fun aiLiveCaptionsRetryingABusyGeminiStayWithinTheBudget() {
+        val sent = mutableListOf(Sent(0L, keys[0], "gemini-transcribe-live-1"))
+        var at = 0L
+        var attempt = 0
+        while (true) {
+            at += liveAudioRetryWaitMs(attempt++) ?: break
+            sent += Sent(at, keys[0], "gemini-transcribe-live-1")
+        }
+        assertWithinBudget(sent)
+        assertTrue("Retries stop after about 5 minutes, not ${at / 1_000} s", at in 240_000L..360_000L)
+    }
+
     @Test
     fun aBusyServiceIsNotAskedAgainAndAgain() =
         runTest {
@@ -222,6 +260,27 @@ class AiRequestBudgetTest {
         runTest {
             val (translator, model, service) = translation(keyCount = 1) { request, _ -> AiErrorKind.BAD_REQUEST.takeIf { request <= 2 } }
             skipAheadFor(minutes = 5, translator, model)
+            assertWithinBudget(service.sent)
+        }
+
+    /**
+     * A model that answers in the source language (owner report 2026-12-11) gets at most one more
+     * request per request: the app then leaves those lines to Google, within the key's budget.
+     */
+    @Test
+    fun aModelThatAnswersInTheSourceLanguageIsAskedAgainOnlyOnce() =
+        runTest {
+            val (translator, model, service) = translation(keyCount = 1, answer = ::copyAnswer)
+            skipAheadFor(minutes = 10, translator, model, source = "ja") { "これは${it}番目の文です。" }
+            assertWithinBudget(service.sent)
+        }
+
+    /** A reply that is not JSON is asked once more with a stricter prompt, never more. */
+    @Test
+    fun aModelThatAnswersInPlainTextIsAskedAgainOnlyOnce() =
+        runTest {
+            val (translator, model, service) = translation(keyCount = 1, answer = plainTextAnswer)
+            skipAheadFor(minutes = 10, translator, model)
             assertWithinBudget(service.sent)
         }
 
@@ -442,4 +501,40 @@ class AiRequestBudgetTest {
                 """"{\"language\":\"es\",\"lines\":[{\"start\":\"00:01.000\",\"end\":\"00:02.000\",\"text\":\"Hola\"}]}"}]},""" +
                 """"finishReason":"STOP"}]}"""
     }
+
+    /**
+     * Fix sentence breaks with AI (issue #355) punctuates an hour of auto captions (12,600 words,
+     * 50 parts) as background requests: the key stays within its budget, and every part is answered.
+     */
+    @Test
+    fun fixingSentenceBreaksForAnHourStaysWithinTheBudget() =
+        runTest {
+            val clock = { testScheduler.currentTime }
+            val store = AiKeyStore(MapStorage(), FakeCipher())
+            store.add(AiProvider.GEMINI, keys[0])
+            val sent = Collections.synchronizedList(mutableListOf<Sent>())
+            // The service echoes every row back with a full stop: the words stay the same.
+            val echo =
+                object : AiChatTransport {
+                    override suspend fun complete(request: AiChatRequest): AiReply {
+                        sent += Sent(clock(), request.apiKey, request.model)
+                        val rows =
+                            JSONObject(
+                                request.messages.last().content,
+                            ).getJSONArray("sentences").getJSONObject(0).getJSONArray("rows")
+                        val answer = JSONArray(List(rows.length()) { rows.getString(it) + "." })
+                        return AiReply(
+                            JSONObject().put("sentences", JSONArray().put(JSONObject().put("id", 1).put("rows", answer))).toString(),
+                        )
+                    }
+                }
+            val model = aiTranslationModel(gemini, null, store, echo, AiKeyPacer(now = clock))!!
+            val cues = List(1_800) { RawCaptionCue(it * 2_000L, it * 2_000L + 2_500, "and then we went to the river") }
+            val rows = MutableList<String?>(cues.size) { null }
+            val answered = punctuateTrack(cues, rows, "English", ask = { system, user -> model.ask(system, user) })
+            assertWithinBudget(sent)
+            assertEquals(50, answered)
+            assertEquals(50, sent.size)
+            assertTrue(rows.all { it == "and then we went to the river." })
+        }
 }

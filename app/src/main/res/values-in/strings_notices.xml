@@ -10,6 +10,9 @@
     <string name="report_problem_copy">Salin</string>
     <string name="report_problem_copied">Disalin</string>
     <string name="report_problem_also_copied">Juga sudah disalin. Jika GitHub menampilkan formulir kosong, pilih Bug report dan tempel di Screenshots or logs.</string>
+    <string name="crash_notice_closed">TripleSub Replay tertutup tiba-tiba terakhir kali.</string>
+    <string name="crash_notice_froze">TripleSub Replay berhenti merespons terakhir kali.</string>
+    <string name="crash_notice_send">Kirim laporan</string>
     <string name="star_prompt_title">Wah, hebat sekali!</string>
     <string name="star_prompt_since">Belajar bersama kami sejak %1$s</string>
     <string name="star_prompt_time_label">belajar dengan DualSub Replay</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">Pencapaian</string>
     <string name="progress_milestone_reached">%1$s tercapai</string>
     <string name="progress_milestone_next">Berikutnya: %1$s</string>
+    <string name="ocean_offer_text">Ada tema baru: Biru samudra</string>
+    <string name="ocean_offer_try">Coba</string>
 </resources>

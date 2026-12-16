@@ -114,7 +114,12 @@ class SettingsSearchUiTest {
         assertTrue(composeRule.onAllNodesWithTag("often_changed_SKIP_ADS").fetchSemanticsNodes().isEmpty())
         saveUiEvidence("settings-often-changed")
 
+        // The jump waits for the sub-page to slide in; the paused clock lets the test wait for it too.
+        composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithTag("often_changed_LOOP_BUTTON").performClick()
+        composeRule.mainClock.advanceTimeBy(1_500)
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
         composeRule.onNodeWithTag("loop_button_switch").assertIsDisplayed()
     }
 
@@ -127,7 +132,8 @@ class SettingsSearchUiTest {
             assertTrue(preferences.getBoolean(LOOP_BUTTON_PREFERENCE, false))
             assertEquals(listOf("LOOP_BUTTON"), decodeSettingHistory(usage.getString("changes", null)).map { it.setting })
         }
-        // One change is not enough yet: the search field says what will show there.
+        // One change is not enough yet: back on Settings home, the search field says what will show there.
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("settings_search").performScrollTo().performClick()
         composeRule.onNodeWithTag("often_changed_empty").assertIsDisplayed()
         assertTrue(composeRule.onAllNodes(hasTestTag("often_changed_settings")).fetchSemanticsNodes().isEmpty())

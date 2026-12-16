@@ -28,6 +28,8 @@ Learn a language with YouTube on a computer: a Chrome extension that brings Trip
   (165 patterns, A1–B2), the Android app's own.
 - **Word card:** click a word for its translation and dictionary meaning. **Save** it, or **Send to Anki**.
 - **Saved words and Practice page:** review saved words with the Android app's spaced-repetition intervals.
+- **Made for listening practice:** keys to replay sentences (A previous, S again, D next), translations blurred
+  until you point at them, subtitles you can drag up, and quick settings inside the transcript panel.
 
 No account, no server, no key.
 
@@ -46,5 +48,5 @@ Gemini key or another service.
 
 ## For contributors
 
-Read the [Browser extension section of AGENTS.md](../AGENTS.md#browser-extension) and the
+Read [AGENTS.md](../AGENTS.md) and the
 [technical context](../docs/project/browser-extension.md).

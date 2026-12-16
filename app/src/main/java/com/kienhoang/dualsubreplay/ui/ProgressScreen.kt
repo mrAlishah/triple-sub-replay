@@ -9,19 +9,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,8 +41,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.DAILY_GOAL_CHOICES
@@ -51,6 +49,7 @@ import com.kienhoang.dualsubreplay.data.ImmersionDay
 import com.kienhoang.dualsubreplay.data.ImmersionDurationStyle
 import com.kienhoang.dualsubreplay.data.ImmersionPeriod
 import com.kienhoang.dualsubreplay.data.ImmersionRepository
+import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.currentStreak
 import com.kienhoang.dualsubreplay.data.goalProgress
@@ -59,6 +58,8 @@ import com.kienhoang.dualsubreplay.data.immersionTotals
 import com.kienhoang.dualsubreplay.data.languageBreakdown
 import com.kienhoang.dualsubreplay.data.periodBars
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
+import com.kienhoang.dualsubreplay.ui.theme.FilterChip
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.CancellationException
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -74,6 +75,18 @@ internal fun ProgressScreen(
 ) {
     val days by repository.days.collectAsStateWithLifecycle()
     var loadFailed by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var knownWords by remember { mutableStateOf(emptyList<Pair<String, Int>>()) }
+    LaunchedEffect(Unit) {
+        knownWords =
+            try {
+                knownWordCounts(KnownWordsRepository.get(context).allKnown())
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                emptyList()
+            }
+    }
     LaunchedEffect(Unit) {
         try {
             repository.refresh()
@@ -83,24 +96,39 @@ internal fun ProgressScreen(
             loadFailed = true
         }
     }
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.9f), shape = MaterialTheme.shapes.large) {
-            ProgressContent(
-                days = days,
-                savedWordsByLanguage = remember(savedWords) { savedWordsByLanguage(savedWords) },
-                goalMinutes = goalMinutes,
-                today = LocalDate.now(),
-                firstDayOfWeek = WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek,
-                error = if (loadFailed) stringResource(R.string.onboarding_progress_load_error) else null,
-                onGoalChange = onGoalChange,
-                onDismiss = onDismiss,
-            )
+    FullScreenPage(onDismiss = onDismiss) { close ->
+        Surface(
+            Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onBackground,
+        ) {
+            Box(Modifier.safeDrawingPadding()) {
+                ProgressContent(
+                    days = days,
+                    savedWordsByLanguage = remember(savedWords) { savedWordsByLanguage(savedWords) },
+                    knownWords = knownWords,
+                    goalMinutes = goalMinutes,
+                    today = LocalDate.now(),
+                    firstDayOfWeek = WeekFields.of(LocalConfiguration.current.locales[0]).firstDayOfWeek,
+                    error = if (loadFailed) stringResource(R.string.onboarding_progress_load_error) else null,
+                    onGoalChange = onGoalChange,
+                    onDismiss = close,
+                )
+            }
         }
     }
 }
 
 internal fun savedWordsByLanguage(words: List<SavedWord>): Map<String, Int> =
     words.groupingBy { TranslationLanguages.normalize(it.wordLanguage) }.eachCount()
+
+/** How many words are known in each language, most first (lion737, Discussion #81, 2026-12-08). */
+internal fun knownWordCounts(known: Map<String, Set<String>>): List<Pair<String, Int>> =
+    known
+        .mapValues { it.value.size }
+        .filterValues { it > 0 }
+        .toList()
+        .sortedWith(compareByDescending<Pair<String, Int>> { it.second }.thenBy { it.first })
 
 @Composable
 @Suppress("LongMethod")
@@ -109,6 +137,8 @@ internal fun ProgressContent(
     savedWordsByLanguage: Map<String, Int>,
     goalMinutes: Int,
     today: LocalDate,
+    /** Known words per language, most first; the section shows only when there are some. */
+    knownWords: List<Pair<String, Int>> = emptyList(),
     firstDayOfWeek: DayOfWeek,
     error: String? = null,
     onGoalChange: (Int) -> Unit,
@@ -186,6 +216,16 @@ internal fun ProgressContent(
                 savedWords = savedWordsByLanguage[language.language] ?: 0,
                 modifier = Modifier.testTag("progress_language_${language.language}"),
             )
+        }
+        if (knownWords.isNotEmpty()) {
+            Text(stringResource(R.string.study_known_words_title), style = MaterialTheme.typography.titleMedium)
+            knownWords.forEach { (language, count) ->
+                KnownWordsRow(
+                    name = languageDisplayName(language, interfaceLocale),
+                    count = count,
+                    modifier = Modifier.testTag("progress_known_$language"),
+                )
+            }
         }
         Text(
             stringResource(R.string.onboarding_progress_footnote),
@@ -358,6 +398,22 @@ private fun LanguageTimeRow(
     }
 }
 
+@Composable
+private fun KnownWordsRow(
+    name: String,
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Text(
+            pluralStringResource(R.plurals.study_known_words_count, count, count),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 /** A watched duration as shown to the user: "0 min", "<1 min", "45 min", "1 h 5 min", "12 h" in English. */
 @Composable
 internal fun immersionDurationText(ms: Long): String {
@@ -379,18 +435,15 @@ internal fun dailyGoalLabel(minutes: Int): String =
         stringResource(R.string.onboarding_duration_minutes, minutes)
     }
 
-/** Goal chips; [includeOff] adds "Off" so a goal can be cleared. */
+/** Goal chips, starting with "Off" so a goal can be cleared. */
 @Composable
 internal fun DailyGoalPicker(
     selected: Int,
-    includeOff: Boolean,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    centered: Boolean = false,
 ) {
-    val choices = if (includeOff) listOf(0) + DAILY_GOAL_CHOICES else DAILY_GOAL_CHOICES
-    val arrangement = if (centered) Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally) else Arrangement.spacedBy(8.dp)
-    FlowRow(modifier, horizontalArrangement = arrangement) {
+    val choices = listOf(0) + DAILY_GOAL_CHOICES
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         choices.forEach { minutes ->
             FilterChip(
                 selected = selected == minutes,
@@ -415,7 +468,7 @@ private fun DailyGoalDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.onboarding_goal_dialog_body))
-                DailyGoalPicker(selected = selected, includeOff = true, onSelect = { selected = it })
+                DailyGoalPicker(selected = selected, onSelect = { selected = it })
             }
         },
         confirmButton = {

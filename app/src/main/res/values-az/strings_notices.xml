@@ -10,6 +10,9 @@
     <string name="report_problem_copy">Kopyala</string>
     <string name="report_problem_copied">Kopyalandı</string>
     <string name="report_problem_also_copied">Həmçinin kopyalandı. GitHub boş forma göstərsə, Bug report seçin və mətni Screenshots or logs bölməsinə yapışdırın.</string>
+    <string name="crash_notice_closed">TripleSub Replay son dəfə gözlənilmədən bağlandı.</string>
+    <string name="crash_notice_froze">TripleSub Replay son dəfə cavab vermədi.</string>
+    <string name="crash_notice_send">Hesabat göndər</string>
     <string name="star_prompt_title">Vay, əla iş!</string>
     <string name="star_prompt_since">Bizimlə öyrənməyə başladığınız tarix: %1$s</string>
     <string name="star_prompt_time_label">DualSub Replay ilə öyrənməyə sərf olunub</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">Mərhələlər</string>
     <string name="progress_milestone_reached">%1$s çatıldı</string>
     <string name="progress_milestone_next">Növbəti: %1$s</string>
+    <string name="ocean_offer_text">Yeni mövzu var: Okean</string>
+    <string name="ocean_offer_try">Sına</string>
 </resources>

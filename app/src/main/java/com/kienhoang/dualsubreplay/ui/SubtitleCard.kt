@@ -1,7 +1,6 @@
 package com.kienhoang.dualsubreplay.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,14 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -60,6 +55,7 @@ import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
 import com.kienhoang.dualsubreplay.translation.TranslationOrigin
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
 import com.kienhoang.dualsubreplay.ui.theme.brandColors
 
 @Composable
@@ -100,6 +96,8 @@ internal fun CompactSubtitleCard(
     onHideLine: (() -> Unit)? = null,
     /** TV: OK on the line's text opens its words; the Play button keeps playing and pausing (null: the text is not a button). */
     onOpenWords: (() -> Unit)? = null,
+    /** Live streaming captions: character offset in original text where tentative/growing words start. */
+    tentativeStart: Int? = null,
 ) {
     if (hiddenHint == null && !showOriginal && !showTranslation && thirdText == null) return
     val slotControls = LocalTripleSubtitleControls.current
@@ -112,10 +110,10 @@ internal fun CompactSubtitleCard(
             Modifier
                 .fillMaxWidth()
                 .semantics { stateDescription = rowState }
-                .tvFocusRing(),
-        border = subtitleLineBorder(active, boxed),
-        colors = CardDefaults.cardColors(subtitleLineColor(active, boxed), MaterialTheme.colorScheme.onSurface),
-        shape = RoundedCornerShape(10.dp),
+                .tvFocusRing()
+                .subtitleLineSurface(active, boxed, SUBTITLE_LINE_CORNER),
+        colors = CardDefaults.cardColors(Color.Transparent, MaterialTheme.colorScheme.onSurface),
+        shape = RoundedCornerShape(SUBTITLE_LINE_CORNER),
     ) {
         Row(
             modifier =
@@ -160,6 +158,7 @@ internal fun CompactSubtitleCard(
                                             targetLanguage,
                                             isDownloadingTranslationModel,
                                             onWordClick,
+                                            tentativeStart,
                                         )
                                     }
                                 }
@@ -221,45 +220,6 @@ internal fun CompactSubtitleCard(
         }
     }
 }
-
-/** A line's outline: none on flat lines, the logo's gradient on the playing line in a box. */
-@Composable
-private fun subtitleLineBorder(
-    active: Boolean,
-    boxed: Boolean,
-): BorderStroke? =
-    when {
-        !boxed -> null
-        active -> activeLineBorder()
-        else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    }
-
-/** A line's background: the playing line's is always soft; other lines are filled only in a box. */
-@Composable
-private fun subtitleLineColor(
-    active: Boolean,
-    boxed: Boolean,
-): Color =
-    when {
-        active -> MaterialTheme.colorScheme.surfaceContainerHigh
-        boxed -> MaterialTheme.colorScheme.surfaceContainerLow
-        else -> Color.Transparent
-    }
-
-/**
- * The playing row's outline in the logo's gradient (owner pick 2026-11-21): the accent, with sapphire
- * fading in from the bottom-left corner; a plain accent outline when the person picked another accent.
- */
-@Composable
-private fun activeLineBorder(): BorderStroke =
-    BorderStroke(
-        2.dp,
-        brandColors().brush(reachFraction = ACTIVE_LINE_SAPPHIRE_WIDTH_SHARE, maxReachInHeights = ACTIVE_LINE_SAPPHIRE_MAX_HEIGHTS),
-    )
-
-/** How far along the playing row's outline the sapphire reaches, as a share of the row's width. */
-private const val ACTIVE_LINE_SAPPHIRE_WIDTH_SHARE = 0.45f
-private const val ACTIVE_LINE_SAPPHIRE_MAX_HEIGHTS = 2f
 
 /**
  * A hidden line: dots in place of its words, read out as "Hidden line". With [onReveal] (Listening
@@ -388,6 +348,7 @@ private fun OriginalCardText(
     targetLanguage: String,
     isDownloadingTranslationModel: Boolean,
     onWordClick: (WordTap) -> Unit,
+    tentativeStart: Int? = null,
 ) {
     val shouldHighlightPos =
         wordLearningEnabled && isSentenceEligibleForPos && (wordLearningTarget == "original" || wordLearningTarget == "both")
@@ -401,8 +362,9 @@ private fun OriginalCardText(
             wordLearningEnabled = shouldHighlightPos,
             languageCode = resolvedSourceLanguage,
             markNewWords = true,
+            tentativeStart = tentativeStart,
         )
-    if (wordLearningEnabled && tapToLearnEnabled) {
+    if (tapToLearnEnabled) {
         SelectableSubtitleText(
             text = segment.originalText,
             annotated = annotatedOriginal,
@@ -456,7 +418,7 @@ private fun TranslatedCardText(
         wordLearningEnabled && isSentenceEligibleForPos && (wordLearningTarget == "translation" || wordLearningTarget == "both")
     val translatedText = segment.translatedText
     // Tokens only feed word colors and tap-to-learn, so skip tokenizing when neither is on.
-    val needsOriginalTokens = shouldHighlightTrans || (wordLearningEnabled && tapToLearnEnabled)
+    val needsOriginalTokens = shouldHighlightTrans || tapToLearnEnabled
     val originalTokens: List<AnalyzedToken> =
         remember(segment.originalText, resolvedSourceLanguage, needsOriginalTokens, tokenizerRevision()) {
             if (needsOriginalTokens) {
@@ -480,7 +442,7 @@ private fun TranslatedCardText(
         } else {
             AnnotatedString(translatedText ?: fallbackText)
         }
-    if (wordLearningEnabled && tapToLearnEnabled && translatedText != null) {
+    if (tapToLearnEnabled && translatedText != null) {
         SelectableSubtitleText(
             text = translatedText,
             annotated = annotatedTrans,

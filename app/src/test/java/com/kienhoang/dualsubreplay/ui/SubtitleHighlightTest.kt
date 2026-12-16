@@ -5,6 +5,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import com.kienhoang.dualsubreplay.data.ChineseMorphology
 import com.kienhoang.dualsubreplay.data.EnglishMorphology
 import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
+import com.kienhoang.dualsubreplay.data.MESSAGES_FROM_US_PREFERENCE
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.SubtitleWord
 import org.junit.Assert.assertEquals
@@ -175,6 +176,7 @@ class SubtitleWordHighlightTest {
         val expected =
             setOf(
                 "font_scale",
+                FULLSCREEN_FONT_SCALE_PREFERENCE,
                 PORTRAIT_PANEL_OFFSET_PREFERENCE,
                 "preferred_caption_language",
                 "target_language",
@@ -195,6 +197,8 @@ class SubtitleWordHighlightTest {
                 MOVABLE_OVERLAY_PREFERENCE,
                 COLLAPSED_CC_HORIZONTAL_POSITION_PREFERENCE,
                 COLLAPSED_CC_VERTICAL_POSITION_PREFERENCE,
+                FULLSCREEN_OVERLAY_VERTICAL_POSITION_PREFERENCE,
+                FULLSCREEN_OVERLAY_HORIZONTAL_POSITION_PREFERENCE,
                 SPLIT_LONG_SENTENCES_PREFERENCE,
                 CAPTION_FORMAT_PREFERENCE,
                 TRANSLATION_POSITION_PREFERENCE,
@@ -207,6 +211,7 @@ class SubtitleWordHighlightTest {
                 APP_THEME_ACCENT_PREFERENCE,
                 APP_COLOR_THEME_PREFERENCE,
                 FLAT_SUBTITLE_LINES_PREFERENCE,
+                BRIGHT_PLAYING_LINE_PREFERENCE,
                 WORD_HIGHLIGHT_ENABLED_PREFERENCE,
                 KARAOKE_TIMING_MODE_PREFERENCE,
                 CUSTOM_SUBTITLE_COLORS_ENABLED_PREFERENCE,
@@ -236,12 +241,15 @@ class SubtitleWordHighlightTest {
                 PREPARE_MEANINGS_PREFERENCE,
                 TRANSLATE_AGAIN_PREFERENCE,
                 TAP_BAR_READING_PREFERENCE,
+                LINKED_WORDS_PREFERENCE,
                 *TAP_BAR_BUTTON_PREFERENCES.toTypedArray(),
                 STUDY_PLAY_MODE_PREFERENCE,
                 STUDY_REPEAT_COUNT_PREFERENCE,
                 SKIP_SILENCE_PREFERENCE,
                 KNOWN_WORDS_PREFERENCE,
                 MARK_NEW_WORDS_PREFERENCE,
+                MARK_LEARNING_WORDS_PREFERENCE,
+                MARK_LOOKED_UP_WORDS_PREFERENCE,
                 ANKIDROID_PREFERENCE,
                 SEND_TO_APP_PREFERENCE,
                 ANKICONNECT_DECK_PREFERENCE,
@@ -265,6 +273,7 @@ class SubtitleWordHighlightTest {
                 STUDY_LISTEN_REPLAY_PREFERENCE,
                 STUDY_LISTEN_HIDDEN_PLAYS_PREFERENCE,
                 STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE,
+                STUDY_LISTEN_PAUSE_AFTER_PREFERENCE,
                 SLOW_REPLAY_PREFERENCE,
                 SLOW_REPLAY_SPEED_PREFERENCE,
                 KANJI_DETAILS_PREFERENCE,
@@ -307,6 +316,9 @@ class SubtitleWordHighlightTest {
                 TV_SETTINGS_SEARCH_PREFERENCE,
                 BETA_BILIBILI_PREFERENCE,
                 BETA_BILIBILI_TV_PREFERENCE,
+                BETA_SCREEN_TEXT_PREFERENCE,
+                MESSAGES_FROM_US_PREFERENCE,
+                HOLIDAY_EFFECTS_PREFERENCE,
             )
         // The AI provider choice, and each provider's saved model and effort (see aiTranslationChoiceKeys), and the levels frozen
         // from the chat's Thinking (see aiTranslationEffortFrozenKeys).
@@ -381,5 +393,28 @@ class SubtitleWordHighlightTest {
                 languageCode = "en",
             )
         assertTrue("Active sentence should have POS spans", activeAnnotated.spanStyles.isNotEmpty())
+    }
+
+    @Test
+    fun newAndLearningWordRangesUseDistinctBackgroundColors() {
+        val newColor = newWordTint(Color.Cyan)
+        val learningColor = learningWordTint(Color.Yellow)
+        val annotated =
+            annotatedSubtitleText(
+                text = "I need coffee",
+                words = emptyList(),
+                activeWordIndex = -1,
+                baseColor = Color.White,
+                highlightColor = Color.Cyan,
+                wordLearningEnabled = false,
+                newWordRanges = listOf(7..12),
+                newWordColor = newColor,
+                learningWordRanges = listOf(2..5),
+                learningWordColor = learningColor,
+            )
+        val newSpan = annotated.spanStyles.first { it.start == 7 && it.end == 13 }
+        val learningSpan = annotated.spanStyles.first { it.start == 2 && it.end == 6 }
+        assertEquals(newColor, newSpan.item.background)
+        assertEquals(learningColor, learningSpan.item.background)
     }
 }

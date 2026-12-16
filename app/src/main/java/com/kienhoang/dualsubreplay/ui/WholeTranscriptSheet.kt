@@ -3,6 +3,7 @@ package com.kienhoang.dualsubreplay.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,67 +14,78 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.kienhoang.dualsubreplay.R
+import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
+import com.kienhoang.dualsubreplay.data.WordTap
+import com.kienhoang.dualsubreplay.data.knownWordLanguage
+import com.kienhoang.dualsubreplay.data.learningSourceLanguage
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import com.kienhoang.dualsubreplay.ui.theme.FilterChip
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import java.util.Locale
+import kotlinx.coroutines.launch
 
 /** What the player needs to open the Whole transcript sheet; null in previews and tests without a video. */
 internal class WholeTranscriptAccess(
@@ -100,33 +112,12 @@ internal const val WHOLE_TRANSCRIPT_PREFERENCE = "whole_transcript"
 internal fun rememberWholeTranscriptEnabled(): State<Boolean> =
     rememberStoredSetting(WHOLE_TRANSCRIPT_PREFERENCE) { it.getBoolean(WHOLE_TRANSCRIPT_PREFERENCE, false) }
 
-/** The search box above the lines; ▲ / ▼ leave it on a TV remote. */
-@Composable
-private fun TranscriptSearchField(
-    query: String,
-    onChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = query,
-        onValueChange = onChange,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .tvArrowsLeave()
-                .testTag("whole_transcript_search"),
-        singleLine = true,
-        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-        placeholder = { Text(stringResource(R.string.whole_transcript_search)) },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-    )
-}
-
 /** The sheet for the playing video; closes itself when the video changes and its transcript goes. */
 @Composable
 internal fun PlayerWholeTranscript(
     state: DualSubUiState,
     onJump: (SubtitleSegment) -> Unit,
+    onSelectWord: ((WordTap) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val access = LocalWholeTranscript.current
@@ -137,9 +128,41 @@ internal fun PlayerWholeTranscript(
     }
     val practice = LocalLinePractice.current
     val videoId = state.activeVideoId
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val studySettings by rememberStudySettings()
+    val sourceLang = learningSourceLanguage(state.resolvedSourceLanguage, state.sourcePreference)
+    val knownLang = knownWordLanguage(sourceLang)
+    val knownRepo = remember(context) { KnownWordsRepository.get(context) }
+    val knownWords =
+        if (studySettings.knownWords && knownLang != null) {
+            knownRepo.words(knownLang).collectAsState().value
+        } else {
+            emptySet()
+        }
+    val ignoredWords =
+        if (studySettings.knownWords && knownLang != null) {
+            knownRepo.ignored(knownLang).collectAsState().value
+        } else {
+            emptySet()
+        }
+    val keyWords =
+        onSelectWord?.let { select ->
+            KeyWordsAccess(
+                languageCode = sourceLang,
+                knownWords = knownWords + ignoredWords,
+                onSelectWord = select,
+                onMarkKnown =
+                    if (studySettings.knownWords && knownLang != null) {
+                        { key -> scope.launch { knownRepo.setKnown(knownLang, listOf(key), known = true) } }
+                    } else {
+                        null
+                    },
+            )
+        }
     WholeTranscriptSheet(
         transcript = transcript,
-        currentStartMs = state.segments.getOrNull(state.currentIndex)?.startMs,
+        currentStartMs = state.segments.getOrNull(currentPlaybackIndex(state))?.startMs,
         exporter = access.exporter,
         title = remember(transcript) { access.title() },
         onJump = onJump,
@@ -158,6 +181,7 @@ internal fun PlayerWholeTranscript(
             } else {
                 null
             },
+        keyWords = keyWords,
     )
 }
 
@@ -178,8 +202,8 @@ private const val SEARCH_AFTER_TYPING_MS = 300L
 /**
  * The Whole transcript sheet, opened from the subtitle gear popup (25kiuo, Discussion #81,
  * 2026-11-17): every line of the video from start to end, a search box, a tap on a line to jump
- * there, and Export. Rows come from [transcript] a page at a time; translations show under a
- * sentence's first row once the list rests on it.
+ * there, Export, and an offline Key words tab. Rows come from [transcript] a page at a time;
+ * translations show under a sentence's first row once the list rests on it.
  */
 @Composable
 internal fun WholeTranscriptSheet(
@@ -190,15 +214,20 @@ internal fun WholeTranscriptSheet(
     onJump: (SubtitleSegment) -> Unit,
     onDismiss: () -> Unit,
     picks: TranscriptPicks? = null,
+    keyWords: KeyWordsAccess? = null,
 ) {
     var query by remember { mutableStateOf("") }
     var picking by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    val matches by produceState<List<Int>?>(null, transcript, query) {
-        value = null
-        if (query.isBlank()) return@produceState
-        delay(SEARCH_AFTER_TYPING_MS)
-        value = transcript.search(query)
+    var showKeyWords by remember { mutableStateOf(false) }
+    // Never give the restored reading list a frame of the shorter, previous result set.
+    val needle = query.trim()
+    val matches by key(transcript, needle) {
+        produceState<List<Int>?>(null) {
+            if (needle.isEmpty()) return@produceState
+            delay(SEARCH_AFTER_TYPING_MS)
+            value = transcript.search(needle)
+        }
     }
     val listState = rememberLazyListState()
     LaunchedEffect(transcript) {
@@ -216,9 +245,9 @@ internal fun WholeTranscriptSheet(
             pending = null
             if (uri != null && picked != null) exporter.start(transcript, uri, picked, title)
         }
-    TranslateRowsOnScreen(transcript, listState, translations, enabled = query.isBlank())
+    TranslateRowsOnScreen(transcript, listState, translations, enabled = !showKeyWords && query.isBlank())
 
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    FullScreenPage(onDismiss = onDismiss) { close ->
         Surface(
             modifier = Modifier.fillMaxSize().testTag("whole_transcript"),
             color = MaterialTheme.colorScheme.background,
@@ -226,46 +255,43 @@ internal fun WholeTranscriptSheet(
         ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 SheetHeader(
-                    picking = picking.takeIf { picks != null },
+                    picking = picking.takeIf { picks != null && !showKeyWords },
                     onPick = { picking = !picking },
                     onExport = { exporting = true },
-                    onDismiss = onDismiss,
+                    onDismiss = close,
                 )
-                TranscriptSearchField(query) { query = it }
-                ExportProgress(exporter)
-                val found = matches
-                when {
-                    query.isNotBlank() && found == null -> Unit
-                    query.isNotBlank() && found.isNullOrEmpty() ->
-                        Text(
-                            stringResource(R.string.whole_transcript_no_match),
-                            modifier = Modifier.padding(16.dp).testTag("whole_transcript_no_match"),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    else ->
-                        LazyColumn(
-                            state = if (query.isBlank()) listState else rememberLazyListState(),
-                            modifier = Modifier.weight(1f).testTag("whole_transcript_list"),
-                            contentPadding = PaddingValues(vertical = 8.dp),
-                        ) {
-                            val jump: (SubtitleSegment) -> Unit = { row ->
-                                onJump(row)
-                                onDismiss()
-                            }
-                            val pick = picks?.takeIf { picking }
-                            val tap: (SubtitleSegment) -> Unit = pick?.onToggle ?: jump
-                            if (found == null) {
-                                items(transcript.size, key = { it }) { index ->
-                                    TranscriptRow(transcript, index, translations[index], currentStartMs, tap, pick?.picked)
-                                }
-                            } else {
-                                items(found, key = { it }) { index ->
-                                    TranscriptRow(transcript, index, translations[index], currentStartMs, tap, pick?.picked)
-                                }
-                            }
-                        }
+                if (keyWords != null) {
+                    WholeTranscriptTabs(showKeyWords = showKeyWords, onSelect = { showKeyWords = it })
                 }
-                if (picking && picks != null && picks.picked.isNotEmpty()) PracticeBar(picks)
+                if (showKeyWords && keyWords != null) {
+                    VideoKeyWordsTab(
+                        transcript = transcript,
+                        access = keyWords,
+                        onJump = { row ->
+                            onJump(row)
+                            close()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    TranscriptTabBody(
+                        transcript = transcript,
+                        query = query,
+                        onQueryChange = { query = it },
+                        matches = matches,
+                        listState = listState,
+                        translations = translations,
+                        currentStartMs = currentStartMs,
+                        exporter = exporter,
+                        picking = picking,
+                        picks = picks,
+                        onJump = { row ->
+                            onJump(row)
+                            close()
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
         }
     }
@@ -281,6 +307,80 @@ internal fun WholeTranscriptSheet(
             pending = options
             saveScreen.launch(exportFileName(title, options.format))
         }
+    }
+}
+
+@Composable
+private fun TranscriptTabBody(
+    transcript: WholeTranscript,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    matches: List<Int>?,
+    listState: LazyListState,
+    translations: Map<Int, String>,
+    currentStartMs: Long?,
+    exporter: TranscriptExporter,
+    picking: Boolean,
+    picks: TranscriptPicks?,
+    onJump: (SubtitleSegment) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val focus = LocalFocusManager.current
+    Column(modifier = modifier) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            // ▲ / ▼ leave the field on a TV remote.
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).tvArrowsLeave().testTag("whole_transcript_search"),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+            placeholder = { Text(stringResource(R.string.whole_transcript_search)) },
+            shape = RoundedCornerShape(28.dp),
+            trailingIcon = {
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            onQueryChange("")
+                            focus.clearFocus()
+                        },
+                        modifier = Modifier.testTag("whole_transcript_search_clear"),
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_search_clear))
+                    }
+                }
+            },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        )
+        ExportProgress(exporter)
+        when {
+            query.isNotBlank() && matches == null -> Unit
+            query.isNotBlank() && matches.isNullOrEmpty() ->
+                Text(
+                    stringResource(R.string.whole_transcript_no_match),
+                    modifier = Modifier.padding(16.dp).testTag("whole_transcript_no_match"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            else ->
+                LazyColumn(
+                    state = if (query.isBlank()) listState else rememberLazyListState(),
+                    modifier = Modifier.weight(1f).testTag("whole_transcript_list"),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                ) {
+                    val pick = picks?.takeIf { picking }
+                    val tap: (SubtitleSegment) -> Unit = pick?.onToggle ?: onJump
+                    if (matches == null) {
+                        items(transcript.size, key = { it }) { index ->
+                            TranscriptRow(transcript, index, translations[index], currentStartMs, tap, pick?.picked)
+                        }
+                    } else {
+                        items(matches, key = { it }) { index ->
+                            TranscriptRow(transcript, index, translations[index], currentStartMs, tap, pick?.picked, query.trim())
+                        }
+                    }
+                }
+        }
+        if (picking && picks != null && picks.picked.isNotEmpty()) PracticeBar(picks)
     }
 }
 
@@ -332,21 +432,33 @@ private fun TranscriptRow(
     currentStartMs: Long?,
     onClick: (SubtitleSegment) -> Unit,
     picked: Set<Long>? = null,
+    needle: String = "",
 ) {
     val row by produceState<SubtitleSegment?>(null, transcript, index) { value = transcript.row(index) }
     val segment = row
+    val playing = segment != null && currentStartMs == segment.startMs
+    val colors = MaterialTheme.colorScheme
+    val checked = segment != null && picked != null && segment.id in picked
+    val action =
+        if (picked == null) {
+            Modifier.clickable(enabled = segment != null, role = Role.Button) { segment?.let(onClick) }
+        } else {
+            Modifier.toggleable(value = checked, enabled = segment != null, role = Role.Checkbox) { segment?.let(onClick) }
+        }
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .clickable(enabled = segment != null, role = Role.Button) { segment?.let(onClick) }
+                .heightIn(min = 48.dp)
+                .then(if (playing) Modifier.background(colors.surfaceContainerHigh) else Modifier)
+                .then(action)
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .testTag("whole_transcript_row_$index"),
     ) {
         if (picked != null) {
             // The row's tap picks it; the box only shows it.
             Checkbox(
-                checked = segment != null && segment.id in picked,
+                checked = checked,
                 onCheckedChange = null,
                 modifier = Modifier.padding(end = 12.dp).testTag("whole_transcript_pick_$index"),
             )
@@ -355,13 +467,24 @@ private fun TranscriptRow(
             segment?.let { clockTime(it.startMs) }.orEmpty(),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.width(56.dp).padding(top = 2.dp),
+            modifier = Modifier.widthIn(min = 56.dp).padding(top = 2.dp, end = 8.dp),
         )
         Column(Modifier.weight(1f)) {
-            val playing = segment != null && currentStartMs == segment.startMs
+            val text = segment?.originalText ?: "…"
             Text(
-                segment?.originalText ?: "…",
-                style = MaterialTheme.typography.bodyLarge,
+                remember(text, needle, colors) {
+                    buildAnnotatedString {
+                        append(text)
+                        if (needle.isEmpty()) return@buildAnnotatedString
+                        val hit = SpanStyle(background = colors.primary.copy(alpha = 0.30f), fontWeight = FontWeight.Bold)
+                        var start = text.indexOf(needle, ignoreCase = true)
+                        while (start >= 0) {
+                            addStyle(hit, start, start + needle.length)
+                            start = text.indexOf(needle, start + needle.length, ignoreCase = true)
+                        }
+                    }
+                },
+                style = MaterialTheme.typography.bodyLarge.inLineDirection(),
                 fontWeight = if (playing) FontWeight.Bold else null,
             )
             val shown = translation ?: segment?.takeIf(::startsSentence)?.let(transcript::knownTranslation)
@@ -386,7 +509,7 @@ private fun SheetHeader(
     onDismiss: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().height(56.dp).padding(start = 16.dp, end = 4.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

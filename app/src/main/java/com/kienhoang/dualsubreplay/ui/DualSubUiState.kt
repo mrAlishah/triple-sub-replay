@@ -1,5 +1,10 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_TRACK_ID
 import com.kienhoang.dualsubreplay.data.CaptionLanguage
 import com.kienhoang.dualsubreplay.data.LearningWordSelection
@@ -9,15 +14,89 @@ import com.kienhoang.dualsubreplay.translation.GOOGLE_RECHECK_INTERVAL_MS
 import com.kienhoang.dualsubreplay.translation.GoogleWait
 import com.kienhoang.dualsubreplay.translation.TranslationEngine
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.StateFlow
 import com.kienhoang.dualsubreplay.data.activeWordIndex as timedActiveWordIndex
+
+/**
+ * Fast-changing playback fields split out of [DualSubUiState] so spoken-word ticks and segment
+ * advances only recompose subtitle renderers instead of the root screen tree.
+ */
+@Immutable
+data class PlaybackCursor(
+    val currentIndex: Int = -1,
+    val activeWordIndex: Int = -1,
+    val liveOriginal: String? = null,
+    val liveTranslated: String? = null,
+    /** Character offset in [liveOriginal] where growing tentative words begin, or null when finalized. */
+    val liveTentativeStart: Int? = null,
+)
+
+internal val LocalPlaybackCursor = staticCompositionLocalOf<StateFlow<PlaybackCursor>?> { null }
+
+internal fun DualSubUiState.playbackCursor(): PlaybackCursor =
+    PlaybackCursor(currentIndex, activeWordIndex, liveOriginal, liveTranslated, liveTentativeStart)
+
+internal fun DualSubUiState.withCursor(cursor: PlaybackCursor): DualSubUiState =
+    copy(
+        currentIndex = cursor.currentIndex,
+        activeWordIndex = cursor.activeWordIndex,
+        liveOriginal = cursor.liveOriginal,
+        liveTranslated = cursor.liveTranslated,
+        liveTentativeStart = cursor.liveTentativeStart,
+    )
+
+/**
+ * Lightweight [StateFlow] view over [this] mapped through [transform] that emits only distinct
+ * values. Collecting it with `collectAsStateWithLifecycle()` seeds frame 1 from the live value
+ * without calling `StateFlow.value` inside composition.
+ */
+internal fun <T, R> StateFlow<T>.mapState(transform: (T) -> R): StateFlow<R> = MappedStateFlow(this, transform)
+
+private class MappedStateFlow<T, R>(
+    private val source: StateFlow<T>,
+    private val transform: (T) -> R,
+) : StateFlow<R> {
+    override val value: R get() = transform(source.value)
+    override val replayCache: List<R> get() = listOf(value)
+
+    override suspend fun collect(collector: FlowCollector<R>): Nothing {
+        var hasLast = false
+        var last: Any? = null
+        source.collect { upstream ->
+            val mapped = transform(upstream)
+            if (!hasLast || mapped != last) {
+                hasLast = true
+                last = mapped
+                collector.emit(mapped)
+            }
+        }
+    }
+}
+
+/** Reads the live [PlaybackCursor] when attached to [AppViewModel], falling back to [state] in isolated tests. */
+@Composable
+internal fun currentPlaybackCursor(state: DualSubUiState): PlaybackCursor =
+    LocalPlaybackCursor.current?.collectAsStateWithLifecycle()?.value ?: state.playbackCursor()
+
+/** Reads only [PlaybackCursor.currentIndex], skipping recomposition on word-highlight ticks. */
+@Composable
+internal fun currentPlaybackIndex(state: DualSubUiState): Int {
+    val flow = LocalPlaybackCursor.current ?: return state.currentIndex
+    val indexFlow = remember(flow) { flow.mapState { it.currentIndex } }
+    return indexFlow.collectAsStateWithLifecycle().value
+}
 
 enum class LoadStage { IDLE, LOADING_CAPTIONS, TRANSLATING, READY, ERROR }
 
 data class DualSubUiState(
     val liveFallback: Boolean = false,
+    /** Stays null in [AppViewModel.state]; populated only via [withCursor], [AppViewModel.currentStateSnapshot], or tests. */
     val liveOriginal: String? = null,
+    /** Stays null in [AppViewModel.state]; populated only via [withCursor], [AppViewModel.currentStateSnapshot], or tests. */
     val liveTranslated: String? = null,
+    /** Stays null in [AppViewModel.state]; populated via [withCursor] when live words are still tentative. */
+    val liveTentativeStart: Int? = null,
     val retryingTranscript: Boolean = false,
     /** Why the full transcript is missing while live subtitles stand in, or null. */
     val fullTranscriptProblem: String? = null,
@@ -29,6 +108,14 @@ data class DualSubUiState(
     val liveStream: Boolean = false,
     /** AI subtitles being made for a video, or why they could not be; null when nothing is going on. */
     val aiSubtitles: AiSubtitleStatus? = null,
+    /** Reading the text burned into a video's picture (ScreenTextReader.kt), or why it can't; null when not asked. */
+    val screenText: ScreenTextStatus? = null,
+    /** A live stream's captions written by Gemini from its sound (LiveAudioCaptions.kt), or why they stopped. */
+    val liveAudio: LiveAudioCaptionStatus? = null,
+    /** The AI live captions' finished sentences for the open video, oldest first, each translated once. */
+    val liveSentences: List<LiveSentenceLine> = emptyList(),
+    /** The video the page player said is a live stream, known while its captions still load. */
+    val pageLiveVideoId: String? = null,
     /** The loaded AI track is a song's synced lyrics from LRCLIB rather than Gemini's transcript. */
     val loadedLyrics: Boolean = false,
     /** Videos whose "Make an AI transcript?" card the person closed; kept in memory only. */
@@ -78,9 +165,13 @@ data class DualSubUiState(
     val studyReplayShowsLines: Boolean = false,
     val originalVisibility: CaptionVisibility = CaptionVisibility.ALWAYS,
     val translatedVisibility: CaptionVisibility = CaptionVisibility.ALWAYS,
+    /** Stays -1 in [AppViewModel.state]; read via [currentPlaybackIndex], [AppViewModel.playbackCursor], or [withCursor]. */
     val currentIndex: Int = -1,
+    /** Stays -1 in [AppViewModel.state]; read via [currentPlaybackCursor], [AppViewModel.playbackCursor], or [withCursor]. */
     val activeWordIndex: Int = -1,
     val fontScale: Float = 1f,
+    /** Fullscreen text size (FullscreenTextSize.kt); null while it follows [fontScale]. */
+    val fullscreenFontScale: Float? = null,
     val portraitPanelOffsetFraction: Float = DEFAULT_PORTRAIT_PANEL_OFFSET_FRACTION,
     val landscapeSplitEnabled: Boolean = true,
     val originalColorKey: String = DEFAULT_ORIGINAL_COLOR_KEY,
@@ -93,11 +184,13 @@ data class DualSubUiState(
     val transcriptFollow: TranscriptFollow = TranscriptFollow.PAGE,
     val isDownloadingTranslationModel: Boolean = false,
     val lockOverlayToVideo: Boolean = false,
-    val preloadModelsEnabled: Boolean = true,
+    val preloadModelsEnabled: Boolean = false,
     val naturalSubtitlesEnabled: Boolean = true,
-    val hideSoundCues: Boolean = true,
+    val hideSoundCues: Boolean = DEFAULT_HIDE_SOUND_CUES,
     /** Settings → Captions & translation → Show translation source (debug). */
     val showTranslationSource: Boolean = false,
+    /** Settings → Captions & translation → Fix sentence breaks with AI (issue #355): off by default. */
+    val aiSentenceBreaks: Boolean = false,
     val wordLearningEnabled: Boolean = true,
     val wordLearningTarget: String = DEFAULT_WORD_LEARNING_TARGET,
     val wordLearningActiveOnly: Boolean = true,
@@ -137,6 +230,8 @@ data class DualSubUiState(
     val slotAlignment: SlotAlignment = SlotAlignment(),
     /** Why the AI translator's last request failed while [aiTranslation] is on; Google's lines show meanwhile. */
     val aiTranslationProblem: String? = null,
+    /** Whether [aiTranslationProblem] is about the AI's answer, not about reaching it: the key works. */
+    val aiTranslationAnswerProblem: Boolean = false,
 )
 
 /** [state] translating with Google again, without the fallback and its reasons. */
@@ -147,6 +242,7 @@ internal fun withGoogleAgain(state: DualSubUiState): DualSubUiState =
         onlineTranslationFailureDetail = null,
         translationError = null,
         aiTranslationProblem = null,
+        aiTranslationAnswerProblem = false,
     )
 
 /** The engine actually translating right now: Google, unless this video fell back to on-device. */
@@ -257,6 +353,19 @@ internal fun pickedCaptionTrack(
  */
 internal const val AI_TRANSCRIPT_CHOICE = TRACK_CHOICE_PREFIX + AI_SUBTITLE_TRACK_ID
 
+/**
+ * The Original language list's "Text on the video" (owner OK 2026-12-08): the subtitles burned into the
+ * picture are read on the phone in place of the video's own captions (ScreenTextReader.kt).
+ */
+internal const val SCREEN_TEXT_CHOICE = TRACK_CHOICE_PREFIX + "screen-text"
+
+/**
+ * The Original language list's "AI live real-time (Gemini)" for any video (GitHub build only, owner
+ * pick 2026-12-12): Gemini's live transcription of the video's sound (LiveAudioCaptions.kt). No dash in
+ * the code: the list marks as selected every choice whose code matches up to the first dash.
+ */
+internal const val LIVE_AI_CHOICE = TRACK_CHOICE_PREFIX + "liveaicaptions"
+
 /** The Original language list's "Song lyrics (LRCLIB)" (owner pick 2026-11-25): the song's free synced lyrics, never AI. */
 internal const val SONG_LYRICS_CHOICE = TRACK_CHOICE_PREFIX + SONG_LYRICS_TRACK_ID
 
@@ -266,6 +375,8 @@ internal const val SONG_LYRICS_CHOICE = TRACK_CHOICE_PREFIX + SONG_LYRICS_TRACK_
  */
 internal fun sourceChoiceSelection(state: DualSubUiState): String =
     when {
+        state.picksScreenText() -> SCREEN_TEXT_CHOICE
+        state.picksLiveAudio() -> LIVE_AI_CHOICE
         state.loadedTrackId == AI_SUBTITLE_TRACK_ID -> AI_TRANSCRIPT_CHOICE
         state.loadedTrackId == SONG_LYRICS_TRACK_ID -> SONG_LYRICS_CHOICE
         state.sourcePreference == "auto" -> "auto"
@@ -273,6 +384,12 @@ internal fun sourceChoiceSelection(state: DualSubUiState): String =
             TRACK_CHOICE_PREFIX + state.loadedTrackId
         else -> state.sourcePreference
     }
+
+/** "Text on the video" is picked for the open video and is being read. */
+private fun DualSubUiState.picksScreenText(): Boolean {
+    val reading = screenText ?: return false
+    return reading.replacesCaptions && reading.videoId == activeVideoId && reading.phase != ScreenTextPhase.UNAVAILABLE
+}
 
 internal fun resolvedSourcePreference(
     requested: String,
@@ -329,6 +446,12 @@ internal const val PRELOAD_MODELS_ENABLED_PREFERENCE = "preload_translation_mode
 internal const val NATURAL_SUBTITLES_PREFERENCE = "enhanced_natural_subtitles"
 internal const val HIDE_SOUND_CUES_PREFERENCE = "hide_sound_cues"
 internal const val SHOW_TRANSLATION_SOURCE_PREFERENCE = "show_translation_source"
+
+/**
+ * Hide sound descriptions is on until the user turns it off (owner request 2026-12-11, back to the
+ * 2026-10-25 default). Only a saved choice is kept, so installs that never touched the switch follow this.
+ */
+internal const val DEFAULT_HIDE_SOUND_CUES = true
 internal const val WORD_LEARNING_ENABLED_PREFERENCE = "word_learning_mode_enabled"
 internal const val WORD_LEARNING_TARGET_PREFERENCE = "word_learning_target"
 
@@ -339,8 +462,15 @@ internal const val WORD_LEARNING_ACTIVE_ONLY_PREFERENCE = "word_learning_active_
 internal const val MIN_FONT_SCALE = 0.8f
 internal const val MAX_FONT_SCALE = 2f
 
+/**
+ * Text size until the user moves the slider (owner request 2026-12-13, was 100%). Only a saved size is
+ * kept, so installs that never touched Text size get 120%; Fullscreen text size follows it until set.
+ */
+internal const val DEFAULT_FONT_SCALE = 1.2f
+
 /** Subtitle text size multiplier; the slider and stored value share these bounds (issue #88). */
-internal fun normalizeFontScale(scale: Float): Float = if (scale.isFinite()) scale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE) else 1f
+internal fun normalizeFontScale(scale: Float): Float =
+    if (scale.isFinite()) scale.coerceIn(MIN_FONT_SCALE, MAX_FONT_SCALE) else DEFAULT_FONT_SCALE
 
 /**
  * The "guide_completed" preference only exists after the first-launch guide has

@@ -31,7 +31,18 @@ chrome.storage.sync.get({ target: '', translator: 'google', slots: null, overlay
     translateAll();
   }
 });
+// Learning options (ui/options.html): translations blurred until pointed at, and the A/S/D line keys.
+let learning = { blurTranslations: false, shortcuts: true };
+const applyLearning = () => document.documentElement.classList.toggle('dualsub-blur', !!learning.blurTranslations);
+chrome.storage.sync.get(learning, (v) => {
+  learning = v;
+  applyLearning();
+});
 chrome.storage.onChanged.addListener((change, area) => {
+  if (area === 'sync') {
+    for (const key of Object.keys(learning)) if (change[key]) learning[key] = change[key].newValue;
+    applyLearning();
+  }
   if (area === 'local') {
     if (change.videoTitles) {
       customTitles = change.videoTitles.newValue || {}; // a title typed in another tab of the video; nothing is translated
@@ -206,6 +217,14 @@ function syncPlayButtons(v) {
 
 // The word the open card started from, so a click on another word of the same line selects the phrase between them.
 let picked = null;
+// Each drawn original line's tokens, so words selected with the mouse open their card.
+const drawnLines = new WeakMap();
+
+// Tokens [from]…[to] of a drawn line as one card token: the word itself, or the phrase between them.
+function phrase(tokens, from, to) {
+  if (from === to) return tokens[from];
+  return { text: tokens.slice(from, to + 1).map((t) => t.text).join('').trim(), word: true, pos: 'other', start: tokens[from].start, end: tokens[to].end };
+}
 
 // The original line with each word clickable.
 function original(line) {
@@ -230,12 +249,11 @@ function original(line) {
     word.onmouseenter = () => lookup('define', token.text); // gets a head start on the slow dictionary
     word.onclick = (event) => {
       event.stopPropagation();
+      if (!getSelection().isCollapsed) return; // the end of a mouse selection, which opens its own card
       if (card && picked && picked.line === line && picked.index !== index) {
         // A second word in the same line selects the phrase from the first to it, as on Android.
-        const [from, to] = [Math.min(picked.index, index), Math.max(picked.index, index)];
-        const text = tokens.slice(from, to + 1).map((t) => t.text).join('').trim();
         const start = picked.index;
-        openCard(word, { text, word: true, pos: 'other', start: tokens[from].start, end: tokens[to].end }, line, origCtx());
+        openCard(word, phrase(tokens, Math.min(start, index), Math.max(start, index)), line, origCtx());
         picked = { line, index: start };
         return;
       }
@@ -244,8 +262,32 @@ function original(line) {
     };
     node.append(word);
   });
+  drawnLines.set(node, { line, tokens });
+  // The line stays put while words are selected: playing on would redraw the overlay and scroll the panel.
+  node.onmousedown = () => video()?.pause();
   return node;
 }
+
+// Words selected with the mouse in one line (a drag, a double or a triple click) open the card for those words.
+document.addEventListener('mouseup', () =>
+  // After the click that ends the selection, which sees it and does nothing.
+  setTimeout(() => {
+    const selection = getSelection();
+    if (selection.isCollapsed || !selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    const inside = range.commonAncestorContainer;
+    const node = (inside.nodeType === Node.ELEMENT_NODE ? inside : inside.parentElement)?.closest('.dualsub-orig');
+    const drawn = node && drawnLines.get(node);
+    if (!drawn) return;
+    const before = document.createRange();
+    before.selectNodeContents(node);
+    before.setEnd(range.startContainer, range.startOffset);
+    const from = before.toString().length;
+    const span = DualSub.selectedTokens(drawn.tokens, from, from + range.toString().length);
+    selection.removeAllRanges();
+    if (span) openCard(range, phrase(drawn.tokens, span[0], span[1]), drawn.line, origCtx());
+  }),
+);
 
 // Google's voice, as on Android; the browser's own voice when Google cannot be reached or the page refuses the audio.
 async function speak(text, lang = state.lang) {
@@ -264,6 +306,7 @@ function mount() {
   if (player && !player.contains(overlay)) {
     if (!overlay) {
       overlay = el('div', 'dualsub-overlay');
+      overlay.onmousedown = (e) => e.stopPropagation(); // the player's own mouse handling would stop a selection
       enableDrag(overlay);
     }
     player.appendChild(overlay);
@@ -426,7 +469,14 @@ function panelList() {
     };
     const body = el('div', 'dualsub-text');
     body.append(...slotsOf(line, 'panel'));
-    row.append(play, body);
+    const keep = el('button', 'dualsub-keep', '☆');
+    keep.title = 'Save this sentence';
+    keep.setAttribute('aria-label', keep.title);
+    keep.onclick = (event) => {
+      event.stopPropagation();
+      openCard(keep, { text: line.text.trim(), word: true, pos: 'other', start: 0, end: line.text.length }, line, origCtx());
+    };
+    row.append(play, body, keep);
     line.row = row; // kept on the line, so a translation for a line the AI has since replaced finds no row
     list.appendChild(row);
     return row;
@@ -724,8 +774,20 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
   const info = el('div', 'dualsub-card-info');
   if (token.pos !== 'other') info.append(el('span', 'dualsub-pos-label', posLabel));
   const meaning = el('div', 'dualsub-meaning');
-  const translation = el('div', 'dualsub-card-tr', '…');
+  // A textarea, as the note: YouTube's shortcuts ignore keys typed into form fields, not into contenteditable.
+  const translation = el('textarea', 'dualsub-card-tr');
+  translation.placeholder = '…'; // never the value, so it cannot end up in a saved meaning
+  translation.rows = 1;
+  translation.title = 'Click to change the meaning';
   meaning.append(el('span', 'dualsub-meaning-label', `Meaning (${ctx.into})`), translation);
+  const notes = el('textarea', 'dualsub-card-notes');
+  notes.placeholder = 'Note';
+  notes.maxLength = 5000;
+  // Typing here never reaches YouTube's keyboard shortcuts.
+  for (const field of [translation, notes]) field.addEventListener('keydown', (e) => e.key !== 'Escape' && e.stopPropagation());
+  const bare = (text) => text.replace(/[\s\p{P}]/gu, '');
+  const wholeLine = bare(word) === bare(line.text);
+  const long = DualSub.tokens(word, ctx.lang).filter((t) => t.word).length > 3; // Wiktionary has no sentences
   title.lang = ctx.lang;
   translation.lang = ctx.into;
   // The Android rules: the main meaning is in ctx.into, and every other subtitle language that is on gets its own meaning; the sentence
@@ -754,7 +816,7 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
   save.disabled = toAnki.disabled = true;
   const actions = el('div', 'dualsub-card-actions');
   actions.append(copy, toAnki);
-  card.append(top, info, meaning, ...extraBlocks.map((x) => x.block), grammar, el('div', 'dualsub-section', 'Dictionary'), defs, save, actions, note);
+  card.append(top, info, meaning, notes, ...extraBlocks.map((x) => x.block), grammar, ...(long ? [] : [el('div', 'dualsub-section', 'Dictionary'), defs]), save, actions, note);
   // In fullscreen only the player's subtree is drawn.
   (document.fullscreenElement || document.body).appendChild(card);
 
@@ -817,12 +879,37 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
       entry.grammar = help.grammar.own ? help.grammar.points.map(({ form, level, text }) => ({ form, level, text })) : [];
     });
   }
+  let edited = false;
+  let saved = false;
+  let ready = false; // the lookups are done, so what the person typed decides whether there is a meaning to save
+  const changed = () => {
+    if (ready) {
+      save.disabled = toAnki.disabled = !entry.translation;
+      if (entry.translation) note.textContent = '';
+    }
+    if (saved && entry.translation) {
+      save.disabled = false;
+      save.textContent = 'Save changes';
+    }
+  };
+  translation.oninput = () => {
+    edited = true;
+    entry.translation = translation.value.trim();
+    changed();
+  };
+  notes.oninput = () => {
+    entry.notes = notes.value.trim();
+    changed();
+  };
   defs.textContent = 'Looking up…';
-  // The translation shows as soon as it arrives; the dictionary is usually much slower.
-  const translated = lookup('translate', word, ctx).then((tr) => {
-    if (card !== current) return;
+  // The translation shows as soon as it arrives; the dictionary is usually much slower. A whole line already has its
+  // translation in the panel.
+  const known = wholeLine && DualSub.targetCode(ctx.into) === target ? DualSub.lineTranslation(line, DualSub.targetCode(ctx.into)) : '';
+  const translated = (known ? Promise.resolve({ texts: [known] }) : lookup('translate', word, ctx)).then((tr) => {
+    if (card !== current || edited) return;
     entry.translation = tr.texts ? tr.texts[0] : '';
-    translation.textContent = entry.translation || `Translation failed: ${tr.error}`;
+    translation.value = entry.translation;
+    if (!entry.translation) translation.placeholder = `Translation failed: ${tr.error}`;
   });
   const extraLookups = extraBlocks.map(({ lang, text }) =>
     lookup('translate', word, { lang: ctx.lang, into: lang }).then((reply) => {
@@ -832,7 +919,7 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
       text.textContent = real || `Translation failed: ${reply.error || 'no text'}`;
     }),
   );
-  const dict = await lookup('define', word, ctx);
+  const dict = long ? {} : await lookup('define', word, ctx);
   await translated;
   await Promise.all(extraLookups);
   if (card !== current) return;
@@ -846,11 +933,13 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
   }
   if (!entry.meanings.length) defs.textContent = dict.error ? `Dictionary failed: ${dict.error}` : 'No dictionary entry.';
   // A word is saved with its real meaning only: when the translation failed there is nothing to save yet.
+  ready = true;
   save.disabled = toAnki.disabled = !entry.translation;
-  if (!entry.translation) note.textContent = 'There is no meaning to save: the translation failed. Close the card and tap the word again.';
+  if (!entry.translation) note.textContent = 'There is no meaning to save: the translation failed. Type one above, or close the card and tap the word again.';
 
   save.onclick = async () => {
     await DualSub.saveWord(entry);
+    saved = true;
     save.disabled = true;
     save.textContent = 'Saved to vocabulary ✓';
     const open = el('a', 'dualsub-card-link', 'Open saved words');
@@ -872,6 +961,23 @@ async function openCard(anchor, token, line, ctx = origCtx()) {
 
 document.addEventListener('mousedown', (e) => card && !card.contains(e.target) && !e.target.closest('.dualsub-word') && closeCard(), true);
 document.addEventListener('keydown', (e) => e.key === 'Escape' && closeCard(), true);
+
+// A (previous sentence), S (this one again) and D (next sentence); YouTube uses none of these keys. Never while typing,
+// with a modifier, or while an input method composes.
+document.addEventListener(
+  'keydown',
+  (e) => {
+    const step = { KeyA: -1, KeyS: 0, KeyD: 1 }[e.code];
+    if (step === undefined || !learning.shortcuts || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.isComposing) return;
+    const field = e.target instanceof Element && e.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+    const v = video();
+    if (field || !v || !state.lines.length || !currentVideoId()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    replay(DualSub.stepLine(state.lines, v.currentTime, step));
+  },
+  true,
+);
 
 function tick() {
   // After the extension is reloaded or updated, this copy stays in open tabs but can no longer reach the extension

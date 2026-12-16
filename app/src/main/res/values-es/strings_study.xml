@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">Escuchar primero</string>
     <string name="study_play_mode_listen_first_description">Oculta los subtítulos mientras el video se reproduce y luego pausa después de cada línea y los muestra.</string>
     <string name="study_listen_first_replay_title">Luego repetirla con subtítulos</string>
-    <string name="study_listen_first_replay_description">Cada línea suena sin subtítulos y luego con ellos, las veces que elijas aquí, y el vídeo sigue.</string>
+    <string name="study_listen_first_replay_description">Cada línea suena sin subtítulos y luego con ellos, las veces que elijas aquí.</string>
     <string name="study_listen_hidden_plays">Sin subtítulos</string>
     <string name="study_listen_shown_plays">Con subtítulos</string>
-    <string name="study_overlay_line_buttons_title">Botones Repetir y Siguiente en el cuadro de subtítulos</string>
-    <string name="study_overlay_line_buttons_description">↻ antes de la línea la repite; ▶ después reproduce la siguiente.</string>
-    <string name="study_overlay_replay_line">Repetir esta línea</string>
+    <string name="study_listen_pause_after_title">Pausar tras la última vez</string>
+    <string name="study_listen_pause_after_description">Se queda en la línea hasta que pulses reproducir.</string>
+    <string name="study_overlay_line_buttons_title">Botones Anterior y Siguiente en el cuadro de subtítulos</string>
+    <string name="study_overlay_line_buttons_description">⏮ antes de la línea reproduce la anterior; ⏭ después reproduce la siguiente.</string>
+    <string name="study_overlay_previous_line">Reproducir la línea anterior</string>
     <string name="study_overlay_next_line">Reproducir la línea siguiente</string>
     <string name="study_play_mode_dictation">Dictado</string>
     <string name="study_play_mode_dictation_description">Oculta cada línea hasta que escribas lo que oíste. El video se pausa después de cada línea; toca Comprobar para ver lo que se te escapó. Funciona mejor con subtítulos hechos por personas: los automáticos pueden tener errores.</string>
@@ -181,6 +183,11 @@
     <string name="dictation_type_what_you_heard">Escribe lo que oíste</string>
     <string name="dictation_replay">Repetir</string>
     <string name="dictation_show">Mostrar</string>
+    <string name="dictation_hint">Pista</string>
+    <string name="study_play_mode_shadowing">Shadowing (repetir en voz alta)</string>
+    <string name="study_play_mode_shadowing_description">Después de cada línea, el video espera mientras dices la línea en voz alta y luego sigue.</string>
+    <string name="shadowing_your_turn">Tu turno: di la línea</string>
+    <string name="shadowing_done">Listo</string>
     <string name="dictation_check">Comprobar</string>
     <string name="dictation_next">Siguiente</string>
     <string name="dictation_perfect">¡Perfecto!</string>
@@ -212,4 +219,13 @@
     <string name="study_card_front_meaning_description">El anverso muestra el significado de la palabra y la traducción de la frase en tu idioma: di la palabra y luego gira la tarjeta para verla en su frase.</string>
     <string name="study_card_front_fill_gap">Rellenar el hueco</string>
     <string name="study_card_front_fill_gap_description">El anverso muestra la frase con la palabra oculta; el reverso muestra la palabra en su lugar, con su significado.</string>
+    <string name="study_ignore_word_toggle">Ignorar esta palabra</string>
+    <string name="study_mark_learning_words_title">Marcar palabras guardadas en los subtítulos</string>
+    <string name="study_mark_learning_words_description">Resalta con un fondo cálido en los subtítulos las palabras guardadas en Práctica.</string>
+    <string name="study_mark_looked_up_words_title">Marcar palabras consultadas</string>
+    <string name="study_mark_looked_up_words_description">Las palabras que consultas en la barra de toque se marcan en amarillo en los subtítulos, y la barra muestra cuántas veces consultaste cada una.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="one">Consultada %1$d vez</item>
+        <item quantity="other">Consultada %1$d veces</item>
+    </plurals>
 </resources>

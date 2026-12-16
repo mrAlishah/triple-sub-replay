@@ -26,14 +26,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -56,16 +53,22 @@ import androidx.core.net.toUri
 import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.AppUpdate
+import com.kienhoang.dualsubreplay.data.CrashKind
+import com.kienhoang.dualsubreplay.data.CrashRecord
+import com.kienhoang.dualsubreplay.data.CrashReports
 import com.kienhoang.dualsubreplay.data.ProblemLog
 import com.kienhoang.dualsubreplay.data.RemoteNotice
 import com.kienhoang.dualsubreplay.data.RemoteSwitchState
+import com.kienhoang.dualsubreplay.data.RemoteSwitches
 import com.kienhoang.dualsubreplay.data.UpdateReminder
 import com.kienhoang.dualsubreplay.data.problemIssueUrl
 import com.kienhoang.dualsubreplay.data.problemReport
 import com.kienhoang.dualsubreplay.data.reminderVisible
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.isPlaying
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import com.kienhoang.dualsubreplay.update.AppUpdater
+import com.kienhoang.dualsubreplay.update.PlayUpdateRestart
 import com.kienhoang.dualsubreplay.update.UpdateState
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -73,6 +76,20 @@ import kotlinx.coroutines.launch
 
 /** The remote notice last closed, as `id:key`, so it stays closed until a different one arrives. */
 internal const val REMOTE_NOTICE_CLOSED_PREFERENCE = "remote_notice_closed"
+
+/** Which notice, and which sending of it, so a notice sent again shows again after Close. */
+private fun remoteNoticeId(switches: RemoteSwitches): String? = switches.notice?.let { "${it.id}:${switches.noticeKey}" }
+
+private fun saveClosedNotice(
+    context: Context,
+    noticeId: String?,
+) {
+    context
+        .getSharedPreferences("dual_sub_preferences", 0)
+        .edit()
+        .putString(REMOTE_NOTICE_CLOSED_PREFERENCE, noticeId)
+        .apply()
+}
 
 private val RemoteNotice.textRes: Int
     get() =
@@ -83,9 +100,12 @@ private val RemoteNotice.textRes: Int
         }
 
 /**
- * The update reminder, the security update dialog and a remote notice (owner request 2026-10-30).
- * They sit over the main screen at the bottom and never over a playing video: one found while a video
- * plays waits until it is paused.
+ * The update reminder, the security update dialog and a remote notice (owner request 2026-10-30), the
+ * Google Play build's restart card for a downloaded update (owner pick 2026-12-06), and the card after a
+ * crash (owner pick 2026-12-08), and the one-time Ocean theme card (owner request 2026-12-15). They sit
+ * over the main screen at the bottom. The security dialog, a remote notice and the crash card show where they
+ * happen, never over a playing video; the update banner, the restart card, the Ocean card and the celebrations
+ * show only on the YouTube home page and stay until tapped or for [HOME_CARD_SHOW_MS] (owner rule 2026-12-16).
  */
 @Composable
 internal fun AppNoticesHost() {
@@ -99,56 +119,125 @@ internal fun AppNoticesHost() {
     val switches by RemoteSwitchState.switches.collectAsState()
     val preferences = remember(context) { context.getSharedPreferences("dual_sub_preferences", 0) }
     var closedNotice by remember { mutableStateOf(preferences.getString(REMOTE_NOTICE_CLOSED_PREFERENCE, null)) }
+    val onHome by YouTubeHomePage.onHome.collectAsState()
     val update = (state as? UpdateState.Available)?.update
-    val showReminder = update != null && reminderVisible(reminder, playing)
+    // Important notices show where they happen (never over a playing video); the rest only on the YouTube home page.
+    val showSecurity = update != null && reminder == UpdateReminder.SECURITY && reminderVisible(reminder, playing)
+    val showBanner =
+        rememberHomeCardShows(ready = update != null && reminder == UpdateReminder.BANNER, onHome = onHome, key = update?.versionName)
+    val showReminder = showSecurity || showBanner
     LaunchedEffect(showReminder, update?.versionName) {
         if (showReminder) AppUpdater.onReminderShown(context)
     }
-    if (showReminder && reminder == UpdateReminder.SECURITY && update != null) SecurityUpdateDialog(update)
+    if (showSecurity && update != null) SecurityUpdateDialog(update)
     val notice = switches.notice
-    val noticeId = notice?.let { "${it.id}:${switches.noticeKey}" }
+    val noticeId = remoteNoticeId(switches)
     val showNotice = notice != null && !playing && noticeId != closedNotice
-    val showBanner = showReminder && reminder == UpdateReminder.BANNER
-    // The star and milestone cards (owner requests 2026-11-29) wait until nothing else is shown, and never shows on a TV.
-    val celebration = rememberLearningCelebration(enabled = !LocalTvLayout.current)
-    val showStar = celebration != null && !showNotice && !showBanner && !(showReminder && reminder == UpdateReminder.SECURITY)
-    if (!showNotice && !showBanner && !showStar) return
+    val restartReady by PlayUpdateRestart.ready.collectAsState()
+    val showRestart = rememberHomeCardShows(ready = restartReady, onHome = onHome)
+    val crashNotice = rememberCrashNotice(visible = !playing && !showSecurity)
+    val showOther = showNotice || showBanner || showRestart || crashNotice != null
+    // The Ocean card, then the star and milestone cards, wait until nothing else is shown.
+    val lastCard = rememberLastNoticeCard(onHome = onHome, othersShown = showOther || showSecurity)
+    if (!showOther && lastCard == null) return
     Box(
         Modifier.fillMaxSize().navigationBarsPadding().padding(16.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            CrashCard(crashNotice)
             if (showNotice && notice != null) {
-                NoticeCard(Icons.Default.Info, stringResource(notice.textRes), "remote_notice") {
-                    TextButton(
-                        onClick = {
-                            closedNotice = noticeId
-                            preferences.edit().putString(REMOTE_NOTICE_CLOSED_PREFERENCE, noticeId).apply()
-                        },
-                        modifier = Modifier.testTag("remote_notice_close"),
-                    ) { Text(stringResource(R.string.notice_close)) }
+                RemoteNoticeCard(notice) {
+                    closedNotice = noticeId
+                    saveClosedNotice(context, noticeId)
                 }
             }
-            if (showReminder && reminder == UpdateReminder.BANNER && update != null) {
-                NoticeCard(Icons.Default.SystemUpdate, stringResource(R.string.updates_banner, update.versionName), "update_banner") {
-                    TextButton(onClick = { AppUpdater.skipReminderVersion(context) }, modifier = Modifier.testTag("update_banner_skip")) {
-                        Text(stringResource(R.string.updates_skip_version))
-                    }
-                    TextButton(onClick = { AppUpdater.dismissReminder() }, modifier = Modifier.testTag("update_banner_not_now")) {
-                        Text(stringResource(R.string.updates_not_now))
-                    }
-                    TextButton(onClick = { AppUpdater.updateFromReminder(context) }, modifier = Modifier.testTag("update_banner_update")) {
-                        Text(stringResource(R.string.updates_update))
-                    }
-                }
-            }
-            if (showStar && celebration != null) LearningCelebrationCard(celebration)
+            if (showBanner && update != null) UpdateBannerCard(update)
+            if (showRestart) PlayUpdateRestartCard()
+            lastCard?.invoke()
         }
     }
 }
 
 @Composable
-private fun NoticeCard(
+private fun RemoteNoticeCard(
+    notice: RemoteNotice,
+    onClose: () -> Unit,
+) {
+    NoticeCard(Icons.Default.Info, stringResource(notice.textRes), "remote_notice") {
+        TextButton(onClick = onClose, modifier = Modifier.testTag("remote_notice_close")) { Text(stringResource(R.string.notice_close)) }
+    }
+}
+
+/** A crash to ask about, and what Send report does. */
+private class CrashNotice(
+    val crash: CrashRecord,
+    val send: () -> Unit,
+)
+
+/**
+ * The crash card's state (owner pick 2026-12-08): the crash not asked about yet while [visible], and
+ * Report a problem, which Send report opens and which stays open after the card goes.
+ */
+@Composable
+private fun rememberCrashNotice(visible: Boolean): CrashNotice? {
+    val crash by CrashReports.pending.collectAsState()
+    var reporting by remember { mutableStateOf(false) }
+    if (reporting) ReportProblemDialog(onDismiss = { reporting = false })
+    val shown = crash?.takeIf { visible } ?: return null
+    return CrashNotice(shown) {
+        CrashReports.answered()
+        reporting = true
+    }
+}
+
+/** The app closed unexpectedly last time: Not now, or Send report, which opens Report a problem with the crash. */
+@Composable
+private fun CrashCard(notice: CrashNotice?) {
+    if (notice == null) return
+    val text = stringResource(if (notice.crash.kind == CrashKind.FREEZE) R.string.crash_notice_froze else R.string.crash_notice_closed)
+    NoticeCard(Icons.Default.BugReport, text, "crash_notice") {
+        TextButton(onClick = { CrashReports.answered() }, modifier = Modifier.testTag("crash_notice_not_now")) {
+            Text(stringResource(R.string.updates_not_now))
+        }
+        TextButton(onClick = notice.send, modifier = Modifier.testTag("crash_notice_send")) {
+            Text(stringResource(R.string.crash_notice_send))
+        }
+    }
+}
+
+/** A newer GitHub version: Skip this version, Not now, or Update. */
+@Composable
+private fun UpdateBannerCard(update: AppUpdate) {
+    val context = LocalContext.current
+    NoticeCard(Icons.Default.SystemUpdate, stringResource(R.string.updates_banner, update.versionName), "update_banner") {
+        TextButton(onClick = { AppUpdater.skipReminderVersion(context) }, modifier = Modifier.testTag("update_banner_skip")) {
+            Text(stringResource(R.string.updates_skip_version))
+        }
+        TextButton(onClick = { AppUpdater.dismissReminder() }, modifier = Modifier.testTag("update_banner_not_now")) {
+            Text(stringResource(R.string.updates_not_now))
+        }
+        TextButton(onClick = { AppUpdater.updateFromReminder(context) }, modifier = Modifier.testTag("update_banner_update")) {
+            Text(stringResource(R.string.updates_update))
+        }
+    }
+}
+
+/** The Google Play build's downloaded update: Restart lets Play install it and open the app again. */
+@Composable
+private fun PlayUpdateRestartCard() {
+    NoticeCard(Icons.Default.SystemUpdate, stringResource(R.string.updates_play_ready), "play_update_ready") {
+        TextButton(onClick = { PlayUpdateRestart.notNow() }, modifier = Modifier.testTag("play_update_not_now")) {
+            Text(stringResource(R.string.updates_not_now))
+        }
+        TextButton(onClick = { PlayUpdateRestart.restart() }, modifier = Modifier.testTag("play_update_restart")) {
+            Text(stringResource(R.string.updates_restart))
+        }
+    }
+}
+
+@Composable
+internal fun NoticeCard(
     icon: ImageVector,
     text: String,
     tag: String,
@@ -225,9 +314,10 @@ internal fun ReportProblemDialog(onDismiss: () -> Unit) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val entries by ProblemLog.entries.collectAsState()
+    val crash by CrashReports.last.collectAsState()
     val device = "${Build.MANUFACTURER} ${Build.MODEL}"
     val android = "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
-    val report = remember(entries) { problemReport(BuildConfig.VERSION_NAME, android, device, entries) }
+    val report = remember(entries, crash) { problemReport(BuildConfig.VERSION_NAME, android, device, entries, crash) }
     var copied by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(false) }
     var noBrowser by remember { mutableStateOf(false) }

@@ -1,27 +1,43 @@
 package com.kienhoang.dualsubreplay.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kienhoang.dualsubreplay.R
-import kotlinx.coroutines.Dispatchers
+import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** The app's licence, the libraries' notices, then the ML Kit translation terms. */
 internal val LICENSE_ASSETS =
     listOf("licenses/MIT.txt", "licenses/libraries.txt", "licenses/hanzi.txt", "licenses/translation.txt")
+
+/** The Google Play build also carries Google's Play In-App Updates library; its terms come last there. */
+internal const val PLAY_LICENSE_ASSET = "licenses/google-play.txt"
+
+internal fun licenseAssets(playBuild: Boolean = IS_PLAY_BUILD): List<String> =
+    if (playBuild) LICENSE_ASSETS + PLAY_LICENSE_ASSET else LICENSE_ASSETS
 
 internal const val PROJECT_REPOSITORY_URL = "https://github.com/hoangkien1703/dual-sub-replay"
 internal const val FORK_SOURCE_URL = "https://github.com/mrAlishah/triple-sub-replay/tree/mydevelop"
@@ -32,98 +48,106 @@ internal const val FORK_SOURCE_URL = "https://github.com/mrAlishah/triple-sub-re
  */
 internal const val PRIVACY_POLICY_URL = "https://github.com/mrAlishah/triple-sub-replay/blob/mydevelop/PRIVACY.md"
 
-@Composable
-private fun FooterLinkText(text: String) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
+/** The DualSub Replay (DR) Discord server: an invite that never expires and has no use limit (owner, 2026-12-16). */
+internal const val DISCORD_INVITE_URL = "https://discord.gg/qgcYvwvEw6"
 
-/** The bottom of the drawer: Check for updates, Report a problem, Privacy policy, then the open-source licences and the GitHub link in small text. */
+
+/**
+ * The scrolling end of the drawer, under Device language: Check for updates. Privacy policy and the
+ * open-source licences moved to Settings > About, and Report a problem, Discord and GitHub to the
+ * pinned [DrawerLinkBar] (owner pick 2026-12-16, spec 2026-12-16-discord-links).
+ */
 @Composable
 internal fun DrawerFooter(beforeOpen: suspend () -> Unit = {}) {
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var showLicense by remember { mutableStateOf(false) }
-    var showReport by remember { mutableStateOf(false) }
-    val loadingLicense = stringResource(R.string.navigation_loading_license)
-    val uriHandler = LocalUriHandler.current
     CheckForUpdatesRow(onOpen = { scope.launch { beforeOpen() } })
-    TextButton(
-        onClick = {
-            scope.launch {
-                beforeOpen()
-                showReport = true
-            }
-        },
-        modifier = Modifier.padding(start = 4.dp).testTag("report_problem"),
-    ) {
-        FooterLinkText(stringResource(R.string.report_problem_title))
-    }
-    if (showReport) ReportProblemDialog(onDismiss = { showReport = false })
-    TextButton(
-        onClick = {
-            scope.launch {
-                beforeOpen()
-                uriHandler.openUri(PRIVACY_POLICY_URL)
-            }
-        },
-        modifier = Modifier.padding(start = 4.dp).testTag("privacy_policy_link"),
-    ) {
-        FooterLinkText(stringResource(R.string.navigation_privacy_policy))
-    }
-    Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(
-            onClick = {
+}
+
+/**
+ * The drawer's bottom bar, pinned outside the scrolling part so it stays in view with ten tabs open:
+ * Discord, GitHub and Report a problem as small round icons, named for TalkBack and on a long press
+ * (owner pick "A, icon row", 2026-12-16). The slim Pro button planned for after the Play Store launch
+ * goes in this bar too, above the icons.
+ */
+@Composable
+internal fun DrawerLinkBar(
+    showDivider: Boolean,
+    beforeOpen: suspend () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var showReport by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().testTag("drawer_link_bar")) {
+        // A hairline only while menu items scroll under the bar, so the short menu stays as calm as before.
+        if (showDivider) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+        Row(
+            Modifier.padding(start = 20.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DrawerLinkIcon(painterResource(R.drawable.ic_discord), stringResource(R.string.navigation_discord), "discord_link") {
                 scope.launch {
                     beforeOpen()
-                    showLicense = true
+                    uriHandler.openUri(DISCORD_INVITE_URL)
                 }
-            },
-            modifier = Modifier.testTag("open_source_licenses"),
-        ) {
-            FooterLinkText(stringResource(R.string.navigation_licenses))
-        }
-    }
-    Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        listOf(
-            Triple(R.string.updates_link_fork, FORK_SOURCE_URL, "github_fork_link"),
-            Triple(R.string.updates_link_upstream, PROJECT_REPOSITORY_URL, "github_repository_link"),
-        ).forEachIndexed { index, (label, url, tag) ->
-            if (index > 0) Text("·", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(
-                onClick = {
+            }
+            // Owner request 2026-10-24: links so people can see the code and star the project; the fork's labeled pair
+            // (this fork, then the original DualSub Replay) replaces upstream's single "See the GitHub repo".
+            listOf(
+                Triple(R.string.updates_link_fork, FORK_SOURCE_URL, "github_fork_link"),
+                Triple(R.string.updates_link_upstream, PROJECT_REPOSITORY_URL, "github_repository_link"),
+            ).forEach { (label, url, tag) ->
+                DrawerLinkIcon(painterResource(R.drawable.ic_github), stringResource(label), tag) {
                     scope.launch {
                         beforeOpen()
                         uriHandler.openUri(url)
                     }
-                },
-                modifier = Modifier.testTag(tag),
-            ) {
-                FooterLinkText(stringResource(label))
+                }
+            }
+            DrawerLinkIcon(painterResource(R.drawable.ic_feedback), stringResource(R.string.report_problem_title), "report_problem") {
+                scope.launch {
+                    beforeOpen()
+                    showReport = true
+                }
             }
         }
     }
-    if (showLicense) {
-        val license by produceState(loadingLicense) {
-            value =
-                withContext(Dispatchers.IO) {
-                    LICENSE_ASSETS.joinToString("\n\n") { name ->
-                        context.assets
-                            .open(name)
-                            .bufferedReader()
-                            .use { it.readText() }
-                    }
-                }
+    if (showReport) ReportProblemDialog(onDismiss = { showReport = false })
+}
+
+/** A 40 dp round icon in a 48 dp tap area, named by [label] for screen readers and a long-press tooltip. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DrawerLinkIcon(
+    icon: Painter,
+    label: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+    ) {
+        Box(
+            Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClickLabel = label, role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label }
+                .testTag(tag),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            }
         }
-        AlertDialog(
-            onDismissRequest = { showLicense = false },
-            title = { DialogTitle(stringResource(R.string.navigation_licenses), onClose = { showLicense = false }) },
-            text = {
-                Text(
-                    stringResource(R.string.navigation_license_summary) + "\n\n" + license,
-                    modifier = Modifier.heightIn(max = 400.dp).verticalScroll(rememberScrollState()),
-                )
-            },
-            confirmButton = {},
-        )
     }
 }

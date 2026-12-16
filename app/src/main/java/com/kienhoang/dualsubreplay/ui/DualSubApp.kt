@@ -4,8 +4,11 @@ import android.content.res.Configuration
 import android.os.SystemClock
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
@@ -35,17 +38,18 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
 import androidx.compose.material3.MaterialTheme
 import com.kienhoang.dualsubreplay.data.VideoKeys
 import com.kienhoang.dualsubreplay.data.WordTap
@@ -57,8 +61,10 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -141,6 +147,7 @@ fun DualSubApp(
         meaningInSentence = { tap -> viewModel.meaningInContext(tap) },
         ankiCard = viewModel::ankiCard,
         translateAgain = viewModel::translateLineAgain,
+        saveToPractice = rememberTapBarSave(viewModel),
     )
     BindLineSoundReplay(webController, state.activeVideoId.takeUnless { state.liveFallback })
     val betaSiteOffer by viewModel.betaSiteOffer.collectAsStateWithLifecycle()
@@ -149,7 +156,7 @@ fun DualSubApp(
     }
     val studyRunner = rememberStudyPlaybackRunner(webController, state)
     DisposableEffect(studyRunner, viewModel) {
-        studyRunner.liveState = { viewModel.state.value }
+        studyRunner.liveState = { viewModel.currentStateSnapshot() }
         studyRunner.onSteeringChanged = viewModel::setStudySteering
         studyRunner.onReplayShowsLines = viewModel::setStudyReplayShowsLines
         onDispose {
@@ -166,8 +173,10 @@ fun DualSubApp(
     // The word card's More → Word card settings opens Settings → Word learning.
     var wordSettingsRequestId by remember { mutableLongStateOf(0L) }
     val aiAssistantHost = LocalAiAssistant.current
+    // Settings → Beta → Text on the video (off by default): off, no card offers to read the picture.
+    val screenTextOn by ScreenTextSetting.enabled.collectAsStateWithLifecycle()
     val aiSubtitleActions =
-        remember(viewModel, aiAssistantHost) {
+        remember(viewModel, aiAssistantHost, screenTextOn) {
             val keyReady = { aiAssistantHost?.controller?.state?.value?.let(::geminiReady) == true }
             AiSubtitleActions(
                 make = viewModel::makeAiSubtitles,
@@ -178,6 +187,11 @@ fun DualSubApp(
                 writeWithAi = { if (!viewModel.useAiTranscript(keyReady(), TranscriptAsk.AI_NOW)) aiSettingsRequestId++ },
                 closeSuggestion = viewModel::closeAiTranscriptSuggestion,
                 videoOpen = { viewModel.state.value.activeVideoId != null },
+                readScreenText = if (screenTextOn) viewModel::readScreenText else null,
+                screenTextChoice = viewModel::canChooseScreenText,
+                listenToStream = if (LIVE_AUDIO_CAPTIONS_BUILT) ({ viewModel.listenWithAi() }) else null,
+                liveAudioChoice = viewModel::canChooseLiveAudio,
+                stopListening = viewModel::stopLiveAudioCaptions,
             )
         }
     val wholeTranscript =
@@ -186,18 +200,26 @@ fun DualSubApp(
         }
 
     DualSubTheme {
-        if (!state.onboardingCompleted) {
-            LanguageSetupScreen(onComplete = viewModel::completeOnboarding, onSkip = viewModel::skipOnboarding)
-        } else if (!state.guideCompleted) {
-            GuideScreen(onFinish = viewModel::completeGuide)
-        } else if (!state.dailyGoalPromptCompleted) {
-            DailyGoalSetupScreen(onFinish = viewModel::completeDailyGoalPrompt)
+        val setupStep = setupStep(state.onboardingCompleted, state.guideCompleted, state.dailyGoalPromptCompleted)
+        if (setupStep != null) {
+            SetupFlow(
+                step = setupStep,
+                onLanguages = viewModel::completeOnboarding,
+                onSkipLanguages = viewModel::skipOnboarding,
+                guideCompleted = state.guideCompleted,
+                initialNativeLanguage = remember(viewModel) { viewModel.defaultNativeLanguage() },
+                onGuideDone = viewModel::finishGuide,
+            )
+            // The YouTube page opens as soon as setup ends: get it ready meanwhile (YouTubeWarmUp.kt).
+            WarmUpYouTubeDuringSetup()
         } else {
             val titleEditor: (String, String) -> Unit = remember(viewModel) { viewModel::setVideoTitle }
             CompositionLocalProvider(
                 LocalVideoTitleEditor provides titleEditor,
+                LocalPlaybackCursor provides viewModel.playbackCursor,
                 LocalLineLoop provides studyRunner.lineLoop,
                 LocalDictation provides studyRunner.dictation,
+                LocalShadowing provides studyRunner.shadowing,
                 LocalLinePractice provides studyRunner.linePractice,
                 LocalAiSubtitleActions provides aiSubtitleActions,
                 LocalWholeTranscript provides wholeTranscript,
@@ -229,8 +251,18 @@ fun DualSubApp(
                     onRetry = viewModel::retryCaptions,
                     onSourceChange = { choice ->
                         when (choice) {
-                            AI_TRANSCRIPT_CHOICE -> aiSubtitleActions.writeWithAi()
-                            SONG_LYRICS_CHOICE -> aiSubtitleActions.findLyrics()
+                            SCREEN_TEXT_CHOICE -> viewModel.readScreenTextOverCaptions()
+                            LIVE_AI_CHOICE -> viewModel.listenWithAi()
+                            AI_TRANSCRIPT_CHOICE -> {
+                                viewModel.leaveScreenText()
+                                viewModel.leaveLiveAudio()
+                                aiSubtitleActions.writeWithAi()
+                            }
+                            SONG_LYRICS_CHOICE -> {
+                                viewModel.leaveScreenText()
+                                viewModel.leaveLiveAudio()
+                                aiSubtitleActions.findLyrics()
+                            }
                             else -> viewModel.setSourcePreference(choice)
                         }
                     },
@@ -255,6 +287,7 @@ fun DualSubApp(
                     naturalSubtitlesEnabled = state.naturalSubtitlesEnabled,
                     onNaturalSubtitlesChange = viewModel::setNaturalSubtitlesEnabled,
                     onHideSoundCuesChange = viewModel::setHideSoundCues,
+                    onAiSentenceBreaksChange = viewModel::setAiSentenceBreaks,
                     wordLearningEnabled = state.wordLearningEnabled,
                     onWordLearningChange = viewModel::setWordLearningEnabled,
                     wordLearningTarget = state.wordLearningTarget,
@@ -398,11 +431,12 @@ private fun DualSubExperience(
     onTranscriptFollowChange: (TranscriptFollow) -> Unit = {},
     lockOverlayToVideo: Boolean = false,
     onLockOverlayToVideoChange: (Boolean) -> Unit = {},
-    preloadModelsEnabled: Boolean = true,
+    preloadModelsEnabled: Boolean = false,
     onPreloadModelsChange: (Boolean) -> Unit = {},
     naturalSubtitlesEnabled: Boolean = true,
     onNaturalSubtitlesChange: (Boolean) -> Unit = {},
     onHideSoundCuesChange: (Boolean) -> Unit = {},
+    onAiSentenceBreaksChange: (Boolean) -> Unit = {},
     wordLearningEnabled: Boolean = true,
     onWordLearningChange: (Boolean) -> Unit = {},
     wordLearningTarget: String = DEFAULT_WORD_LEARNING_TARGET,
@@ -528,6 +562,9 @@ private fun DualSubExperience(
     val differentTabAccounts by rememberDifferentTabAccounts()
     val snackbars = remember { SnackbarHostState() }
     val pageTabActions = rememberPageTabActions(tabActions, state.browserTabs, snackbars)
+    // Celebrations, effects and banners show only on the YouTube home page (docs/agents/ui-rules.md).
+    val onHomePage = rememberHomePageShown(state, tvLayout, tvHomeShown)
+    val holiday = rememberHolidayEffects(state.targetLanguage, state.sourcePreference, onHomePage)
 
     AppNavigation(
         onPractice = onVocabulary,
@@ -542,7 +579,14 @@ private fun DualSubExperience(
         tabActions = tabActions,
     ) { menuButton ->
         Scaffold(contentWindowInsets = contentInsets, snackbarHost = { SnackbarHost(snackbars) }, topBar = {
-            Surface {
+            // Ocean shades the top bar from its darkest colour down into the panel; other themes keep a flat bar.
+            Surface(
+                modifier = Modifier.background(topBarBrush()).testTag("main_top_bar"),
+                color = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                // The holiday greeting runs across the whole bar, under the two buttons drawn after it.
+                Box(Modifier.fillMaxWidth().statusBarsPadding()) { HolidayBannerSlot(holiday) }
                 // Top-aligned: a button moved below a corner camera hole leaves the other one where it was.
                 Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.Top) {
                     Box(Modifier.clearOfCornerCutout(start = true, TOP_BAR_BUTTON_WIDTH, TOP_BAR_BUTTON_HEIGHT)) { menuButton() }
@@ -562,6 +606,7 @@ private fun DualSubExperience(
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
+                    .holidayTapToSkip(holiday)
                     // Under TV home the remote reaches only TV home (its own focus group) and the top bar.
                     .focusProperties { canFocus = pageFocusable(tvLayout, tvHomeShown) },
             ) {
@@ -686,9 +731,12 @@ private fun DualSubExperience(
                     actions = TvLayerActions(onOpenVideo, tabActions, onShowSubtitles, onVocabulary, onProgress) { showSettings = true },
                     navigationOpen = navigationOpen,
                 )
+                // Holiday fireworks, snow or petals for a few seconds when the app opens (HolidayEffects.kt).
+                HolidayOverlay(holiday, videoOpen = state.activeVideoId != null)
             }
         }
     }
+    BindGameController(state, webController, enabled = !tvLayout, onCaptionVisibilityChange)
     if (showQuickSettings) {
         QuickLanguageSettingsDialog(
             sourcePreference = sourceChoiceSelection(state),
@@ -708,7 +756,7 @@ private fun DualSubExperience(
             onDismiss = { showQuickSettings = false },
         )
     }
-    WholeTranscriptPage(showWholeTranscript, state, webController) { showWholeTranscript = false }
+    WholeTranscriptPage(showWholeTranscript, state, webController, onWordClick) { showWholeTranscript = false }
     if (showSettings) {
         SubtitleSettingsDialog(
             autoPronounce = state.autoPronounce,
@@ -741,6 +789,8 @@ private fun DualSubExperience(
             onNaturalSubtitlesChange = onNaturalSubtitlesChange,
             hideSoundCues = state.hideSoundCues,
             onHideSoundCuesChange = onHideSoundCuesChange,
+            aiSentenceBreaks = state.aiSentenceBreaks,
+            onAiSentenceBreaksChange = onAiSentenceBreaksChange,
             onlineTranslation = state.onlineTranslationSettings(),
             wordLearningEnabled = state.wordLearningEnabled,
             onWordLearningChange = onWordLearningChange,
@@ -782,10 +832,16 @@ private fun WholeTranscriptPage(
     visible: Boolean,
     state: DualSubUiState,
     webController: YouTubeWebController,
+    onSelectWord: (WordTap) -> Unit,
     onDismiss: () -> Unit,
 ) {
     if (visible) {
-        PlayerWholeTranscript(state, onJump = { segment -> webController.replayFrom(segment.startMs / 1_000f) }, onDismiss = onDismiss)
+        PlayerWholeTranscript(
+            state,
+            onJump = { segment -> webController.replayFrom(segment.startMs / 1_000f) },
+            onSelectWord = onSelectWord,
+            onDismiss = onDismiss,
+        )
     }
 }
 
@@ -812,6 +868,9 @@ private fun SubtitlePanel(
 ) {
     var panelOffsetY by remember { mutableFloatStateOf(0f) }
     var panelHeightPx by remember { mutableFloatStateOf(0f) }
+    // The panel rises into place when it opens or comes back, instead of popping in.
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(rise) { rise.animateTo(1f, tween(PANEL_RISE_MILLIS, easing = LinearOutSlowInEasing)) }
     val minimumDismissDistancePx = with(LocalDensity.current) { 72.dp.toPx() }
     val scope = rememberCoroutineScope()
     val dragState = rememberDraggableState { delta ->
@@ -846,6 +905,10 @@ private fun SubtitlePanel(
         modifier = modifier
             .onSizeChanged { panelHeightPx = it.height.toFloat() }
             .offset { IntOffset(0, panelOffsetY.roundToInt()) }
+            .graphicsLayer {
+                alpha = rise.value
+                translationY = (1f - rise.value) * size.height * PANEL_RISE_SHARE
+            }
             .shadow(18.dp, RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp)),
         shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp),
         color = MaterialTheme.colorScheme.background,
@@ -903,9 +966,15 @@ private fun SubtitlePanel(
 
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 when {
-                    state.liveFallback -> LiveSubtitlePanel(state, onRetry, onWordClick)
+                    state.liveFallback ->
+                        LiveSubtitlePanel(
+                            state,
+                            onRetry,
+                            onWordClick,
+                            onSeekMs = { ms -> onReplay(SubtitleSegment(0, ms, ms, "", null)) },
+                        )
                     state.errorMessage != null -> CompactErrorPanel(state.errorMessage, onRetry)
-                    state.segments.isEmpty() -> CompactLoadingPanel(state.statusMessage ?: stringResource(R.string.player_loading_captions))
+                    state.segments.isEmpty() -> CaptionsLoadingPanel(state)
                     else -> TimelineWithAiTranscriptBanner(state, onWordClick, onReplay)
                 }
             }
@@ -1090,9 +1159,15 @@ private fun SideSubtitlePanel(
             if (!LocalFlatSubtitleLines.current) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             when {
-                state.liveFallback -> LiveSubtitlePanel(state, onRetry, onWordClick)
+                state.liveFallback ->
+                    LiveSubtitlePanel(
+                        state,
+                        onRetry,
+                        onWordClick,
+                        onSeekMs = { ms -> onReplay(SubtitleSegment(0, ms, ms, "", null)) },
+                    )
                 state.errorMessage != null -> CompactErrorPanel(state.errorMessage, onRetry)
-                state.segments.isEmpty() -> CompactLoadingPanel(state.statusMessage ?: stringResource(R.string.player_loading_captions))
+                state.segments.isEmpty() -> CaptionsLoadingPanel(state)
                 else -> TimelineWithAiTranscriptBanner(state, onWordClick, onReplay)
             }
         }
@@ -1106,38 +1181,41 @@ internal fun SubtitleTimeline(
     onReplay: (SubtitleSegment) -> Unit,
     dictation: DictationState? = null,
 ) {
+    val cursor = currentPlaybackCursor(state)
+    val currentIndex = cursor.currentIndex
+    val timelineState = state.withCursor(cursor)
     // When the panel is recreated after being closed, start the lazy list at the
     // current transcript row instead of item 0. This prevents long videos from
     // visibly walking through hundreds of rows before catching up.
-    val initialItemIndex = state.currentIndex
+    val initialItemIndex = currentIndex
         .coerceAtLeast(0)
         .coerceAtMost(state.segments.lastIndex.coerceAtLeast(0))
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialItemIndex)
     val browsing = rememberLearnerBrowsing(listState)
     val centre = state.transcriptFollow == TranscriptFollow.CENTER
-    FollowPlayingRow(listState, state, browsing, centre)
+    FollowPlayingRow(listState, timelineState, browsing, centre)
 
-    KeepActiveRowOnScreen(listState, state.currentIndex)
+    KeepActiveRowOnScreen(listState, currentIndex)
     PrepareUpcomingTokens(
         segments = state.segments,
-        currentIndex = state.currentIndex,
+        currentIndex = currentIndex,
         languageCode = state.resolvedSourceLanguage ?: state.sourcePreference,
-        enabled = state.wordLearningEnabled,
+        enabled = state.wordLearningEnabled || state.tapToLearnEnabled,
     )
 
     // TV layout: OK on a line's text opens its words (no touch to select them), and text is larger.
     val tvLayout = LocalTvLayout.current
-    val hiding = rememberPanelLineHiding(state, dictation, tvLayout)
+    val hiding = rememberPanelLineHiding(timelineState, dictation, tvLayout)
     val showOriginal = if (hiding.active) state.originalVisibility != CaptionVisibility.NEVER else state.showOriginal()
     val showTranslation = if (hiding.active) state.translatedVisibility != CaptionVisibility.NEVER else state.showTranslation()
     val sourceLanguage = state.resolvedSourceLanguage ?: state.sourcePreference
-    val activeWordIndex = if (state.wordHighlightEnabled) state.activeWordIndex else -1
+    val activeWordIndex = if (state.wordHighlightEnabled) cursor.activeWordIndex else -1
     var tvLine by remember { mutableStateOf<SubtitleSegment?>(null) }
     // Study tools → Loop button on the playing line (off by default); not on TV, where OK opens a line's words.
     val lineLoop = LocalLineLoop.current?.takeIf { !tvLayout && rememberStudySettings().value.loopButton }
     val activeRowFocus = remember { FocusRequester() }
     val fontScale = if (tvLayout) state.fontScale * TV_TEXT_SCALE else state.fontScale
-    BindTvPanelFocus(tvLayout, activeRowFocus, state.currentIndex)
+    BindTvPanelFocus(tvLayout, activeRowFocus, currentIndex)
     val onLight = appThemeIsLight()
     val originalColor = effectiveOriginalColor(state, onLight)
     val translatedColor = effectiveTranslatedColor(state, onLight)
@@ -1150,11 +1228,16 @@ internal fun SubtitleTimeline(
             verticalArrangement = Arrangement.spacedBy(5.dp),
         ) {
             itemsIndexed(state.segments, key = { _, segment -> segment.id }) { index, segment ->
-                val active = index == state.currentIndex
+                val active = index == currentIndex
                 val hidden = hiding.hidden(segment.id)
                 val reveal = hiding.revealAction(segment.id)
                 CompactSubtitleCard(
-                    hiddenHint = if (hidden) DictationCheck.hiddenDots(segment.originalText, sourceLanguage) else null,
+                    hiddenHint =
+                        when {
+                            !hidden -> null
+                            hiding.hinted(segment.id) -> DictationCheck.hintText(segment.originalText, sourceLanguage)
+                            else -> DictationCheck.hiddenDots(segment.originalText, sourceLanguage)
+                        },
                     onRevealHidden = reveal.takeIf { !tvLayout },
                     onHideLine = hiding.hideAction(segment.id).takeIf { !tvLayout },
                     segment = segment,
@@ -1194,8 +1277,8 @@ internal fun SubtitleTimeline(
         }
         JumpBackPill(
             listState = listState,
-            target = state.currentIndex,
-            startMs = state.segments.getOrNull(state.currentIndex)?.startMs,
+            target = currentIndex,
+            startMs = state.segments.getOrNull(currentIndex)?.startMs,
             modifier = Modifier.align(Alignment.BottomCenter),
             browsing = browsing,
             centre = centre,
@@ -1219,6 +1302,9 @@ private class PanelLineHiding(
         val key = DictationKey(videoId, lineId)
         return dictation?.isRevealed(key) == false || listening?.isRevealed(key) == false
     }
+
+    /** True when Dictation's Hint shows the first letters of the hidden line. */
+    fun hinted(lineId: Long): Boolean = dictation?.isHinted(DictationKey(videoId, lineId)) == true
 
     /** What shows a hidden line, or null when a tap can't (Dictation, or the line already shows). */
     fun revealAction(lineId: Long): (() -> Unit)? {
@@ -1307,7 +1393,9 @@ private fun FollowPlayingRow(
                     listState.animateScrollToItem(target)
                 }
             }
-            shouldPromoteActiveSubtitle(target, visibleItemIndices) -> {
+            // Give a manual look back the same grace period as the Now playing pill. A seek
+            // still wins above. Let the next line turn the page, never the timer itself.
+            !browsing.value && shouldPromoteActiveSubtitle(target, visibleItemIndices) -> {
                 listState.animateScrollToItem(target)
             }
         }
@@ -1465,13 +1553,26 @@ internal fun shouldFollowPlaybackSeek(previousIndex: Int, currentIndex: Int): Bo
     return currentIndex < previousIndex || currentIndex - previousIndex > 1
 }
 
+/**
+ * The captions still load. A live stream the page player already named offers AI live captions above
+ * the wait, so nobody waits for YouTube's captions to start them (owner ask 2026-12-12, GitHub build only).
+ */
 @Composable
-private fun CompactLoadingPanel(message: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(Modifier.size(34.dp), strokeWidth = 3.dp)
-            Spacer(Modifier.height(10.dp))
-            Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun CaptionsLoadingPanel(state: DualSubUiState) {
+    val message = state.statusMessage ?: stringResource(R.string.player_loading_captions)
+    val live = LIVE_AUDIO_CAPTIONS_BUILT && state.activeVideoId != null && state.pageLiveVideoId == state.activeVideoId
+    if (!live) {
+        CaptionsLoadingPlaceholder(message, state.activeVideoId)
+        return
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp)) {
+        Text(stringResource(R.string.live_audio_title), style = MaterialTheme.typography.labelMedium)
+        Spacer(Modifier.height(8.dp))
+        LiveAudioPanelOffer()
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(8.dp))
+            Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1484,6 +1585,14 @@ internal fun TranslatedSubtitleTimeline(
     onReplay: (SubtitleSegment) -> Unit,
 ) {
     val dictation = (LocalDictation.current ?: remember { DictationState() }).takeIf { state.dictationInPanel() && !LocalTvLayout.current }
+    val shadowing = LocalShadowing.current?.takeIf { state.shadowingInPanel() }
+    if (shadowing != null) {
+        Column(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxWidth().weight(1f)) { SubtitleTimeline(state, onWordClick = onWordClick, onReplay = onReplay) }
+            ShadowingStatusBar(shadowing)
+        }
+        return
+    }
     if (dictation == null) {
         SubtitleTimeline(state, onWordClick = onWordClick, onReplay = onReplay)
         return
@@ -1696,3 +1805,6 @@ private fun BindLineSoundReplay(
         onDispose { LineAudioBridge.unbindReplay(token) }
     }
 }
+
+private const val PANEL_RISE_MILLIS = 240
+private const val PANEL_RISE_SHARE = 0.3f

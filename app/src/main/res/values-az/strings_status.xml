@@ -10,6 +10,7 @@
     <string name="status_finding_caption_track">Ən yaxşı altyazı treki axtarılır…</string>
     <string name="status_preparing_subtitles">Oynatma yerinin yaxınlığındakı altyazılar hazırlanır…</string>
     <string name="status_downloading_translation_model">Tərcümə modeli endirilir…</string>
+    <string name="status_downloading_translation_language">Tərcümə üçün %1$s endirilir…</string>
     <string name="status_subtitles_load_failed">Altyazılar yüklənmədi. Davam etmək üçün yenidən cəhd edin.</string>
     <string name="status_original_captions_only">Yalnız orijinal altyazılar · tərcümə mümkün deyil</string>
     <string name="status_preparing_translation">Tərcümə hazırlanır: %1$s…</string>
@@ -32,6 +33,7 @@
     <string name="translation_issue_try_google">Google-u yenidən yoxla</string>
     <string name="translation_issue_ai_title">Sİ tərcüməsi dayandırılıb</string>
     <string name="translation_issue_ai_message">Sİ tərcüməsi alınmadı, ona görə əvəzində Google Tərcümənin sətirləri göstərilir. Tətbiq 30 saniyədən sonra Sİ-yə yenidən müraciət edir. Sİ açarınızı və onun gündəlik limitini Ayarlar → Sİ köməkçisi bölməsində yoxlayın.</string>
+    <string name="translation_issue_ai_reply_message">Sİ cavab verdi, amma tətbiqin istifadə edə biləcəyi tərcümə ilə yox, ona görə həmin sətirlərdə Google Tərcümənin sətirləri göstərilir. Tətbiq növbəti sətirlər üçün Sİ-yə müraciət etməyə davam edir və Sİ açarınız işləyir.</string>
     <string name="translation_issue_try_ai">Sİ-ni yenidən yoxla</string>
     <string name="problem_detail_show_more">Daha çox göstər</string>
     <string name="problem_detail_show_less">Daha az göstər</string>

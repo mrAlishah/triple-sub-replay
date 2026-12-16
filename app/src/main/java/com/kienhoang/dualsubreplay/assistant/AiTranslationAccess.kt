@@ -95,6 +95,8 @@ internal fun aiTranslationModel(
     transport: AiChatTransport,
     pacer: AiKeyPacer = AiKeyPacer.Shared,
     urgent: Boolean = false,
+    /** [AiReplyShape.PLAIN_TEXT] for a request answered in plain text, such as a word's meaning. */
+    shape: AiReplyShape = AiReplyShape.SUBTITLE_JSON,
 ): AiTranslationModel? {
     val provider = settings.provider
     return aiTranslationModel(
@@ -106,8 +108,18 @@ internal fun aiTranslationModel(
         transport,
         pacer,
         urgent = urgent,
+        shape = shape,
     )
 }
+
+/**
+ * What a request's answer looks like. Subtitle translations and sentence breaks are the
+ * `{"sentences":[{"id":…,"rows":[…]}]}` JSON, which Gemini and OpenAI are held to with a JSON schema.
+ * A word's meaning in its sentence, a line's word meanings and Translate again are plain text: held
+ * to that schema, Gemini answered a tapped word with `{"sentences": [{"id": 1, "rows": ["təxminən"]}]}`
+ * and the bar showed it as the meaning (lion737, #81, 2026-12-13).
+ */
+internal enum class AiReplyShape { SUBTITLE_JSON, PLAIN_TEXT }
 
 /**
  * [provider]'s model [model] with the user's keys for that provider, sending [effort] only as [aiEffortWire] allows. Null when
@@ -124,9 +136,10 @@ internal fun aiTranslationModel(
     pacer: AiKeyPacer = AiKeyPacer.Shared,
     dropRefusedEffort: Boolean = true,
     urgent: Boolean = false,
+    shape: AiReplyShape = AiReplyShape.SUBTITLE_JSON,
 ): AiTranslationModel? {
     if (keyStore.keys(provider).isEmpty() || model.isBlank()) return null
-    return KeyedAiTranslationModel(provider, model, baseUrl, keyStore, transport, pacer, effort, dropRefusedEffort, urgent)
+    return KeyedAiTranslationModel(provider, model, baseUrl, keyStore, transport, pacer, effort, dropRefusedEffort, urgent, shape)
 }
 
 /** The user's own [provider] keys and settings from the app's storage, for the chosen [model] and [effort]. */
@@ -137,6 +150,7 @@ internal fun Context.aiTranslationModelFor(
     transport: AiChatTransport,
     dropRefusedEffort: Boolean = true,
     urgent: Boolean = false,
+    shape: AiReplyShape = AiReplyShape.SUBTITLE_JSON,
 ): AiTranslationModel? =
     aiTranslationModel(
         provider,
@@ -147,6 +161,7 @@ internal fun Context.aiTranslationModelFor(
         transport,
         dropRefusedEffort = dropRefusedEffort,
         urgent = urgent,
+        shape = shape,
     )
 
 /**
@@ -299,6 +314,7 @@ private class KeyedAiTranslationModel(
     /** Subtitles go on without a refused setting; Test translation reports the refusal instead. */
     private val dropRefusedEffort: Boolean = true,
     private val urgent: Boolean = false,
+    shape: AiReplyShape = AiReplyShape.SUBTITLE_JSON,
 ) : AiTranslationModel {
     override val scope: String = aiTranslationScope(provider, model, chosenEffort)
 
@@ -315,7 +331,10 @@ private class KeyedAiTranslationModel(
     @Volatile private var effort = wantedEffort.takeUnless { AiRefusedSettings.refusedThinking(effortKey) }
 
     /** Cleared once the model refuses the JSON schema, so later requests do not fail first. */
-    @Volatile private var responseFormat = aiTranslationResponseFormat(provider).takeUnless { AiRefusedSettings.refusedFormat(refusalKey) }
+    @Volatile private var responseFormat =
+        aiTranslationResponseFormat(provider)
+            .takeIf { shape == AiReplyShape.SUBTITLE_JSON }
+            ?.takeUnless { AiRefusedSettings.refusedFormat(refusalKey) }
 
     override suspend fun ask(
         system: String,
@@ -358,6 +377,11 @@ private class KeyedAiTranslationModel(
      * thinking setting, is dropped and the request is sent again on the key's next turn ([nextTurn],
      * false when the key now rests). Sent at once, those two retries put a free key over 10 requests
      * a minute (AiRequestBudgetTest, 2026-11-15).
+     *
+     * The schema counts as refused only when the request without it then works. Before, any 400 or
+     * unknown-model error dropped it for the whole app run, even one that had nothing to do with it,
+     * and Gemini then sometimes answered in plain text: "The AI reply has no JSON." with three
+     * working keys (owner report 2026-12-11).
      */
     private suspend fun completeWhenBusy(
         apiKey: String,
@@ -366,6 +390,8 @@ private class KeyedAiTranslationModel(
         nextTurn: suspend () -> Boolean,
     ): AiReply {
         val waits = AI_BUSY_RETRY_DELAYS_MS.iterator()
+        var droppedFormat: String? = null
+        var formatTried = false
         while (true) {
             val request =
                 AiChatRequest(
@@ -379,14 +405,26 @@ private class KeyedAiTranslationModel(
                     responseFormat = responseFormat,
                 )
             try {
-                return withContext(Dispatchers.IO) { send(request, text) }
+                val reply = withContext(Dispatchers.IO) { send(request, text) }
+                if (droppedFormat != null) AiRefusedSettings.formatRefused(refusalKey)
+                return reply
             } catch (error: AiChatException) {
+                // Failed without the schema too: nothing shows it was the schema, so it is kept.
+                droppedFormat?.let {
+                    responseFormat = it
+                    droppedFormat = null
+                }
                 when {
                     text.started -> throw error
-                    responseFormat != null && error.kind in FORMAT_REFUSALS -> {
+                    !formatTried && responseFormat != null && error.kind in FORMAT_REFUSALS -> {
+                        formatTried = true
+                        droppedFormat = responseFormat
                         responseFormat = null
-                        AiRefusedSettings.formatRefused(refusalKey)
-                        if (!nextTurn()) throw error
+                        if (!nextTurn()) {
+                            responseFormat = droppedFormat
+                            droppedFormat = null
+                            throw error
+                        }
                     }
                     dropRefusedEffort && effort != null && error.kind in
                         setOf(

@@ -20,13 +20,21 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -47,7 +55,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
@@ -61,7 +71,6 @@ import androidx.webkit.WebViewFeature
 import com.kienhoang.dualsubreplay.BuildConfig
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.VideoKeys
-import com.kienhoang.dualsubreplay.playback.WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT
 import com.kienhoang.dualsubreplay.playback.OffScreenAdResume
 import com.kienhoang.dualsubreplay.playback.VideoPositionStore
 import com.kienhoang.dualsubreplay.playback.VideoResumeKeeper
@@ -69,9 +78,11 @@ import com.kienhoang.dualsubreplay.playback.WEB_VIDEO_STATE_SCRIPT
 import com.kienhoang.dualsubreplay.playback.VIDEO_SITE_DOCUMENT_START_ORIGINS
 import com.kienhoang.dualsubreplay.playback.WebVideoBridge
 import com.kienhoang.dualsubreplay.playback.WebVideoCommand
-import com.kienhoang.dualsubreplay.playback.WebVideoPlaybackService
+import com.kienhoang.dualsubreplay.playback.evaluateKeepPlayingWhenHiddenScript
+import com.kienhoang.dualsubreplay.playback.installKeepPlayingWhenHiddenScript
 import com.kienhoang.dualsubreplay.playback.isPlaying
 import com.kienhoang.dualsubreplay.playback.parseWebVideoPlayback
+import com.kienhoang.dualsubreplay.playback.startPlaybackServiceIfNeeded
 import com.kienhoang.dualsubreplay.playback.watchEarphonesUnplugged
 import com.kienhoang.dualsubreplay.playback.webVideoCommandScript
 import java.net.URI
@@ -316,6 +327,11 @@ internal class YouTubeWebController {
         scriptAction?.invoke(webPauseScript())
     }
 
+    /** Plays the page video on from where it is. */
+    fun play() {
+        scriptAction?.invoke(webPlayScript())
+    }
+
     /** Plays [word]'s clip in the page video; [muted] (a replay only for the card's sound) keeps it silent. */
     fun replayClip(
         word: com.kienhoang.dualsubreplay.data.SavedWord,
@@ -370,6 +386,13 @@ internal class YouTubeWebController {
 
     /** True while YouTube plays an ad (the page's last playback snapshot); the play modes leave it alone. */
     var adShowing = false
+
+    /**
+     * True while the tap bar shows a selected word or phrase: the play modes start no playback, so a
+     * word looked up during a pause between repeats or a Shadowing turn keeps its card. Their wait
+     * goes on once the card closes (25kiuo, #81, 2026-12-15).
+     */
+    @Volatile var playModesHeld = false
 
     /** True while a saved word's clip is about to play or plays; the play modes leave it alone. */
     val clipPlaying: Boolean get() = pendingClip != null || playingClipVideo != null
@@ -453,7 +476,19 @@ internal fun SingleYouTubePage(
     var webViewGeneration by remember { mutableIntStateOf(0) }
     var rendererRecoveryUsed by remember { mutableStateOf(false) }
     var webViewUnavailable by remember { mutableStateOf(false) }
-    var pageError by remember { mutableStateOf<String?>(null) }
+    var pageError by remember { mutableStateOf<PageProblem?>(null) }
+    var retryingOfflinePage by remember { mutableStateOf(false) }
+
+    // WebView keeps drawing the old document between reload() and the first new frame.
+    fun startPageLoad() {
+        retryingOfflinePage = nextRetryingOfflinePage(retryingOfflinePage, pageError, OfflineRetryEvent.START_LOAD)
+        pageError = null
+    }
+
+    fun finishOfflineRetry() {
+        retryingOfflinePage = nextRetryingOfflinePage(retryingOfflinePage, pageError, OfflineRetryEvent.STOPPED_OR_SETTLED)
+    }
+
     var fullscreenSession by remember { mutableStateOf<WebFullscreenSession?>(null) }
     var googleSignInInProgress by remember { mutableStateOf(false) }
     var signInStartedWithCookies by remember { mutableStateOf(false) }
@@ -503,7 +538,7 @@ internal fun SingleYouTubePage(
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.applyEmbeddedSecurityPolicy()
-            settings.mediaPlaybackRequiresUserGesture = true
+            settings.mediaPlaybackRequiresUserGesture = !lifecycleStarted
             settings.setSupportMultipleWindows(false)
             settings.setSupportZoom(false)
             settings.builtInZoomControls = false
@@ -543,15 +578,13 @@ internal fun SingleYouTubePage(
             if (tabActions != null) listenForVideoLongPress { longPressedLink = it }
             if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
                 if (playsOffScreen()) {
-                    WebViewCompat.addDocumentStartJavaScript(
-                        this,
-                        WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT,
-                        VIDEO_SITE_DOCUMENT_START_ORIGINS,
-                    )
+                    installKeepPlayingWhenHiddenScript(this, VIDEO_SITE_DOCUMENT_START_ORIGINS)
                 }
                 // Before the page player loads, so its caption downloads are kept for the full transcript.
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_CAPTION_CAPTURE_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
                 WebViewCompat.addDocumentStartJavaScript(this, WEB_HIDE_OPEN_APP_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_AUTO_UNMUTE_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
+                WebViewCompat.addDocumentStartJavaScript(this, WEB_PLAYBACK_SNAPSHOT_INSTALL_SCRIPT, VIDEO_SITE_DOCUMENT_START_ORIGINS)
             }
 
             webViewClient = object : WebViewClient() {
@@ -576,12 +609,14 @@ internal fun SingleYouTubePage(
                     }
                     return when (destination) {
                         EmbeddedNavigationDecision.OPEN_EXTERNAL -> {
+                            finishOfflineRetry()
                             view.stopLoading()
                             openExternalHttpsUrl(context, url)
                             true
                         }
 
                         EmbeddedNavigationDecision.BLOCK -> {
+                            finishOfflineRetry()
                             view.stopLoading()
                             true
                         }
@@ -618,13 +653,24 @@ internal fun SingleYouTubePage(
                 override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     youtubeNativeDialogVisible.value = false
-                    pageError = null
+                    startPageLoad()
                     if (url != null && handleMainFrameUrl(view, url)) return
                     reportNavigation(view, url)
                 }
 
+                override fun onPageCommitVisible(
+                    view: WebView,
+                    url: String?,
+                ) {
+                    finishOfflineRetry()
+                    // The first page has something on screen: the app-open logo can move (AppOpenMotion.kt).
+                    AppOpenMotion.markPageReady()
+                }
+
                 override fun onPageFinished(view: WebView, url: String?) {
                     super.onPageFinished(view, url)
+                    finishOfflineRetry()
+                    AppOpenMotion.markPageReady()
                     if (url != null && handleMainFrameUrl(view, url)) return
                     rendererRecoveryUsed = false
                     webViewUnavailable = false
@@ -636,15 +682,16 @@ internal fun SingleYouTubePage(
                     if (url != null && classifyMainFrameUrl(url) == EmbeddedNavigationDecision.BILIBILI_WEB) {
                         // Keeps a Bilibili sign-in, whose cookies the subtitle requests send.
                         cookies.flush()
-                        view.evaluateJavascript(WEB_HIDE_BILIBILI_APP_SCRIPT, null)
+                        hideBilibiliAppOverlay(view)
                         view.evaluateJavascript(webCaptionVisibilityScript(currentSuppressPageCaptions), null)
                     }
                     if (url?.let(::isVideoSiteUrl) == true && playsOffScreen()) {
-                        view.evaluateJavascript(WEB_KEEP_PLAYING_WHEN_HIDDEN_SCRIPT, null)
+                        evaluateKeepPlayingWhenHiddenScript(view)
                     }
                     if (url?.let(::isYouTubeWebUrl) == true) {
                         cookies.flush()
                         view.evaluateJavascript(WEB_HIDE_OPEN_APP_SCRIPT, null)
+                        view.evaluateJavascript(WEB_AUTO_UNMUTE_SCRIPT, null)
                         view.evaluateJavascript(webCaptionTrackSyncScript(currentCaptionTrackTarget), null)
                         view.evaluateJavascript(
                             webLiveCaptionConfigurationScript(currentLiveCaptionCaptureEnabled),
@@ -664,7 +711,13 @@ internal fun SingleYouTubePage(
                 ) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        pageError = resources.getString(R.string.player_youtube_could_not_load, error.description)
+                        finishOfflineRetry()
+                        pageError =
+                            if (pageFailedOffline(error.errorCode, context.hasInternetNow())) {
+                                PageProblem(resources.getString(R.string.player_no_internet), offline = true)
+                            } else {
+                                PageProblem(resources.getString(R.string.player_youtube_could_not_load, error.description))
+                            }
                     }
                 }
 
@@ -675,7 +728,8 @@ internal fun SingleYouTubePage(
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
                     if (request.isForMainFrame && errorResponse.statusCode >= 400) {
-                        pageError = resources.getString(R.string.player_youtube_http_error, errorResponse.statusCode)
+                        finishOfflineRetry()
+                        pageError = PageProblem(resources.getString(R.string.player_youtube_http_error, errorResponse.statusCode))
                     }
                 }
 
@@ -683,6 +737,7 @@ internal fun SingleYouTubePage(
                     view: WebView,
                     detail: RenderProcessGoneDetail,
                 ): Boolean {
+                    finishOfflineRetry()
                     val crashed = detail.didCrash()
                     val message = if (crashed) {
                         "The Android WebView renderer crashed."
@@ -700,7 +755,7 @@ internal fun SingleYouTubePage(
                             webViewUnavailable = false
                             webViewGeneration += 1
                         } else {
-                            pageError = resources.getString(reloadMessage)
+                            pageError = PageProblem(resources.getString(reloadMessage))
                         }
                     }
                     return true
@@ -748,6 +803,8 @@ internal fun SingleYouTubePage(
     PageTranslationReader(webView, active = pageActive)
     StudyPageScripts(webView, enabled = rememberStudySettings().value.blurBox, active = pageActive)
     LineAudioPageScripts(webView, active = pageActive)
+    ScreenTextReader(webView, onScreen = onScreen)
+    LiveAudioCaptionReader(webView, onScreen = onScreen)
     AdSkipPageScripts(
         webView,
         active = pageActive,
@@ -791,7 +848,7 @@ internal fun SingleYouTubePage(
                         currentOnPlaybackSecond(
                             selection.videoId,
                             position / 1000f,
-                            snapshot.liveCaption,
+                            captionOrScreenText(selection.videoId, snapshot.liveCaption),
                             snapshot.sessionId,
                         )
                     }
@@ -813,10 +870,10 @@ internal fun SingleYouTubePage(
                     val ticket = gate.request()
                     val requestedAt = now
                     lastRequest = now
-                    webView.evaluateJavascript(WEB_PLAYBACK_SNAPSHOT_SCRIPT) { rawValue ->
+                    fun acceptSnapshot(rawValue: String?) {
                         if (lastRequest == requestedAt) pending = false
-                        val snapshot = parseWebPlaybackSnapshot(rawValue) ?: return@evaluateJavascript
-                        if (!gate.accept(ticket, requestedUrl, webView.url, snapshot.url)) return@evaluateJavascript
+                        val snapshot = parseWebPlaybackSnapshot(rawValue) ?: return
+                        if (!gate.accept(ticket, requestedUrl, webView.url, snapshot.url)) return
                         latest = snapshot
                         controller.observePage(snapshot.url)
                         youtubePlayerControlsVisible.value = snapshot.controlsVisible
@@ -831,6 +888,13 @@ internal fun SingleYouTubePage(
                                 "captionMs=${snapshot.liveCaption?.mediaTimeMs} " +
                                 "accepted=$accepted paused=${snapshot.paused} buffering=${snapshot.buffering} " +
                                 "fullscreen=${fullscreenSession != null} orientation=${webView.resources.configuration.orientation}"
+                        }
+                    }
+                    webView.evaluateJavascript(WEB_PLAYBACK_SNAPSHOT_CALL_SCRIPT) { rawValue ->
+                        if (decodeScriptString(rawValue) == PLAYBACK_SNAPSHOT_REINSTALL) {
+                            webView.evaluateJavascript(WEB_PLAYBACK_SNAPSHOT_SCRIPT, ::acceptSnapshot)
+                        } else {
+                            acceptSnapshot(rawValue)
                         }
                     }
                 }
@@ -913,7 +977,7 @@ internal fun SingleYouTubePage(
                 keepPageShownOffScreen()
                 webView.evaluateJavascript(webVideoCommandScript(WebVideoCommand.Play), null)
             }
-            if (playback.isPlaying() && playsOffScreen()) WebVideoPlaybackService.startIfNeeded(context)
+            if (playback.isPlaying() && playsOffScreen()) startPlaybackServiceIfNeeded(context)
         }
     }
 
@@ -946,6 +1010,11 @@ internal fun SingleYouTubePage(
         val observer = LifecycleEventObserver { _, _ ->
             lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             onScreen.value = lifecycleStarted
+            // On screen a video starts with sound, also one opened without a tap (a shared link, a
+            // reopened tab), so YouTube does not start it muted behind "Tap to unmute". Off screen
+            // a page that loads (a renderer restart) still needs a tap, so nothing starts out loud
+            // behind another app. The rule counts when the page makes its video.
+            webView.settings.mediaPlaybackRequiresUserGesture = !lifecycleStarted
             // Leaving the screen saves the video's time now, in case Android stops the app next.
             if (!lifecycleStarted) resumeKeeper.flush()
             when {
@@ -962,6 +1031,7 @@ internal fun SingleYouTubePage(
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
+        webView.settings.mediaPlaybackRequiresUserGesture = !lifecycleStarted
         if (lifecycleStarted) webView.onResume() else webView.onPause()
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
@@ -1000,19 +1070,38 @@ internal fun SingleYouTubePage(
             factory = { webView },
             modifier = Modifier.fillMaxSize(),
         )
-        pageError?.let { message ->
+        val reloadPage = {
+            startPageLoad()
+            rendererRecoveryUsed = false
+            if (webViewUnavailable) {
+                webViewUnavailable = false
+                webViewGeneration += 1
+            } else {
+                webView.reload()
+            }
+        }
+        val shownProblem = pageError
+        // Offline: the page reloads by itself once the phone is back online (Reload still works meanwhile).
+        LaunchedEffect(shownProblem) {
+            if (shownProblem?.offline == true) context.internetOnline().whileOnline { reloadPage() }
+        }
+        val waiting = retryingOfflinePage && shownProblem == null
+        if (shownProblem?.offline == true || waiting) {
+            DisposableEffect(webView) {
+                val previous = webView.importantForAccessibility
+                webView.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                onDispose { webView.importantForAccessibility = previous }
+            }
+        }
+        if (waiting) {
+            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                Box(contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            }
+        }
+        shownProblem?.let { problem ->
             WebPageErrorCard(
-                message = message,
-                onReload = {
-                    pageError = null
-                    rendererRecoveryUsed = false
-                    if (webViewUnavailable) {
-                        webViewUnavailable = false
-                        webViewGeneration += 1
-                    } else {
-                        webView.reload()
-                    }
-                },
+                problem = problem,
+                onReload = reloadPage,
                 modifier = Modifier.align(Alignment.Center),
             )
         }
@@ -1035,6 +1124,9 @@ internal fun SingleYouTubePage(
             ),
         ) {
             RemeasureFullscreenInsets(fullscreenView = session.view, webView = webView)
+            // Fullscreen is a window of its own, so its keys never reach MainActivity: the game
+            // controller did nothing here (lion737, Discussion #81, 2026-12-10).
+            GameControllerInDialog()
             // Fullscreen is a window of its own, so the root's tap-elsewhere never sees a tap on the
             // video here: the word tap bar stayed open until its X (lion737, Discussion #81, 2026-12-04).
             val phraseSelection = rememberPhraseSelection()
@@ -1079,22 +1171,103 @@ internal fun WebView.destroySafely() {
 
 @Composable
 internal fun WebPageErrorCard(
-    message: String,
+    problem: PageProblem,
     onReload: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    if (problem.offline) {
+        OfflinePage(problem.message, onReload, modifier)
+        return
+    }
     Surface(
-        modifier = modifier.padding(24.dp).widthIn(max = 420.dp),
+        modifier = modifier.padding(24.dp).widthIn(max = 420.dp).testTag("page_error_card"),
         shape = MaterialTheme.shapes.large,
         tonalElevation = 8.dp,
         shadowElevation = 8.dp,
     ) {
         Column(Modifier.padding(20.dp)) {
             Text(stringResource(R.string.player_youtube_unavailable), style = MaterialTheme.typography.titleMedium)
-            Text(message, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
+            Text(problem.message, modifier = Modifier.padding(top = 8.dp, bottom = 16.dp))
             Button(onClick = onReload, modifier = Modifier.align(Alignment.End)) {
                 Text(stringResource(R.string.player_reload))
             }
         }
     }
 }
+
+/** Cover the entire native error document, including its technical text and touch targets. */
+@Composable
+private fun OfflinePage(
+    message: String,
+    onReload: () -> Unit,
+    modifier: Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxSize().testTag("page_offline_card"),
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground,
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+        ) {
+            Icon(
+                Icons.Default.CloudOff,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape).padding(20.dp).size(36.dp),
+            )
+            Text(message, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
+            Button(onClick = onReload, modifier = Modifier.widthIn(min = 144.dp)) {
+                Text(stringResource(R.string.player_reload))
+            }
+        }
+    }
+}
+
+/** Why the page could not show: [offline] when the phone had no internet, so it reloads once it is back. */
+internal data class PageProblem(
+    val message: String,
+    val offline: Boolean = false,
+)
+
+internal enum class OfflineRetryEvent {
+    START_LOAD,
+    STOPPED_OR_SETTLED,
+}
+
+/**
+ * Whether WebView is still replacing a failed offline document during a reload or navigation.
+ *
+ * `reloadPage()` clears [problem] before `onPageStarted` fires, so starting a load with no current
+ * [problem] keeps an in-flight offline retry covered until the new page commits, finishes, fails,
+ * or is stopped.
+ */
+internal fun nextRetryingOfflinePage(
+    retryingOfflinePage: Boolean,
+    problem: PageProblem?,
+    event: OfflineRetryEvent,
+): Boolean =
+    when (event) {
+        OfflineRetryEvent.START_LOAD -> problem?.offline ?: retryingOfflinePage
+        OfflineRetryEvent.STOPPED_OR_SETTLED -> false
+    }
+
+/**
+ * The text read from the picture, or the AI captions from the video's sound, stand in while the page
+ * shows no captions; either replaces them when it was picked over them in the Original language list
+ * (or the panel's "Start AI live captions").
+ */
+private fun captionOrScreenText(
+    videoId: String,
+    caption: LiveCaptionSample?,
+): LiveCaptionSample? =
+    if (ScreenTextBridge.replacesCaptions(videoId)) {
+        ScreenTextBridge.liveSample(videoId)
+    } else if (LiveAudioCaptionBridge.replacesCaptions(videoId)) {
+        // "AI live real-time (Gemini)" picked: its lines, never the page's captions, until it is left.
+        LiveAudioCaptionBridge.liveSample(videoId)
+    } else {
+        caption?.takeIf { it.present } ?: ScreenTextBridge.liveSample(videoId) ?: LiveAudioCaptionBridge.liveSample(videoId) ?: caption
+    }

@@ -9,7 +9,7 @@ import org.json.JSONObject
 import java.util.Locale
 
 /** At most this many actions run for one question; reading the screen, searches and video suggestions do not count. */
-internal const val MAX_AI_ACTIONS_PER_ANSWER = 3
+internal const val MAX_AI_ACTIONS_PER_ANSWER = 6
 
 /** Videos one answer can suggest with an Open card, from the app's YouTube search. */
 internal const val MAX_AI_VIDEO_SUGGESTIONS = 5
@@ -18,7 +18,7 @@ internal const val MAX_AI_VIDEO_SUGGESTIONS = 5
  * One question asks the service at most this many times: once, then again after each round of
  * actions, for example a screenshot, a search, then the suggestions it found.
  */
-internal const val MAX_AI_REQUESTS_PER_ANSWER = 6
+internal const val MAX_AI_REQUESTS_PER_ANSWER = 10
 
 /** Lines before and after the current one that reading the screen returns at most. */
 internal const val MAX_AI_LOOK_LINES_AROUND = 2
@@ -39,10 +39,10 @@ private object AiChoices {
 internal val AI_SUBTITLE_COLORS = listOf("ice_white", "sky_blue", "mint", "amber", "rose", "lavender")
 
 /** The keys of `SubtitleBoxBackgroundOption`; a test keeps them equal. */
-internal val AI_OVERLAY_BACKGROUNDS = listOf("deep_teal", "black", "navy", "slate", "plum", "forest")
+internal val AI_OVERLAY_BACKGROUNDS = listOf("app_theme", "deep_teal", "black", "navy", "slate", "plum", "forest")
 
 /** The keys of `AppColorThemeOption`; a test keeps them equal. */
-internal val AI_APP_COLORS = listOf("deep_teal", "black", "navy", "slate", "plum", "forest", "light")
+internal val AI_APP_COLORS = listOf("ocean", "deep_teal", "black", "navy", "slate", "plum", "forest", "light")
 
 /** The keys of `AppThemeAccentOption`; a test keeps them equal. */
 internal val AI_ACCENT_COLORS = listOf("cyan", "blue", "mint", "amber", "rose", "lavender")
@@ -55,7 +55,7 @@ internal val AI_DAILY_GOALS = listOf("off", "5", "10", "15", "20", "30", "45", "
 
 /** The keys of `StudyPlayMode`; a test keeps them equal. */
 internal val AI_STUDY_PLAY_MODES =
-    listOf("normal", "pause_after_line", "read_first", "listen_first", "dictation", "repeat_line", "new_word_lines")
+    listOf("normal", "pause_after_line", "read_first", "listen_first", "dictation", "repeat_line", "shadowing", "new_word_lines")
 
 /** The keys of `SkipSilence`; a test keeps them equal. */
 internal val AI_SKIP_SILENCE = listOf("off", "2x", "4x", "jump")
@@ -132,10 +132,12 @@ internal enum class AiSetting(
     PREPARE_MEANINGS("prepare_meanings_ahead"),
     TRANSLATE_AGAIN("translate_line_again"),
     TAP_BAR_READING("tap_bar_reading"),
+    LINKED_WORDS("linked_word_glow"),
     WORD_LEARNING_MODE("word_learning_mode"),
     COLORED_SUBTITLE_LINES("colored_subtitle_lines", listOf("original", "translation", "both")),
     TAP_WORD_FOR_DEFINITION("tap_word_for_definition"),
     HIGHLIGHT_ACTIVE_SENTENCE_ONLY("highlight_active_sentence_only"),
+    AI_WORD_MATCHING("ai_word_matching"),
     OVERLAY_IN_FULLSCREEN("overlay_in_fullscreen"),
     OVERLAY_WHEN_ROTATED("overlay_when_rotated"),
     OVERLAY_ON_SHORTS("overlay_on_shorts"),
@@ -156,10 +158,13 @@ internal enum class AiSetting(
     LISTEN_FIRST_REPLAY("study_listen_first_replay"),
     LISTEN_HIDDEN_PLAYS("study_listen_first_hidden_plays", AI_LISTEN_HIDDEN_PLAYS),
     LISTEN_SHOWN_PLAYS("study_listen_first_shown_plays", AI_LISTEN_SHOWN_PLAYS),
+    LISTEN_PAUSE_AFTER("study_listen_first_pause_after"),
     SKIP_SILENCE("skip_silence", AI_SKIP_SILENCE),
     KNOWN_WORDS("known_words", AI_KNOWN_WORDS_MODES),
     KNOWN_WORDS_AFTER("known_words_after", AI_KNOWN_WORDS_AFTER),
     MARK_NEW_WORDS("mark_new_words"),
+    MARK_LEARNING_WORDS("mark_learning_words"),
+    MARK_LOOKED_UP_WORDS("mark_looked_up_words"),
     SEND_TO_ANKIDROID("send_to_ankidroid"),
     SEND_TO_APP("send_to_app", AI_SEND_TO_APPS),
 
@@ -195,11 +200,17 @@ internal enum class AiSetting(
     SLEEP_TIMER_QUICK("sleep_timer_in_quick_settings"),
     WHOLE_TRANSCRIPT("whole_transcript"),
 
-    /** Settings → App updates (2026-10-30): reads GitHub once a day, so it waits for a tap. */
+    /** Settings → Updates & messages (2026-10-30): reads GitHub once a day, so it waits for a tap. */
     UPDATE_REMINDERS("update_reminders", asks = true),
 
-    /** Settings → App updates: downloads and installs a new version, so it waits for a tap. */
+    /** Settings → Updates & messages: downloads and installs a new version, so it waits for a tap. */
     APP_AUTO_UPDATE("auto_update", asks = true),
+
+    /** Settings → Updates & messages (2026-12-09): the menu's Messages; both builds. */
+    MESSAGES_FROM_US("messages_from_us"),
+
+    /** Settings → Updates & messages (2026-12-14): New Year, Christmas and Lunar New Year looks; both builds. */
+    HOLIDAY_EFFECTS("holiday_effects"),
 
     /** Settings → Android TV (beta, 2026-10-30): changes the whole screen, so it waits for a tap; only a TV uses it. */
     TV_LAYOUT("tv_layout", asks = true),
@@ -207,6 +218,9 @@ internal enum class AiSetting(
     /** Settings → Beta (2026-11-17): Bilibili and Bilibili International in the tabs. */
     BILIBILI("bilibili"),
     BILIBILI_TV("bilibili_international"),
+
+    /** Settings → Beta (2026-12-09): "Text on the video" in the Original language list and the no-captions card. */
+    TEXT_ON_THE_VIDEO("text_on_the_video"),
 
     /** Of the open video only; YouTube may reset it on the next one. */
     PLAYBACK_SPEED("playback_speed", emptyList(), 0.25f..2f),
@@ -394,12 +408,28 @@ internal val AiAction.asksAfterOtherText: Boolean
 internal val AiAction.asksWithFullAccess: Boolean
     get() = this is AiAction.RemoveApiKey || this is AiAction.Reset
 
+/**
+ * The assistant's own settings, its keys, saved-word edits and resets. Without full access they are
+ * still offered, but each waits for the user's Allow tap (owner pick 2026-12-10), so asking for one
+ * never ends in "I can't". Reading the saved words is not here: it still needs full access, because
+ * its result goes straight to the model.
+ */
+internal val AiAction.needsAllowWithoutFullAccess: Boolean
+    get() =
+        this is AiAction.ChangeAiSetting || this is AiAction.AddApiKey || this is AiAction.RemoveApiKey ||
+            this is AiAction.DeleteSavedWord || this is AiAction.EditSavedWord || this is AiAction.Reset
+
 /** Whether [action] waits for the user's tap; [otherText] means subtitles, web pages, files or error text were read. */
 internal fun aiActionAsks(
     action: AiAction,
     fullAccess: Boolean,
     otherText: Boolean,
-): Boolean = if (fullAccess) action.asksWithFullAccess else action.alwaysAsks || (otherText && action.asksAfterOtherText)
+): Boolean =
+    if (fullAccess) {
+        action.asksWithFullAccess
+    } else {
+        action.alwaysAsks || action.needsAllowWithoutFullAccess || (otherText && action.asksAfterOtherText)
+    }
 
 /** What a chip shows next to the action; also how it is saved. */
 internal enum class AiActionKind(
@@ -670,7 +700,16 @@ private val CHOICE_ALIASES =
 private val SETTING_CHOICE_ALIASES by lazy {
     mapOf(
         AiSetting.APP_COLORS to mapOf("white" to "light", "green" to "forest", "purple" to "plum", "blue" to "navy", "dark" to "deep_teal"),
-        AiSetting.OVERLAY_BACKGROUND to mapOf("green" to "forest", "purple" to "plum", "blue" to "navy"),
+        AiSetting.OVERLAY_BACKGROUND to
+            mapOf(
+                "green" to "forest",
+                "purple" to "plum",
+                "blue" to "navy",
+                "theme" to "app_theme",
+                "match_theme" to "app_theme",
+                "match_app_theme" to "app_theme",
+                "default" to "app_theme",
+            ),
         AiSetting.ACCENT_COLOR to
             mapOf("teal" to "cyan", "green" to "mint", "yellow" to "amber", "red" to "rose", "pink" to "rose", "purple" to "lavender"),
         AiSetting.STUDY_PLAY_MODE to
@@ -684,6 +723,9 @@ private val SETTING_CHOICE_ALIASES by lazy {
                 "one_new_word" to "new_word_lines",
                 "dictation_mode" to "dictation",
                 "type_what_you_hear" to "dictation",
+                "shadow" to "shadowing",
+                "say_it_back" to "shadowing",
+                "speak_after" to "shadowing",
             ),
         AiSetting.SKIP_SILENCE to mapOf("2" to "2x", "double" to "2x", "4" to "4x", "skip" to "jump"),
         AiSetting.TRANSCRIPT_FOLLOW to
@@ -859,7 +901,9 @@ internal fun aiSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (pause_after_line pauses after each line, read_first stops at each line's start, listen_first hides subtitles " +
                 "until each line ends, dictation hides each line until the user types what they heard and checks it in the " +
-                "subtitle panel, repeat_line plays each line study_repeat_count times, new_word_lines pauses after lines " +
+                "subtitle panel, repeat_line plays each line study_repeat_count times, shadowing pauses after each line " +
+                "while the user says it aloud, then plays on, " +
+                "new_word_lines pauses after lines " +
                 "with exactly one new word and needs known_words on; all need the full transcript)"
         AiSetting.STUDY_REPEAT_COUNT ->
             choiceList(setting.choices) +
@@ -970,8 +1014,12 @@ private fun otherSettingValues(setting: AiSetting): String =
         AiSetting.LISTEN_FIRST_REPLAY ->
             choiceList(setting.choices) +
                 " (Then replay it with subtitles, under play_mode listen_first: each line plays study_listen_first_hidden_plays " +
-                "times without subtitles, then study_listen_first_shown_plays times with them, then the next line plays, with " +
-                "no pause; off by default)"
+                "times without subtitles, then study_listen_first_shown_plays times with them, then the next line plays " +
+                "(or the video pauses when study_listen_first_pause_after is on); off by default)"
+        AiSetting.LISTEN_PAUSE_AFTER ->
+            choiceList(setting.choices) +
+                " (with study_listen_first_replay on: after a line's last play the video pauses until the user plays on or " +
+                "taps Next, instead of going on; off by default)"
         AiSetting.LISTEN_HIDDEN_PLAYS ->
             choiceList(setting.choices) + " (plays of each line without subtitles when study_listen_first_replay is on; 1 by default)"
         AiSetting.LISTEN_SHOWN_PLAYS ->
@@ -986,6 +1034,11 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (with meaning_in_context on, asks the AI about every word of each line while it plays, so tapped words show " +
                 "their meaning at once; uses the user's key even for lines they don't tap; off by default)"
+        AiSetting.AI_WORD_MATCHING ->
+            choiceList(setting.choices) +
+                " (Word colors: while the translation line is colored, asks the AI which words of the translation render " +
+                "each word of the playing line, so they share its color; uses the user's key for every line that plays; " +
+                "off by default)"
         AiSetting.TRANSLATE_AGAIN ->
             choiceList(setting.choices) +
                 " (adds Translate again to the tap bar's list: the AI translates the selected line's sentence again with the " +
@@ -994,6 +1047,31 @@ private fun otherSettingValues(setting: AiSetting): String =
             choiceList(setting.choices) +
                 " (Flat subtitle lines: transcript lines sit flat on the panel without boxes and only the playing line has " +
                 "a soft background; off by default, then each line is an outlined box)"
+        else -> wordLearningSettingValues(setting)
+    }
+
+/** What the Word learning and other settings [otherSettingValues] doesn't list take. */
+private fun wordLearningSettingValues(setting: AiSetting): String =
+    when (setting) {
+        AiSetting.WORD_LEARNING_MODE -> choiceList(setting.choices) + " (colors the words of subtitle lines by part of speech)"
+        AiSetting.LINKED_WORDS ->
+            choiceList(setting.choices) +
+                " (Light up matching words: tapping a word in the original or translation line also lights up the words " +
+                "that mean it in the other line, only when the match is sure; off by default)"
+        AiSetting.TEXT_ON_THE_VIDEO ->
+            choiceList(setting.choices) +
+                " (Settings → Beta → Text on the video: the Original language list offers Text on the video and a video " +
+                "with no captions offers Read the text on the video, which read the subtitles burned into the picture on " +
+                "the phone; off by default)"
+        AiSetting.MESSAGES_FROM_US ->
+            choiceList(setting.choices) +
+                " (Messages from us: news, calls for testers and holiday letters from the DualSub Replay team in the menu's " +
+                "Messages; on by default; off, no new message arrives, nothing shows as new, and the app stops asking " +
+                "GitHub for messages, while messages already there stay until deleted)"
+        AiSetting.HOLIDAY_EFFECTS ->
+            choiceList(setting.choices) +
+                " (Holiday effects: fireworks and a greeting in the top bar on Jan 1, snow on Dec 25, Lunar New Year for " +
+                "Vietnamese, Chinese and Korean learners, and the Santa hat on the logo from Dec 15 to Jan 1; on by default)"
         else -> choiceList(setting.choices)
     }
 

@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performScrollTo
 import com.kienhoang.dualsubreplay.data.ImmersionDay
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 import java.time.DayOfWeek
@@ -58,6 +57,44 @@ class ProgressScreenTest {
         compose.onNodeWithTag("progress_period_all").performClick()
         compose.onNodeWithText("4 videos · 0 saved words").assertExists()
         saveUiEvidence("progress-all")
+    }
+
+    @Test fun knownWordsShowPerLanguage() {
+        compose.setContent {
+            DualSubTheme {
+                ProgressContent(
+                    days = listOf(ImmersionDay(today, "ja", 12 * 60_000L, 2)),
+                    savedWordsByLanguage = emptyMap(),
+                    goalMinutes = 20,
+                    today = today,
+                    firstDayOfWeek = DayOfWeek.MONDAY,
+                    knownWords = listOf("ja" to 1_240, "en" to 1),
+                    onGoalChange = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithTag("progress_known_ja").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1240 words marked as known").assertExists()
+        compose.onNodeWithText("1 word marked as known").assertExists()
+        saveUiEvidence("progress-known-words")
+    }
+
+    @Test fun noKnownWordsNoSection() {
+        compose.setContent {
+            DualSubTheme {
+                ProgressContent(
+                    days = emptyList(),
+                    savedWordsByLanguage = emptyMap(),
+                    goalMinutes = 0,
+                    today = today,
+                    firstDayOfWeek = DayOfWeek.MONDAY,
+                    onGoalChange = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        compose.onNodeWithText("Known words").assertDoesNotExist()
     }
 
     @Test fun emptyHistoryExplainsHowToStart() {
@@ -109,27 +146,6 @@ class ProgressScreenTest {
         compose.onNodeWithTag("daily_goal_save").performClick()
         compose.onNodeWithTag("progress_goal_text").assertTextEquals("No daily goal")
         compose.runOnIdle { assertEquals(listOf(30, 0), changes) }
-    }
-
-    @Test fun firstLaunchGoalStepCanBeSetOrSkipped() {
-        var result: Int? = -1
-        compose.setContent {
-            DualSubTheme { DailyGoalSetupScreen(onFinish = { result = it }) }
-        }
-        compose.onNodeWithTag("daily_goal_setup").assertIsDisplayed()
-        saveUiEvidence("daily-goal-setup")
-        compose.onNodeWithTag("daily_goal_skip").performClick()
-        compose.runOnIdle { assertNull(result) }
-    }
-
-    @Test fun firstLaunchGoalStepReturnsTheChosenMinutes() {
-        var result: Int? = null
-        compose.setContent {
-            DualSubTheme { DailyGoalSetupScreen(onFinish = { result = it }) }
-        }
-        compose.onNodeWithTag("daily_goal_30").performClick()
-        compose.onNodeWithTag("daily_goal_confirm").performClick()
-        compose.runOnIdle { assertEquals(30, result) }
     }
 
     @Test fun milestoneBadgesShowWhatWasReachedAndTheNextGoal() {

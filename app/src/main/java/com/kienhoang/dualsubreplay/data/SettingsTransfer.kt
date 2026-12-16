@@ -68,6 +68,7 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "recent_target_languages" to backup(S),
         // Reading, layout and captions.
         "font_scale" to share(F),
+        "fullscreen_font_scale" to share(F),
         "portrait_panel_fit_offset_fraction" to share(F),
         "landscape_split_enabled" to share(B),
         "landscape_video_fraction" to share(F),
@@ -94,6 +95,8 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "lock_overlay_to_video_player" to share(B),
         "overlay_vertical_position" to backup(F),
         "overlay_side_position" to backup(F),
+        "overlay_fullscreen_vertical_position" to backup(F),
+        "overlay_fullscreen_side_position" to backup(F),
         "collapsed_cc_horizontal_position" to backup(F),
         "collapsed_cc_vertical_position" to backup(F),
         // Colors and theme.
@@ -105,23 +108,32 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "app_color_theme" to share(S),
         "app_theme_accent" to share(S),
         "flat_subtitle_lines" to share(B),
+        "bright_playing_line" to share(B),
         // Word learning and the word card.
         "auto_pronounce" to share(B),
         "pronunciation_volume" to share(F),
         "phone_voice" to share(B),
         "tap_bar_reading" to share(B),
+        "linked_word_glow" to share(B),
         "tap_bar_copy" to share(B),
         "tap_bar_translate" to share(B),
         "tap_bar_pronounce" to share(B),
         "tap_bar_anki" to share(B),
         "tap_bar_google_translate" to share(B),
+        "tap_bar_dictionaries" to share(B),
+        // The learner's own dictionary addresses: a door to sites a friend didn't choose, so backups only.
+        OWN_DICTIONARIES_PREFERENCE to backup(S),
+        "game_controller_seen" to never(B),
         // Add to Anki picks from the ▾ list today, until its icon joins the tap bar: phone state.
         "tap_bar_anki_picks" to never(S),
+        "tap_bar_google_translate_picks" to never(S),
+        "tap_bar_dictionaries_picks" to never(S),
         "meaning_order" to share(S),
         "word_learning_mode_enabled" to share(B),
         "word_learning_target" to share(S),
         "tap_to_learn_enabled" to share(B),
         "word_learning_active_only" to share(B),
+        "word_color_hidden_types" to share(S),
         "kanji_details" to share(B),
         "word_card_kanji_open" to share(B),
         "word_card_hanzi_open" to share(B),
@@ -130,6 +142,8 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "known_words_mode" to share(S),
         "known_words_after" to share(I),
         "mark_new_words" to share(B),
+        "mark_learning_words" to share(B),
+        "mark_looked_up_words" to share(B),
         // Study tools and flashcards; which flashcard app and deck depends on this phone's apps.
         "study_play_mode" to share(S),
         "study_repeat_count" to share(I),
@@ -137,6 +151,7 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "study_listen_first_replay" to share(B),
         "study_listen_first_hidden_plays" to share(I),
         "study_listen_first_shown_plays" to share(I),
+        "study_listen_first_pause_after" to share(B),
         "slow_replay_second_tap" to share(B),
         "slow_replay_speed" to share(S),
         "skip_silence" to share(S),
@@ -174,10 +189,13 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "daily_goal_prompt_completed" to backup(B),
         "app_auto_update" to backup(B),
         "update_reminders" to backup(B),
+        "messages_from_us" to backup(B),
+        "holiday_effects" to backup(B),
         "tv_layout" to backup(B),
         "tv_settings_search_visible" to backup(B),
         "beta_bilibili" to share(B),
         "beta_bilibili_tv" to share(B),
+        "beta_read_text_on_video" to share(B),
         "beta_bilibili_opened" to backup(B),
         "beta_bilibili_tv_opened" to backup(B),
         // AI: backups only, so a shared link can never turn on anything that uses an API key.
@@ -185,7 +203,9 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "ai_subtitle_translation_only" to backup(B),
         "ai_translation_model" to backup(S),
         "meaning_in_context" to backup(B),
+        AI_SENTENCE_BREAKS_PREFERENCE to backup(B),
         "prepare_meanings_ahead" to backup(B),
+        "ai_word_matching" to backup(B),
         "translate_line_again" to backup(B),
         "ai_enabled" to backup(B),
         "ai_provider" to backup(S),
@@ -205,6 +225,7 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "app_language" to never(S),
         "guide_completed" to never(B),
         "onboarding_completed" to never(B),
+        "app_open_week" to never(S),
         "last_browser_url" to never(S),
         "browser_tabs" to never(S),
         "different_tab_accounts" to never(B),
@@ -223,6 +244,10 @@ internal val SETTING_SPECS: Map<String, SettingSpec> =
         "star_prompt_asks" to never(I),
         "star_prompt_done" to never(B),
         "milestone_seen_hours" to never(I),
+        "crash_exits_checked_at" to never(I),
+        "color_defaults_checked" to never(B),
+        "ocean_theme_offer" to never(S),
+        "ocean_theme_kept_box" to never(B),
     ) + FORK_SETTING_SPECS
 
 /** The AI model picked for each service (`ai_model_gemini`, …), kept in backups. */
@@ -364,11 +389,29 @@ internal data class BackupContents(
     /** Null when the backup has no Practice words. */
     val words: List<SavedWord>?,
     val knownWords: Map<String, Set<String>> = emptyMap(),
+    val ignoredWords: Map<String, Set<String>> = emptyMap(),
     /** Stories by language ("ja" kanji, "zh" hanzi), then by character. */
     val stories: Map<String, Map<String, String>> = emptyMap(),
     /** Null when the backup has no Progress. */
     val progress: List<ImmersionDay>?,
 )
+
+private fun parseWordMap(languages: JSONObject?): Map<String, Set<String>> =
+    languages
+        ?.let { map ->
+            var total = 0
+            map
+                .keys()
+                .asSequence()
+                .filter { it.matches(LANGUAGE_CODE) }
+                .associateWith { language ->
+                    val list = map.optJSONArray(language) ?: JSONArray()
+                    total += list.length()
+                    require(total <= MAX_KNOWN_WORDS) { "Too many known words." }
+                    val words = (0 until list.length()).mapNotNull { list.opt(it) as? String }
+                    words.filter { it.isNotBlank() && it.length <= 200 }.toSet()
+                }.filterValues { it.isNotEmpty() }
+        }.orEmpty()
 
 internal fun encodeBackup(contents: BackupContents): String {
     val json =
@@ -393,6 +436,14 @@ internal fun encodeBackup(contents: BackupContents): String {
                         contents.knownWords.toSortedMap().forEach { (language, keys) -> put(language, JSONArray(keys.sorted())) }
                     },
                 )
+                if (contents.ignoredWords.isNotEmpty()) {
+                    put(
+                        "ignoredWords",
+                        JSONObject().apply {
+                            contents.ignoredWords.toSortedMap().forEach { (language, keys) -> put(language, JSONArray(keys.sorted())) }
+                        },
+                    )
+                }
                 put(
                     "stories",
                     JSONObject().apply {
@@ -457,23 +508,8 @@ internal fun parseBackup(text: String): BackupContents {
         json.optJSONObject("practice")?.let { practice ->
             parseTransfer(practice.toString()).backup ?: emptyList()
         }
-    val knownWords =
-        json
-            .optJSONObject("knownWords")
-            ?.let { languages ->
-                var total = 0
-                languages
-                    .keys()
-                    .asSequence()
-                    .filter { it.matches(LANGUAGE_CODE) }
-                    .associateWith { language ->
-                        val list = languages.optJSONArray(language) ?: JSONArray()
-                        total += list.length()
-                        require(total <= MAX_KNOWN_WORDS) { "Too many known words." }
-                        val words = (0 until list.length()).mapNotNull { list.opt(it) as? String }
-                        words.filter { it.isNotBlank() && it.length <= 200 }.toSet()
-                    }.filterValues { it.isNotEmpty() }
-            }.orEmpty()
+    val knownWords = parseWordMap(json.optJSONObject("knownWords"))
+    val ignoredWords = parseWordMap(json.optJSONObject("ignoredWords"))
     val stories =
         json
             .optJSONObject("stories")
@@ -518,6 +554,7 @@ internal fun parseBackup(text: String): BackupContents {
         settings = settings,
         words = words,
         knownWords = knownWords,
+        ignoredWords = ignoredWords,
         stories = stories,
         progress = progress,
     )

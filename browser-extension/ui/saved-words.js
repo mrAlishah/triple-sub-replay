@@ -84,6 +84,18 @@ const allText = (w) =>
 
 const readingNode = (w) => (w.reading ? [el('div', 'word-info', w.reading)] : []);
 
+// A text the learner can change in place (a meaning or the sentence's translation), saved when it loses focus.
+function editable(tag, cls, w, key) {
+  const node = el(tag, `${cls} editable`, w[key] || '');
+  node.contentEditable = 'plaintext-only';
+  node.title = 'Click to edit';
+  node.onblur = () => {
+    const text = node.textContent.trim();
+    if (text !== (w[key] || '')) DualSub.updateWord(w.id, { [key]: text });
+  };
+  return node;
+}
+
 function renderList() {
   const query = $('search').value.trim().toLowerCase();
   const shown = words.filter((w) => inVideo(w) && (!query || allText(w).includes(query)));
@@ -103,16 +115,16 @@ function renderList() {
       notes.value = w.notes || '';
       notes.maxLength = 5000;
       notes.onchange = () => DualSub.updateWord(w.id, { notes: notes.value });
-      item.append(remove, head(w), ...readingNode(w), inTarget(w, el('div', 'translation', w.translation)), ...languageLines(w.meaningTexts, 'translation'), sentence(w), inTarget(w, el('p', 'sentence-tr', w.sentenceTr)), ...languageLines(w.sentenceTranslations, 'sentence-tr'), notes, foot);
+      item.append(remove, head(w), ...readingNode(w), inTarget(w, editable('div', 'translation', w, 'translation')), ...languageLines(w.meaningTexts, 'translation'), sentence(w), inTarget(w, editable('p', 'sentence-tr', w, 'sentenceTr')), ...languageLines(w.sentenceTranslations, 'sentence-tr'), notes, foot);
       return item;
     }),
   );
 }
 
 async function rate(w, rating) {
-  const interval = DualSub.reviewInterval(w.intervalMs, rating);
+  const { dueAt, intervalMs, fsrsStability, fsrsDifficulty, fsrsReps, fsrsLapses, fsrsLastReviewAt } = DualSub.reviewWord(w, rating, Date.now());
   revealed = false;
-  await DualSub.updateWord(w.id, { dueAt: Date.now() + interval, intervalMs: interval });
+  await DualSub.updateWord(w.id, { dueAt, intervalMs, fsrsStability, fsrsDifficulty, fsrsReps, fsrsLapses, fsrsLastReviewAt });
 }
 
 function renderPractice() {
@@ -134,8 +146,9 @@ function renderPractice() {
     return;
   }
   const ratings = el('div', 'ratings');
+  const now = Date.now();
   DualSub.RATINGS.forEach((rating, i) => {
-    const button = el('button', `rating ${rating}`, `${rating[0].toUpperCase()}${rating.slice(1)} · ${intervalLabel(DualSub.reviewInterval(w.intervalMs, rating))}`);
+    const button = el('button', `rating ${rating}`, `${rating[0].toUpperCase()}${rating.slice(1)} · ${intervalLabel(DualSub.reviewWord(w, rating, now).intervalMs)}`);
     button.title = `Key ${i + 1}`;
     button.onclick = () => rate(w, rating);
     ratings.append(button);

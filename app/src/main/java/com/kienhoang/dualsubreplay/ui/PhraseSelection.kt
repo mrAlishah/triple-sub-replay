@@ -28,19 +28,12 @@ import androidx.compose.foundation.magnifier
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
-import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -81,7 +74,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.ResolvedTextDirection
@@ -104,7 +96,10 @@ import com.kienhoang.dualsubreplay.data.PartOfSpeech
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
+import com.kienhoang.dualsubreplay.data.knownWordKey
+import com.kienhoang.dualsubreplay.data.knownWordLanguage
 import com.kienhoang.dualsubreplay.data.learningSourceLanguage
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
@@ -218,7 +213,8 @@ internal fun phraseTap(
 /**
  * Where the action bar goes, in window pixels: centered over the selection and inside the window
  * horizontally, above the selection, or [belowGap] below it (clear of the handles) when there is
- * no room above [minTop].
+ * no room above [minTop], or when above it would cover [avoid] (the other line's lit-up words) and
+ * it fits below, inside [windowHeight].
  */
 internal fun phraseBarPosition(
     selection: IntRect,
@@ -229,12 +225,17 @@ internal fun phraseBarPosition(
     gap: Int,
     margin: Int,
     belowGap: Int = gap,
+    avoid: IntRect? = null,
+    windowHeight: Int = Int.MAX_VALUE,
 ): IntOffset {
     val centered = (selection.left + selection.right) / 2 - popupWidth / 2
     val maxX = windowWidth - popupWidth - margin
     val x = if (maxX < margin) (windowWidth - popupWidth) / 2 else centered.coerceIn(margin, maxX)
     val above = selection.top - gap - popupHeight
-    val y = if (above >= minTop) above else selection.bottom + belowGap
+    val below = selection.bottom + belowGap
+    val coversGlow = avoid != null && IntRect(x, above, x + popupWidth, above + popupHeight).overlaps(avoid)
+    val fitsBelow = below.toLong() + popupHeight <= windowHeight
+    val y = if (above >= minTop && !(coversGlow && fitsBelow)) above else below
     return IntOffset(x, y)
 }
 
@@ -260,6 +261,10 @@ internal fun japaneseDictionaryNote(status: JapaneseDictionaryStatus): Int? =
 /** Actions the app root supplies to every selectable subtitle line. */
 internal class PhraseActions(
     val pause: () -> Unit = {},
+    /** Plays the video again: a tap elsewhere closing a selection that paused it (lion737, #81, 2026-12-05). */
+    val play: () -> Unit = {},
+    /** True while the video plays, read when a selection starts. */
+    val isPlaying: () -> Boolean = { false },
     /** Speaks the selection; [text] is what the speech engine reads, kana in place of kanji where known. */
     val pronounce: (text: String, translated: Boolean) -> Unit = { _, _ -> },
     /** Runs whenever the selected text changes, before any button is pressed, with the text to speak. */
@@ -279,19 +284,27 @@ internal class PhraseActions(
     val meaningWithDictionary: Boolean = true,
     /** Sends the selected text to the Google Translate app. */
     val openGoogleTranslate: (text: String) -> Unit = {},
+    /** Opens the Dictionaries list for the selected text, in the language of its line (the third line has its own). */
+    val openDictionaries: (text: String, translated: Boolean, lineLanguage: String?) -> Unit = { _, _, _ -> },
     /** Settings → Word learning → Pronunciation in the tap bar (off by default): a single word's reading shows in the bar. */
     val readingInBar: Boolean = false,
+    /** Settings → Word learning → Light up matching words (off by default): the other line's matching words glow. */
+    val linkedWords: Boolean = false,
     /** Settings → Word learning → Tap bar buttons: the actions that show as icons in the bar. */
     val buttons: Set<TapBarButton> = TapBarButton.entries.filterTo(LinkedHashSet()) { it.inBarByDefault },
+    /** Saves a selection with this meaning to Practice, for a game controller's L1; null where nothing can be saved. */
+    val saveToPractice: (suspend (tap: WordTap, meaning: String) -> Unit)? = null,
     /** The card Add to Anki sends for a selection with this meaning; null hides Add to Anki. */
     val ankiCard: ((tap: WordTap, meaning: String) -> SavedWord)? = null,
-    /** Counts an Add to Anki picked from the ▾ list; true when that puts its icon in the bar from now on. */
-    val ankiPickedFromList: () -> Boolean = { false },
+    /** Counts an action picked from the ▾ list; true when that puts its icon in the bar from now on. */
+    val pickedFromList: (TapBarButton) -> Boolean = { false },
     /**
      * Translate again with AI for the selected line's sentence, while Settings → Word learning →
      * Translate again with AI is on (off by default, owner pick 2026-11-26); null hides it.
      */
     val translateAgain: ((SubtitleSegment) -> Unit)? = null,
+    /** Told true when a selection opens and false when it closes; the play modes wait meanwhile. */
+    val holdPlayModes: (Boolean) -> Unit = {},
 ) {
     fun selectLine(
         text: String,
@@ -305,17 +318,6 @@ internal class PhraseActions(
         translated: Boolean,
         language: String?,
     ) = if (language != null) pronounceIn(text, language) else pronounce(text, translated)
-
-    /** The translator for a line: in [language] when it has one, else the original/translated pair. */
-    fun translatorFor(
-        translated: Boolean,
-        language: String?,
-    ): (suspend (String) -> String)? =
-        if (language != null) {
-            translateFrom?.let { run -> { text: String -> run(text, language) } }
-        } else {
-            translate?.let { run -> { text: String -> run(text, translated) } }
-        }
 }
 
 /** Holds the one selection shared by every subtitle line on screen. */
@@ -327,6 +329,53 @@ internal class PhraseSelectionController {
 
     /** True from a press on a subtitle line until the next press anywhere, so that press keeps the selection. */
     internal var pressedSubtitle = false
+
+    /** True while the selection is open and its first word paused a playing video. */
+    private var pausedPlayback = false
+
+    /** The selection, as the other line of its subtitle reads it to light up the words that carry it. */
+    var linked by mutableStateOf<LinkedTap?>(null)
+        private set
+
+    /** Where in the window the other line's words light up, and which line drew them; the bar keeps off them. */
+    var glowBounds by mutableStateOf<Pair<Any, IntRect>?>(null)
+        private set
+
+    /** [owner]'s lit-up words are at [bounds] in the window, or it has none (null). */
+    fun glowAt(
+        owner: Any,
+        bounds: IntRect?,
+    ) {
+        if (bounds != null) {
+            glowBounds = owner to bounds
+        } else if (glowBounds?.first === owner) {
+            glowBounds = null
+        }
+    }
+
+    /** The tap bar's answers for the selection, for [linked]. */
+    var linkedMeanings by mutableStateOf<LinkedMeanings?>(null)
+        private set
+
+    /** Shares [tap], the selection of its line, with the other line of its subtitle. */
+    fun share(tap: LinkedTap) {
+        if (selection?.owner === tap.owner) linked = tap
+    }
+
+    /** Keeps the tap bar's [answer] for [phrase] of [owner]'s selection; an answer for another selection starts over. */
+    fun answered(
+        owner: Any,
+        phrase: String,
+        answer: String,
+    ) {
+        if (answer.isBlank() || selection?.owner !== owner) return
+        val known = linkedMeanings?.takeIf { it.owner === owner && it.phrase == phrase }?.texts.orEmpty()
+        if (answer !in known) linkedMeanings = LinkedMeanings(owner, phrase, known + answer)
+    }
+
+    /** The bar's answers for [tap], or none while they are for another selection. */
+    fun meaningsFor(tap: LinkedTap): List<String> =
+        linkedMeanings?.takeIf { it.owner === tap.owner && it.phrase == tap.phrase }?.texts.orEmpty()
 
     fun tap(
         owner: Any,
@@ -344,20 +393,53 @@ internal class PhraseSelectionController {
     ): Boolean {
         val current = selection
         if (current?.owner === owner && current.words == words) return false
-        if (current?.owner !== owner) actions.pause()
+        if (current?.owner !== owner) {
+            // A word in another line keeps what the first one found: the video is already paused by then.
+            if (current == null) pausedPlayback = actions.isPlaying()
+            actions.pause()
+        }
         selection = PhraseSelection(owner, words)
+        linked = null
+        actions.holdPlayModes(true)
         return true
     }
 
     fun clear(owner: Any) {
         if (selection?.owner !== owner) return
         selection = null
+        linked = null
+        linkedMeanings = null
+        glowBounds = null
+        pausedPlayback = false
         actions.stopSpeech()
+        actions.holdPlayModes(false)
     }
 
     /** Drops any selection, for example when the video starts playing again. */
     fun clearAll() {
         selection?.let { clear(it.owner) }
+    }
+
+    /** Picks the next (+1) or previous (-1) word of the line on the video: a game controller's X / Y (lion737, #81, 2026-12-08). */
+    var wordStepper: ((direction: Int) -> Unit)? = null
+
+    fun stepWord(direction: Int) {
+        wordStepper?.invoke(direction)
+    }
+
+    /** Acts on the picked word for a game controller's shoulder buttons; set by the tap bar while it shows. */
+    var wordActions: ((ControllerWordAction) -> Unit)? = null
+
+    fun wordAction(action: ControllerWordAction) {
+        wordActions?.invoke(action)
+    }
+
+    /** A tap elsewhere or the bar's ✕: closes the selection, and plays on when the selection was what paused the video. */
+    fun dismiss() {
+        if (selection == null) return
+        val resume = pausedPlayback
+        clearAll()
+        if (resume) actions.play()
     }
 }
 
@@ -378,7 +460,7 @@ internal fun Modifier.clearPhraseSelectionOnTapElsewhere(controller: PhraseSelec
                 val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
                 if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) break
                 if (change.changedToUpIgnoreConsumed()) {
-                    if (!controller.pressedSubtitle) controller.clearAll()
+                    if (!controller.pressedSubtitle) controller.dismiss()
                     break
                 }
             }
@@ -403,6 +485,7 @@ internal fun BindPhraseActions(
     meaningInSentence: suspend (WordTap) -> ContextMeaning = { ContextMeaning.None },
     ankiCard: ((WordTap, String) -> SavedWord)? = null,
     translateAgain: (suspend (SubtitleSegment) -> TranslateAgainResult)? = null,
+    saveToPractice: (suspend (WordTap, String) -> Unit)? = null,
 ) {
     val controller = LocalPhraseSelection.current ?: return
     val scope = rememberCoroutineScope()
@@ -412,14 +495,21 @@ internal fun BindPhraseActions(
     LaunchedEffect(controller, state.playbackPaused) {
         if (!state.playbackPaused) controller.clearAll()
     }
+    // Without this screen no selection can close, so the play modes must not stay held.
+    DisposableEffect(webController) { onDispose { webController.playModesHeld = false } }
     val autoPronounce = state.autoPronounce
     val context = LocalContext.current
+    var dictionaryLookup by remember { mutableStateOf<DictionaryLookup?>(null) }
+    dictionaryLookup?.let { lookup -> DictionaryChooserDialog(lookup) { dictionaryLookup = null } }
     SideEffect {
         // Read on each change of the screen, so turning the setting on or off counts from the next selection.
         val askAi = readMeaningInContext(context)
         controller.actions =
             PhraseActions(
                 pause = webController::pause,
+                play = webController::play,
+                isPlaying = { !state.playbackPaused },
+                holdPlayModes = { held -> webController.playModesHeld = held },
                 pronounce = { text, translated ->
                     webController.pause()
                     pronouncer.speak(text, if (translated) target else source)
@@ -447,9 +537,14 @@ internal fun BindPhraseActions(
                 meaningInSentenceFirst = readMeaningInContextFirst(context),
                 meaningWithDictionary = readDictionaryMeaningShown(context),
                 readingInBar = readTapBarReading(context),
+                linkedWords = readLinkedWords(context),
                 buttons = readTapBarButtons(context),
                 ankiCard = ankiCard,
-                ankiPickedFromList = { countAnkiPickedFromList(context.getSharedPreferences("dual_sub_preferences", 0)) },
+                saveToPractice = saveToPractice,
+                pickedFromList = { button -> countPickedFromList(context.getSharedPreferences("dual_sub_preferences", 0), button) },
+                openDictionaries = { text, translated, lineLanguage ->
+                    dictionaryLookup = DictionaryLookup(text, lineLanguage ?: if (translated) target else source)
+                },
             )
     }
 }
@@ -491,6 +586,26 @@ private fun translateAgainOf(
 private fun googleTranslateAction(onClick: () -> Unit) =
     PhraseAction(Icons.AutoMirrored.Filled.OpenInNew, R.string.practice_open_google_translate, "google_translate", onClick = onClick)
 
+private fun dictionariesAction(onClick: () -> Unit) =
+    PhraseAction(Icons.AutoMirrored.Filled.MenuBook, R.string.dictionaries_button, TapBarButton.DICTIONARIES.tag, onClick = onClick)
+
+/** Where the bar hands a selection to another app or website: Google Translate and the Dictionaries list. */
+private class OutsideLookups(
+    val googleTranslate: () -> Unit,
+    val dictionaries: () -> Unit,
+) {
+    fun actions(): Array<PhraseAction> = arrayOf(googleTranslateAction(googleTranslate), dictionariesAction(dictionaries))
+}
+
+private fun PhraseActions.outsideLookups(
+    phrase: String,
+    translated: Boolean,
+    lineLanguage: String?,
+) = OutsideLookups(
+    googleTranslate = { openGoogleTranslate(phrase) },
+    dictionaries = { openDictionaries(phrase, translated, lineLanguage) },
+)
+
 /** Translate again in the ▾ list only: it has no Tap bar buttons chip, so the bar keeps its icons. */
 private fun translateAgainAction(onClick: () -> Unit) =
     PhraseAction(Icons.Default.AutoFixHigh, R.string.phrase_translate_again, "translate_again", onClick = onClick)
@@ -512,6 +627,32 @@ private fun askAgainWithNotes(
                 }
             Toast.makeText(context, note, Toast.LENGTH_LONG).show()
         }
+    }
+
+/**
+ * The bar's quick translation of [phrase] from its line's language, or null when there is none. An
+ * original or translation line's answer also goes to [onAnswer], so the other line can light up its
+ * words with it (no second request).
+ */
+private fun PhraseActions.quickTranslateOf(
+    phrase: String,
+    translated: Boolean,
+    lineLanguage: String?,
+    onAnswer: (String) -> Unit = {},
+): (suspend () -> String)? =
+    if (lineLanguage != null) {
+        translateFrom?.let { translate -> { translate(phrase, lineLanguage) } }
+    } else {
+        translate?.let { translate -> { translate(phrase, translated).also(onAnswer) } }
+    }
+
+/** The bar's Meaning in this sentence for the selection [tap] makes, also handing a found meaning to [onAnswer]; null while it is off. */
+private fun PhraseActions.meaningInSentenceOf(
+    tap: () -> WordTap,
+    onAnswer: (String) -> Unit,
+): (suspend () -> ContextMeaning)? =
+    meaningInSentence?.let { ask ->
+        { ask(tap()).also { found -> if (found is ContextMeaning.Found) onAnswer(found.text) } }
     }
 
 /**
@@ -541,6 +682,8 @@ internal fun SelectableSubtitleText(
     centered: Boolean = false,
     /** False where the word sheet cannot open (Practice): the bar then keeps Copy, Pronounce and Google Translate. */
     showTranslate: Boolean = true,
+    /** This line takes a game controller's previous / next word buttons ([PhraseSelectionController.stepWord]). */
+    controllerWords: Boolean = false,
 ) {
     val controller = rememberPhraseSelection()
     val owner = remember { Any() }
@@ -549,6 +692,7 @@ internal fun SelectableSubtitleText(
         remember(text, languageCode, alignedOriginalTokens, revision) {
             subtitleWordTokens(text, languageCode, alignedOriginalTokens)
         }
+    if (controllerWords) BindControllerWords(controller, owner, tokens, controllerSkip(languageCode))
     val words =
         controller.selection
             ?.takeIf { it.owner === owner }
@@ -566,27 +710,26 @@ internal fun SelectableSubtitleText(
     val selectedText = if (start != null && end != null) text.substring(start, end) else null
     val spoken = if (selectedText != null && start != null && words != null) spokenText(selectedText, start, tokens.slice(words)) else null
     val singleWord = words != null && words.first == words.last
+    val glow =
+        rememberLinkedGlow(
+            controller,
+            LinkedLine(owner, segment, translated, lineLanguage, text, tokens, languageCode),
+            selected = words.takeUnless { drag.active },
+        )
     // While a finger drags, the selection changes word by word: speak and translate where it stops.
     LaunchedEffect(spoken, singleWord, drag.active) {
         if (!drag.active) spoken?.let { controller.actions.selectLine(it, translated, lineLanguage, singleWord) }
     }
-    val shown =
-        if (start != null && end != null) {
-            AnnotatedString
-                .Builder(annotated)
-                .apply {
-                    addStyle(SpanStyle(background = highlightColor.copy(alpha = 0.38f)), start, end)
-                }.toAnnotatedString()
-        } else {
-            annotated
-        }
+    val shown = withSelectionAndGlow(annotated, start, end, glow, highlightColor)
+    var place by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    LaunchedEffect(glow, layout, place) { controller.glowAt(owner, glowBoundsInWindow(glow, layout, place)) }
 
     // Moves the dragged end of the selection to the word under [point], in this line's pixels.
     fun dragTo(point: Offset) = drag.moveTo(point, layout, tokens) { range -> controller.select(owner, range) }
 
     val currentOnBlankTap by rememberUpdatedState(onBlankTap)
     val side = lineSideUnlessCentered(text, centered)
-    Box(modifier.then(side)) {
+    Box(modifier.then(side).onGloballyPositioned { place = it }) {
         BasicText(
             text = shown,
             modifier = side.selectableWords(controller, owner, tokens, { layout }, drag, ::dragTo) { currentOnBlankTap() },
@@ -604,19 +747,21 @@ internal fun SelectableSubtitleText(
                 PhraseActionBar(
                     selection = textLayout.getPathForRange(start, end).getBounds(),
                     phrase = text.substring(start, end),
+                    avoid = controller.glowBounds?.second,
                     copyText = copiedPhrase(text, tokens, words),
                     reading = rememberBarReading(tokens, words, languageCode, controller.actions.readingInBar),
                     speechMessage = controller.actions.speechMessage(),
                     dictionaryNote =
                         japaneseDictionaryNote(dictionaryStatus).takeIf { LanguageAwareTokenizer.isJapanese(text, languageCode) },
                     quickTranslate =
-                        controller.actions
-                            .translatorFor(translated, lineLanguage)
-                            ?.let { translate -> { translate(text.substring(start, end)) } },
+                        controller.actions.quickTranslateOf(text.substring(start, end), translated, lineLanguage) { answer ->
+                            controller.answered(owner, text.substring(start, end), answer)
+                        },
                     showTranslate = showTranslate,
                     meaningInSentence =
-                        controller.actions.meaningInSentence
-                            ?.let { ask -> { ask(phraseTap(text, tokens, words, segment, translated, lineLanguage)) } },
+                        controller.actions.meaningInSentenceOf({ phraseTap(text, tokens, words, segment, translated, lineLanguage) }) {
+                            controller.answered(owner, text.substring(start, end), it)
+                        },
                     meaningInSentenceFirst = controller.actions.meaningInSentenceFirst,
                     withDictionary = controller.actions.meaningWithDictionary,
                     onTranslate = {
@@ -625,18 +770,59 @@ internal fun SelectableSubtitleText(
                         onWordClick(tap)
                     },
                     buttons = controller.actions.buttons,
-                    onAnkiFromList = controller.actions.ankiPickedFromList,
+                    onPickedFromList = controller.actions.pickedFromList,
                     ankiCard = barAnkiCard(controller.actions, phraseTap(text, tokens, words, segment, translated, lineLanguage)),
                     onPronounce = { spoken?.let { controller.actions.pronounceLine(it, translated, lineLanguage) } },
-                    onOpenGoogleTranslate = {
-                        controller.actions.openGoogleTranslate(text.substring(start, end))
-                    },
+                    outside = controller.actions.outsideLookups(text.substring(start, end), translated, lineLanguage),
                     onTranslateAgain = translateAgainOf(controller.actions, segment, lineLanguage) { controller.clear(owner) },
-                    onClose = { controller.clear(owner) },
+                    onClose = { controller.dismiss() },
+                    controllerWords =
+                        controllerWordsOf(controller, controllerWords, tokens, words, languageCode, translated, lineLanguage) { meaning ->
+                            phraseTap(text, tokens, words, segment, translated, lineLanguage) to meaning
+                        },
+                    lookUp = lookUpOf(tokens, words, translated, lineLanguage, languageCode),
                 )
             }
         }
     }
+}
+
+/** Lets a game controller's word buttons pick [owner]'s words, one word at a time. */
+@Composable
+private fun BindControllerWords(
+    controller: PhraseSelectionController,
+    owner: Any,
+    tokens: List<AnalyzedToken>,
+    skip: (AnalyzedToken) -> Boolean,
+) {
+    val currentTokens by rememberUpdatedState(tokens)
+    val currentSkip by rememberUpdatedState(skip)
+    DisposableEffect(controller, owner) {
+        val step = { direction: Int ->
+            val selected =
+                controller.selection
+                    ?.takeIf { it.owner === owner }
+                    ?.words
+                    ?.takeIf { it.last < currentTokens.size }
+            steppedWord(currentTokens, selected, direction, currentSkip)?.let { word -> controller.select(owner, word..word) }
+            Unit
+        }
+        controller.wordStepper = step
+        onDispose { if (controller.wordStepper === step) controller.wordStepper = null }
+    }
+}
+
+/**
+ * The words a game controller's previous / next word buttons pass over in a line in [languageCode]:
+ * known and ignored ones, while Known words is on (lion737, #81, 2026-12-09).
+ */
+@Composable
+private fun controllerSkip(languageCode: String?): (AnalyzedToken) -> Boolean {
+    val tools = LocalStudyTools.current
+    if (tools == null || !tools.settings.knownWords || knownWordLanguage(languageCode) != tools.wordsLanguage) return { false }
+    val known = tools.known
+    val ignored = tools.ignored
+    return { token -> knownWordKey(token)?.let { it in known || it in ignored } == true }
 }
 
 /**
@@ -898,6 +1084,7 @@ private fun TextStyle.centeredIf(centered: Boolean): TextStyle = if (centered) c
 private fun PhraseActionBar(
     selection: Rect,
     phrase: String,
+    avoid: IntRect?,
     copyText: String,
     reading: String?,
     speechMessage: String?,
@@ -909,14 +1096,16 @@ private fun PhraseActionBar(
     withDictionary: Boolean,
     onTranslate: () -> Unit,
     onPronounce: () -> Unit,
-    onOpenGoogleTranslate: () -> Unit,
+    outside: OutsideLookups,
     onClose: () -> Unit,
     onTranslateAgain: (() -> Unit)? = null,
     buttons: Set<TapBarButton> = TapBarButton.entries.filterTo(LinkedHashSet()) { it.inBarByDefault },
-    onAnkiFromList: () -> Boolean = { false },
+    onPickedFromList: (TapBarButton) -> Boolean = { false },
     ankiCard: ((meaning: String) -> SavedWord)? = null,
+    controllerWords: ControllerWords? = null,
+    lookUp: LookUp? = null,
 ) {
-    // The third Add to Anki from the ▾ list in a day puts its icon in this bar too, not only the next one.
+    // The third pick of an action from the ▾ list in a day puts its icon in this bar too, not only the next one.
     var shown by remember(buttons) { mutableStateOf(buttons) }
     val density = LocalDensity.current
     val meaning = remember(phrase) { QuickMeaning(asking = meaningInSentence != null) }
@@ -927,9 +1116,10 @@ private fun PhraseActionBar(
     var copied by remember(phrase) { mutableStateOf(false) }
     val clipLabel = stringResource(R.string.practice_clipboard_label)
     val provider =
-        remember(selection, minTop, density) {
+        remember(selection, minTop, density, avoid) {
             PhraseBarPositionProvider(
                 selection = selection,
+                avoid = avoid,
                 minTop = minTop,
                 gap = with(density) { 6.dp.roundToPx() },
                 margin = with(density) { 8.dp.roundToPx() },
@@ -961,10 +1151,12 @@ private fun PhraseActionBar(
                             .takeIf { showTranslate },
                         PhraseAction(Icons.AutoMirrored.Filled.VolumeUp, R.string.practice_pronounce, "pronounce", onClick = onPronounce),
                         anki?.action(scope, meaning, meaningInSentenceFirst, withDictionary),
-                        googleTranslateAction(onOpenGoogleTranslate),
+                        *outside.actions(),
                         onTranslateAgain?.let(::translateAgainAction),
                     ).filterNotNull()
                         .shownIn(shown)
+                val ankiAction = actions.firstOrNull { it.tag == TapBarButton.ANKI.tag }
+                controllerWords?.let { BindControllerWordActions(it, phrase, meaning, ankiAction, meaningInSentenceFirst, withDictionary) }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     actions.filter { it.inBar }.forEach { action ->
                         IconButton(
@@ -977,9 +1169,10 @@ private fun PhraseActionBar(
                         }
                     }
                     PhraseActionMenu(actions) { picked ->
-                        if (picked.tag == TapBarButton.ANKI.tag && !picked.inBar && onAnkiFromList()) shown = shown + TapBarButton.ANKI
+                        if (!picked.inBar) tapBarButtonOf(picked.tag)?.takeIf(onPickedFromList)?.let { shown = shown + it }
                     }
                     Spacer(Modifier.weight(1f))
+                    LookedUpCount(lookUp)
                     IconButton(onClick = onClose, modifier = Modifier.testTag("phrase_close")) {
                         Icon(
                             Icons.Default.Close,
@@ -999,6 +1192,7 @@ private fun PhraseActionBar(
                 quickTranslate?.let { QuickTranslation(phrase, meaning, it, meaningInSentence, meaningInSentenceFirst, withDictionary) }
                 // After Add to Anki: what stopped a send, when the card's sound comes, Send again.
                 anki?.word?.let { WordCardStatusInBar(anki.send, it) }
+                controllerWords?.let { ControllerWordNote(it, phrase) }
                 val note =
                     speechMessage
                         ?: dictionaryNote?.let { stringResource(it) }
@@ -1012,6 +1206,157 @@ private fun PhraseActionBar(
                 }
             }
         }
+    }
+}
+
+/**
+ * What a game controller's shoulder buttons need from the line on the video (lion737, #81, 2026-12-09):
+ * [knownKey] is the picked word's known-word key (a single original word only), [language] the line's
+ * language, and [save] saves the selection with a meaning to Practice.
+ */
+internal class ControllerWords(
+    val controller: PhraseSelectionController,
+    val knownKey: String?,
+    val language: String?,
+    val save: (suspend (meaning: String) -> Unit)?,
+) {
+    /** What the last shoulder button did to [phrase], shown under the bar; null before any. */
+    var note by mutableStateOf<Pair<String, Int>?>(null)
+}
+
+/**
+ * What the shoulder buttons act on in the bar of a line on the video ([enabled]), or null elsewhere:
+ * a single original word can be marked known or ignored, and [tapFor] makes the selection to save.
+ */
+private fun controllerWordsOf(
+    controller: PhraseSelectionController,
+    enabled: Boolean,
+    tokens: List<AnalyzedToken>,
+    words: IntRange,
+    languageCode: String?,
+    translated: Boolean,
+    lineLanguage: String?,
+    tapFor: (meaning: String) -> Pair<WordTap, String>,
+): ControllerWords? {
+    if (!enabled) return null
+    val single = words.first == words.last && !translated && lineLanguage == null
+    return ControllerWords(
+        controller = controller,
+        knownKey = if (single) knownWordKey(tokens[words.first]) else null,
+        language = languageCode,
+        save =
+            controller.actions.saveToPractice?.let { save ->
+                { meaning ->
+                    val (tap, found) = tapFor(meaning)
+                    save(tap, found)
+                }
+            },
+    )
+}
+
+/** Lets the controller's L1 / R1 / L2 / R2 act on the bar's selection while the bar shows. */
+@Composable
+private fun BindControllerWordActions(
+    words: ControllerWords,
+    phrase: String,
+    meaning: QuickMeaning,
+    anki: PhraseAction?,
+    contextFirst: Boolean,
+    withDictionary: Boolean,
+) {
+    val tools = LocalStudyTools.current
+    val scope = rememberCoroutineScope()
+    val currentAnki by rememberUpdatedState(anki)
+    DisposableEffect(words, phrase, tools) {
+        val handler = { action: ControllerWordAction ->
+            when (action) {
+                ControllerWordAction.SEND_TO_ANKI -> currentAnki?.takeIf { it.enabled }?.onClick?.invoke()
+                ControllerWordAction.SAVE_TO_PRACTICE -> saveFromController(words, phrase, meaning, scope, contextFirst, withDictionary)
+                ControllerWordAction.MARK_KNOWN, ControllerWordAction.IGNORE -> {
+                    val language =
+                        knownWordLanguage(words.language)?.takeIf {
+                            tools?.settings?.knownWords == true &&
+                                it == tools.wordsLanguage
+                        }
+                    val key = words.knownKey
+                    if (tools != null && language != null && key != null) {
+                        val note = toggleKnownFromController(tools, language, key, action)
+                        words.note = phrase to note
+                    }
+                }
+            }
+            Unit
+        }
+        words.controller.wordActions = handler
+        onDispose { if (words.controller.wordActions === handler) words.controller.wordActions = null }
+    }
+}
+
+/** L1: saves [phrase] with the bar's meaning, then says so under the bar. */
+private fun saveFromController(
+    words: ControllerWords,
+    phrase: String,
+    meaning: QuickMeaning,
+    scope: CoroutineScope,
+    contextFirst: Boolean,
+    withDictionary: Boolean,
+) {
+    val save = words.save ?: return
+    scope.launch {
+        val found = meaning.awaitForCard(contextFirst, withDictionary) ?: return@launch
+        words.note =
+            phrase to
+            try {
+                save(found)
+                R.string.word_card_saved_note
+            } catch (cancel: CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                R.string.practice_save_failed
+            }
+    }
+}
+
+/** R2 / L2: marks the word known or ignored, or takes the mark off again; the note says what it is now (0: neither). */
+private fun toggleKnownFromController(
+    tools: StudyTools,
+    language: String,
+    key: String,
+    action: ControllerWordAction,
+): Int =
+    if (action == ControllerWordAction.MARK_KNOWN) {
+        val known = key !in tools.known
+        tools.setKnown(language, key, known)
+        if (known) R.string.study_known_word_toggle else 0
+    } else {
+        val ignored = key !in tools.ignored
+        tools.setIgnored(language, key, ignored)
+        if (ignored) R.string.study_ignore_word_toggle else 0
+    }
+
+/** The line under the bar after a shoulder button: Saved, I know this word or Ignore this word, with a check. */
+@Composable
+private fun ControllerWordNote(
+    words: ControllerWords,
+    phrase: String,
+) {
+    val (forPhrase, note) = words.note ?: return
+    if (forPhrase != phrase || note == 0) return
+    val failed = note == R.string.practice_save_failed
+    val color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+    Row(
+        Modifier.padding(start = 12.dp, end = 12.dp, bottom = 6.dp).testTag("phrase_controller_note"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!failed) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(14.dp),
+            )
+        }
+        Text(stringResource(note), style = MaterialTheme.typography.bodySmall, color = color, modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -1244,6 +1589,7 @@ private const val QUICK_CONTEXT_MEANING_DELAY_MS = 500L
 
 private class PhraseBarPositionProvider(
     private val selection: Rect,
+    private val avoid: IntRect?,
     private val minTop: Int,
     private val gap: Int,
     private val margin: Int,
@@ -1270,5 +1616,7 @@ private class PhraseBarPositionProvider(
             gap = gap,
             margin = margin,
             belowGap = belowGap,
+            avoid = avoid,
+            windowHeight = windowSize.height,
         )
 }

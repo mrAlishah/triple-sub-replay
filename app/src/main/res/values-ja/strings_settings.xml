@@ -31,6 +31,8 @@
     <string name="settings_color_amber">アンバー</string>
     <string name="settings_color_rose">ローズ</string>
     <string name="settings_color_lavender">ラベンダー</string>
+    <string name="settings_color_ocean">オーシャン</string>
+    <string name="settings_color_match_theme">アプリのテーマに合わせる</string>
     <string name="settings_color_deep_teal">ディープティール</string>
     <string name="settings_color_black">ブラック</string>
     <string name="settings_color_light">ライト</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">スイッチ、スライダー、ボタン、選択中の枠線など、アプリのアクセントを変更します。</string>
     <string name="settings_flat_subtitle_lines_title">字幕の行を枠なしで表示</string>
     <string name="settings_flat_subtitle_lines_description">字幕パネルの各行を枠なしで表示します。再生中の行だけに淡い背景が付きます。</string>
+    <string name="settings_bright_playing_line_title">再生中の行を明るく</string>
+    <string name="settings_bright_playing_line_description">字幕パネルで再生中の行の背景を、以前のバージョンのように明るくします。</string>
+    <string name="settings_theme_default_tag">標準</string>
+    <string name="settings_reset_colors_title">色を標準に戻す</string>
+    <string name="settings_reset_colors_hint">字幕の色、ボックスの背景、アプリのテーマとアクセントカラーを最初の状態に戻します。</string>
+    <string name="settings_theme_changed">テーマを%1$sに変更しました</string>
+    <string name="settings_colors_reset_done">色を標準に戻しました</string>
+    <string name="settings_colors_undo">元に戻す</string>
     <string name="settings_app_colors_title">アプリの色</string>
     <string name="settings_app_colors_hint">アプリ全体の背景、カード、メニュー、文字の色を変えます。動画上のオーバーレイは独自の背景色のままです。</string>
     <string name="settings_section_layout_title">画面レイアウト</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">言語</string>
     <string name="settings_section_reading_title">字幕の文字</string>
     <string name="settings_text_size">文字サイズ: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">全画面の文字サイズ: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">発話中の単語をハイライト</string>
     <string name="settings_highlight_spoken_words_description">話されている単語に色を付けて、聞きながら追えるようにします。</string>
     <string name="settings_group_default_view">デフォルトの表示</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">発話中の単語のハイライト</string>
     <string name="settings_natural_flow_title">自然な字幕の区切りと句読点</string>
     <string name="settings_natural_flow_description">自動生成字幕を話の間や節ごとにまとめ、大文字・小文字も整えます。</string>
+    <string name="settings_ai_sentence_breaks_title">AI で文の区切りを直す</string>
+    <string name="settings_ai_sentence_breaks_description">句読点のない自動生成字幕に AI 翻訳サービスが句読点を付け、各文が正しい行で始まり終わるようにします。単語とタイミングは変わりません。AI キーを使います。</string>
     <string name="settings_hide_sound_cues_title">効果音の説明を隠す</string>
     <string name="settings_hide_sound_cues_description">翻訳の前に [Music]、[Applause] などの説明を取り除きます。歌詞は ♪ 記号なしで残ります。</string>
     <string name="settings_preload_models_title">翻訳モデルをバックグラウンドで事前読み込み</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">タップバーの▾リストに「もう一度翻訳」を追加します。行の翻訳がおかしいときは、その行の単語を選んで「もう一度翻訳」を選ぶと、設定 → AI アシスタントのAIが前後の行を参考に文全体を翻訳し直します。キーが使われるのは選んだときだけです。</string>
     <string name="settings_tap_bar_reading_title">タップバーに読みを表示</string>
     <string name="settings_tap_bar_reading_description">単語を1つタップすると、上のバーにも読み方を表示します。英語はIPA、日本語はかな、中国語はピンイン。</string>
+    <string name="settings_linked_words_title">対応する語を光らせる</string>
+    <string name="settings_linked_words_description">単語をタップすると、もう一方の行で同じ意味の語も光ります。</string>
     <string name="settings_tap_bar_buttons_title">タップバーのボタン</string>
     <string name="settings_tap_bar_buttons_description">タップした単語の上のバーに表示するボタンを選びます。ほかのボタンは ▾ の一覧に残ります。「Ankiに追加」は「単語カードと Anki」でカードを送れるときに表示され、▾ の一覧から1日に3回選ぶとアイコンがバーに加わります。</string>
-    <string name="settings_word_learning_mode_title">単語学習モード（品詞の色分け）</string>
+    <string name="settings_word_learning_mode_title">品詞で単語を色分け</string>
     <string name="settings_word_learning_mode_description">品詞（名詞、動詞、形容詞、助詞）ごとに単語を色分けして、文の構造をわかりやすくします。</string>
+    <string name="settings_word_types_title">品詞</string>
+    <string name="settings_ai_word_matching_title">AI で単語を対応づける</string>
+    <string name="settings_ai_word_matching_description">行の再生中に、訳のどの語がその行の各単語に当たるかを AI に聞き、同じ色にします。再生されるすべての行でキーを使います。</string>
     <string name="settings_colored_lines_title">色分けする字幕の行</string>
     <string name="settings_colored_lines_original">元の字幕</string>
     <string name="settings_colored_lines_translation">翻訳</string>
@@ -210,6 +228,7 @@
     <string name="settings_often_changed">よく変更する設定</string>
     <string name="settings_often_changed_empty">1週間に2回変更した設定がここに表示されます。</string>
     <string name="settings_text_size_name">文字サイズ</string>
+    <string name="settings_fullscreen_text_size_name">全画面の文字サイズ</string>
     <string name="settings_pronunciation_volume_name">発音の音量</string>
     <string name="settings_original_captions_name">元の字幕</string>
     <string name="settings_translated_captions_name">翻訳字幕</string>

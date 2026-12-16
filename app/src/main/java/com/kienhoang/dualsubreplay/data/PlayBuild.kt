@@ -11,11 +11,14 @@ import com.kienhoang.dualsubreplay.BuildConfig
  * - ad and sponsor skipping (Settings → Ads & sponsors),
  * - playing a video with the screen off or the app in the background, with its media notification,
  * - checking for, downloading and installing its own updates (Play updates the app),
- * - the Bilibili beta sites.
+ * - the Bilibili beta sites,
+ * - live AI captions from a live stream's sound (docs/specs/2026-12-11-live-ai-captions-from-page-sound.md).
  *
  * Each part of the app asks the small function next to its own code, with this value as the default,
- * so unit tests can check both builds. The left-out code stays in the bundle but never runs, and
- * src/play/AndroidManifest.xml removes the permissions and components it would need.
+ * so unit tests can check both builds. GitHub-only implementations live in `src/github/java` (compiled
+ * into `debug`, `release`, and `benchmark` only) while `src/play/java` provides no-op stubs so Play-forbidden
+ * code and strings are not compiled into the Play bundle (`tools/check_play_bundle.py`), and
+ * `src/play/AndroidManifest.xml` removes the permissions and components (`tools/check_play_manifest.py`).
  */
 internal const val IS_PLAY_BUILD: Boolean = BuildConfig.PLAY_STORE
 

@@ -12,6 +12,7 @@
     <string name="ai_input_hint">Hỏi về ứng dụng, một từ hoặc một câu</string>
     <string name="ai_send">Gửi</string>
     <string name="ai_thinking">Đang suy nghĩ…</string>
+    <string name="ai_step_read_guide">Đã đọc hướng dẫn ứng dụng</string>
     <string name="ai_retry">Thử lại</string>
     <string name="ai_stop">Dừng trả lời</string>
     <string name="ai_stopped">Bạn đã dừng câu trả lời này.</string>
@@ -83,7 +84,9 @@
     <string name="ai_settings_openrouter_note">Các mô hình có đuôi :free thì miễn phí.</string>
     <string name="ai_back">Quay lại</string>
     <string name="ai_setup_intro">Trợ lý hoạt động với một dịch vụ AI và khóa AI (API key) của riêng bạn. Chọn một dịch vụ:</string>
-    <string name="ai_provider_gemini_note">Khóa miễn phí với tài khoản Google</string>
+    <string name="ai_provider_gemini_note">Miễn phí với tài khoản Google. Còn tạo được phụ đề cho video không có phụ đề.</string>
+    <string name="ai_provider_recommended">Nên dùng</string>
+    <string name="ai_setup_gemini_limits_tip">Khóa miễn phí có giới hạn mỗi ngày. Flash-Lite, mô hình mặc định, được nhiều lượt miễn phí nhất.</string>
     <string name="ai_provider_openrouter_note">Nhiều mô hình, có mô hình miễn phí</string>
     <string name="ai_provider_openai_note">Trả phí, của nhà phát triển ChatGPT</string>
     <string name="ai_provider_opencode_zen_note">Dùng bao nhiêu trả bấy nhiêu, có vài mô hình miễn phí</string>

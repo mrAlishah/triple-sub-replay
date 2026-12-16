@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">계속</string>
     <string name="onboarding_language_skip_for_now">나중에 하기</string>
     <string name="onboarding_goal_setup_title">일일 목표 설정</string>
-    <string name="onboarding_goal_setup_body">매일 새 언어로 몇 분 동안 시청하고 싶나요? 메뉴의 진행 상황에서 시청 시간과 연속 기록을 확인하고, 목표도 언제든지 바꿀 수 있어요.</string>
+    <string name="onboarding_goal_setup_body">진행 상황에서 언제든지 바꿀 수 있어요.</string>
+    <string name="onboarding_goal_per_day">분 / 하루</string>
     <string name="onboarding_goal_set">목표 설정</string>
     <string name="onboarding_goal_off">끄기</string>
     <string name="onboarding_goal_dialog_title">일일 목표</string>

@@ -72,6 +72,17 @@ data class BrowserTabs(
 
     fun switchedTo(id: Long): BrowserTabs = if (tabs.any { it.id == id }) copy(activeId = id) else this
 
+    /** Moves the tab at [fromIndex] to [toIndex], keeping the open tab as it is. */
+    fun moved(
+        fromIndex: Int,
+        toIndex: Int,
+    ): BrowserTabs {
+        if (fromIndex !in tabs.indices || toIndex !in tabs.indices || fromIndex == toIndex) return this
+        val reordered = tabs.toMutableList()
+        reordered.add(toIndex, reordered.removeAt(fromIndex))
+        return copy(tabs = reordered)
+    }
+
     fun withActive(change: (BrowserTab) -> BrowserTab): BrowserTabs = copy(tabs = tabs.map { if (it.id == activeId) change(it) else it })
 
     fun withActiveUrl(url: String): BrowserTabs = if (active?.url == url) this else withActive { it.copy(url = url) }
@@ -194,11 +205,23 @@ internal fun decodeBrowserTabs(stored: String?): BrowserTabs? {
  * The tabs to start with. Before tabs existed the app kept one page ([lastUrl]); that page becomes
  * the first tab, and a brand-new user starts with YouTube's home page open, as before. The app
  * writes [lastUrl] whenever the open tab's page changes, so it is the open tab's latest address.
+ * [afterCrash] (owner OK 2026-12-08) opens the open tab on YouTube's home page instead, once, so a
+ * page that crashes the app can't do it again on every start; the other tabs stay as they were.
  */
 internal fun initialBrowserTabs(
     stored: String?,
     lastUrl: String?,
     idFloor: Long = 0L,
+    afterCrash: Boolean = false,
+): BrowserTabs {
+    val tabs = restoredBrowserTabs(stored, lastUrl.takeUnless { afterCrash }, idFloor)
+    return if (afterCrash && tabs.active != null) tabs.withActiveUrl(YOUTUBE_HOME_URL) else tabs
+}
+
+private fun restoredBrowserTabs(
+    stored: String?,
+    lastUrl: String?,
+    idFloor: Long,
 ): BrowserTabs {
     val decoded = decodeBrowserTabs(stored)
     // No readable tabs: the first tab takes an id above every id ever issued (kept in [idFloor]), so a profile saved for an
@@ -221,6 +244,7 @@ internal fun initialBrowserTabs(
 internal class BrowserTabStore(
     private val preferences: SharedPreferences,
     lastUrl: String?,
+    afterCrash: Boolean = false,
 ) {
     private val mutableTabs =
         MutableStateFlow(
@@ -228,6 +252,7 @@ internal class BrowserTabStore(
                 preferences.getString(BROWSER_TABS_PREFERENCE, null),
                 lastUrl,
                 preferences.getLong(BROWSER_TAB_ID_FLOOR_PREFERENCE, 0L),
+                afterCrash,
             ),
         )
     val tabs: StateFlow<BrowserTabs> = mutableTabs.asStateFlow()

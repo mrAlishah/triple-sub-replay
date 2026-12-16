@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">继续</string>
     <string name="onboarding_language_skip_for_now">暂时跳过</string>
     <string name="onboarding_goal_setup_title">设置每日目标</string>
-    <string name="onboarding_goal_setup_body">你每天想用新语言观看多少分钟？可在菜单的“进度”中查看时长和连续天数，并随时更改目标。</string>
+    <string name="onboarding_goal_setup_body">随时可在进度中更改。</string>
+    <string name="onboarding_goal_per_day">分钟 / 天</string>
     <string name="onboarding_goal_set">设置目标</string>
     <string name="onboarding_goal_off">关闭</string>
     <string name="onboarding_goal_dialog_title">每日目标</string>

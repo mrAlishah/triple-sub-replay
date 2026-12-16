@@ -6,15 +6,13 @@
     <string name="practice_load_failed">Tidak dapat memuat kata tersimpan. Periksa penyimpanan, lalu buka kembali layar ini untuk mencoba lagi.</string>
     <string name="practice_update_failed">Tidak dapat memperbarui kata tersimpan. Periksa penyimpanan, lalu coba lagi.</string>
     <string name="practice_example_video_title">Video contoh · perlu internet</string>
-    <string name="practice_example_video_unavailable_hint">Jika video tidak tersedia, kembali untuk melanjutkan latihan.</string>
     <string name="practice_return_to_practice">Kembali ke Latihan</string>
-    <string name="practice_session_complete">Sesi selesai</string>
-    <string name="practice_session_complete_body">Ulasan Anda sudah disimpan. Kembali lagi saat ada lebih banyak kata yang jatuh tempo.</string>
     <string name="practice_back_to_saved_words">Kembali ke kata tersimpan</string>
     <string name="practice_word_summary">%1$s · %2$s</string>
     <string name="practice_due_words_button">Latih kata jatuh tempo</string>
     <string name="practice_search_label">Cari kata atau arti</string>
-    <string name="practice_empty_hint">Ketuk kata di subtitel, pilih Terjemahkan, lalu Simpan ke kosakata untuk memulai koleksi Anda.</string>
+    <string name="practice_empty_title">Belum ada kata tersimpan</string>
+    <string name="practice_empty_hint">Ketuk kata di subtitel, pilih “%1$s”, lalu ketuk “%2$s”.</string>
     <string name="practice_next_review">Ulasan berikutnya: %1$s</string>
     <string name="practice_pronounce">Ucapkan</string>
     <string name="practice_open_google_translate">Buka di Google Terjemahan</string>
@@ -50,7 +48,6 @@
     <string name="practice_rating_hard">Sulit</string>
     <string name="practice_rating_good">Baik</string>
     <string name="practice_rating_easy">Mudah</string>
-    <string name="practice_rating_with_interval">%1$s · %2$s</string>
     <string name="practice_interval_ten_minutes">10 mnt</string>
     <string name="practice_delete_word">Hapus kata</string>
     <string name="practice_delete_word_title">Hapus %1$s?</string>
@@ -182,4 +179,8 @@
     <string name="word_card_more_description">Lainnya untuk kata ini</string>
     <string name="word_card_settings">Setelan kartu kata</string>
     <string name="practice_example_plays_original">Contoh memutar kalimat asli, bukan kata yang diterjemahkan.</string>
+    <plurals name="practice_session_reviewed">
+        <item quantity="other">%1$d kata diulang</item>
+    </plurals>
+    <string name="practice_session_remembered">Diingat</string>
 </resources>

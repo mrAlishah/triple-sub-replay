@@ -10,6 +10,9 @@
     <string name="report_problem_copy">Sao chép</string>
     <string name="report_problem_copied">Đã sao chép</string>
     <string name="report_problem_also_copied">Đã sao chép luôn. Nếu GitHub hiện biểu mẫu trống, hãy chọn Bug report và dán vào ô Screenshots or logs.</string>
+    <string name="crash_notice_closed">Lần trước TripleSub Replay đã bị đóng đột ngột.</string>
+    <string name="crash_notice_froze">Lần trước TripleSub Replay đã bị treo.</string>
+    <string name="crash_notice_send">Gửi báo cáo</string>
     <string name="star_prompt_title">Tuyệt vời, bạn giỏi lắm!</string>
     <string name="star_prompt_since">Học cùng chúng tôi từ %1$s</string>
     <string name="star_prompt_time_label">học cùng DualSub Replay</string>
@@ -34,4 +37,6 @@
     <string name="progress_milestones">Cột mốc</string>
     <string name="progress_milestone_reached">Đã đạt %1$s</string>
     <string name="progress_milestone_next">Tiếp theo: %1$s</string>
+    <string name="ocean_offer_text">Có giao diện mới: Xanh đại dương</string>
+    <string name="ocean_offer_try">Thử ngay</string>
 </resources>

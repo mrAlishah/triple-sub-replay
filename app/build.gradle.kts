@@ -218,6 +218,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The Google Play build (`play` below) turns this on; see data/PlayBuild.kt.
         buildConfigField("boolean", "PLAY_STORE", "false")
+        // Holiday test dates (docs/project/holiday-effects.md): only debug builds and PR preview APKs
+        // (version name ends -pr<number>-build<run>), never a release or the Play build.
+        buildConfigField("boolean", "HOLIDAY_TEST_DATES", previewVersionNameSuffix.startsWith("-pr").toString())
     }
 
     buildFeatures {
@@ -243,6 +246,7 @@ android {
 
     buildTypes {
         debug {
+            buildConfigField("boolean", "HOLIDAY_TEST_DATES", "true")
             // Fork: installs beside the official app; updateChannelFor treats it as a local build (no upstream updates).
             applicationIdSuffix = previewApplicationIdSuffix.ifBlank { ".triple" }
         }
@@ -280,6 +284,7 @@ android {
             // Its own package (owner pick 2026-12-01), so the Play and GitHub versions install side by side.
             applicationIdSuffix = ".play"
             buildConfigField("boolean", "PLAY_STORE", "true")
+            buildConfigField("boolean", "HOLIDAY_TEST_DATES", "false")
             matchingFallbacks += "release"
         }
         create("benchmark") {
@@ -292,6 +297,15 @@ android {
             isMinifyEnabled = !providers.gradleProperty("profileGeneration").isPresent
             isShrinkResources = isMinifyEnabled
             matchingFallbacks += "release"
+        }
+    }
+
+    sourceSets {
+        // GitHub-only features (ad/sponsor skipping, screen-off playback service, self-updater,
+        // Bilibili beta) compile only into non-Play builds; src/play/java holds no-op stubs.
+        // AGP 9 built-in Kotlin reads `kotlin` source directories separately from `java`.
+        listOf("debug", "release", "benchmark").forEach { name ->
+            getByName(name).kotlin.directories.add("src/github/java")
         }
     }
 
@@ -347,9 +361,17 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
+    // Core Material icons only; the 74 extended icons used by the app live in ui/AppIcons.kt.
+    implementation("androidx.compose.material:material-icons-core")
 
     implementation("com.google.mlkit:translate:17.0.3")
+    // Read the text burned into a video without captions (owner OK 2026-12-08, docs/specs/2026-12-08-read-text-on-the-video.md).
+    // Unbundled: about 260 KB each in the APK; Google Play services downloads a script's model on first use.
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.2")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.2")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     // Japanese morphological analysis (MeCab IPADIC dictionary), Apache-2.0, pure Java.
     // The APK keeps only its code; the dictionary files are excluded from packaging below.
@@ -366,6 +388,9 @@ dependencies {
     learnerData("com.huaban:jieba-analysis:1.0.2")
     learnerData("com.hankcs:hanlp:portable-1.8.6")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    // Google Play build only (owner pick 2026-12-06): Play's in-app updates download a new version in the
+    // background and ask for a restart (update/AppUpdater.kt in src/play). The GitHub build never has it.
+    "playImplementation"("com.google.android.play:app-update:2.1.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
@@ -383,6 +408,8 @@ val collectUiEvidence by tasks.registering(Copy::class) {
     from(layout.buildDirectory.dir("outputs/managed_device_android_test_additional_output"))
     from(layout.buildDirectory.dir("intermediates/managed_device_android_test_additional_output"))
     include("**/*.png")
+    // Animation frames of the holiday effects test, for short videos on review (not PNG, so the PR screenshots stay few).
+    include("**/frames-*.webp")
     into(layout.buildDirectory.dir("reports/androidTests/managedDevice/ui-evidence"))
 }
 tasks.matching { it.name == "pixel2Api36DebugAndroidTest" }.configureEach {

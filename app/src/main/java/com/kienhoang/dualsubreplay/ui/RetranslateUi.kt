@@ -15,7 +15,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Settings
@@ -336,7 +335,7 @@ internal fun PanelHeaderActions(
         size = if (compact) 32.dp else 36.dp,
         iconSize = if (compact) 18.dp else 22.dp,
     )
-    IconButton(onClick = onHide, modifier = button) {
+    IconButton(onClick = onHide, modifier = button.testTag("subtitle_panel_close")) {
         Icon(
             Icons.Default.Close,
             contentDescription = stringResource(R.string.player_hide_dual_subtitles),

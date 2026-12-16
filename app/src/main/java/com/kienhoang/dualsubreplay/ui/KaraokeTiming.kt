@@ -22,6 +22,12 @@ internal data class LiveCaptionSample(
     val languageCode: String? = null,
     /** YouTube draws it as a roll-up window (TV-style live captions), see [RollUpCaptionAssembler]. */
     val rollUp: Boolean = false,
+    /** Read from the text burned into the picture (ScreenTextReader.kt): shown whole, so there is no word to follow. */
+    val screenText: Boolean = false,
+    /** Written by Gemini from a live stream's sound (LiveAudioCaptions.kt): shown whole, like [screenText]. */
+    val aiAudio: Boolean = false,
+    /** Character offset in [text] where tentative/growing live words start, or null when all words are finalized. */
+    val tentativeStart: Int? = null,
 )
 
 internal data class KaraokePosition(

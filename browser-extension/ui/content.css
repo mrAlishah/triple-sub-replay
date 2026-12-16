@@ -248,3 +248,15 @@
 .dualsub-german-row { display: flex; gap: 12px; padding: 2px 8px; border-radius: 6px; }
 .dualsub-german-pronoun { flex: 0 0 35%; color: var(--ds-muted); }
 .dualsub-german-used { background: var(--ds-card-hi); font-weight: 600; }
+
+/* ---- Learning options (ui/options.html) and sentence tools ---- */
+.dualsub-keep { flex: none; width: 30px; height: 30px; margin-top: 2px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ds-muted); font-size: 16px; cursor: pointer; }
+.dualsub-keep:hover { background: var(--ds-card-hi); color: var(--ds-mint); }
+.dualsub-overlay .dualsub-orig { user-select: text; }
+.dualsub-meaning:focus-within { border-color: var(--ds-accent); }
+textarea.dualsub-card-tr { display: block; box-sizing: border-box; width: 100%; padding: 0; border: 0; outline: none; background: none; color: inherit; font: inherit; resize: none; field-sizing: content; }
+.dualsub-card-notes { box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 8px; padding: 8px 12px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-bg); color: var(--ds-text); font: 14px/1.4 Roboto, Arial, sans-serif; resize: vertical; }
+.dualsub-card-notes:focus { border-color: var(--ds-accent); outline: none; }
+/* Learning mode: the translations (every slot but the original) stay blurred until the pointer is on their line. */
+.dualsub-blur .dualsub-slot:not(.dualsub-slot-original) { filter: blur(5px); transition: filter 0.2s; }
+.dualsub-blur .dualsub-overlay:hover .dualsub-slot, .dualsub-blur .dualsub-row:hover .dualsub-slot { filter: none; }

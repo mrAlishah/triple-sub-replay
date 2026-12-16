@@ -6,15 +6,13 @@
     <string name="practice_load_failed">无法加载已保存的单词。请检查存储空间,然后重新打开此页面重试。</string>
     <string name="practice_update_failed">无法更新已保存的单词。请检查存储空间后重试。</string>
     <string name="practice_example_video_title">示例视频 · 需要联网</string>
-    <string name="practice_example_video_unavailable_hint">如果视频无法播放,请返回继续练习。</string>
     <string name="practice_return_to_practice">返回练习</string>
-    <string name="practice_session_complete">本轮练习完成</string>
-    <string name="practice_session_complete_body">复习记录已保存。等有更多单词到期时再来吧。</string>
     <string name="practice_back_to_saved_words">返回已保存的单词</string>
     <string name="practice_word_summary">%1$s · %2$s</string>
     <string name="practice_due_words_button">练习到期单词</string>
     <string name="practice_search_label">搜索单词或释义</string>
-    <string name="practice_empty_hint">点按字幕中的单词,选择“翻译”,再选择“保存到生词本”,开始积累你的生词。</string>
+    <string name="practice_empty_title">还没有保存的单词</string>
+    <string name="practice_empty_hint">点按字幕中的单词，\n选择“%1$s”，再点按“%2$s”。</string>
     <string name="practice_next_review">下次复习:%1$s</string>
     <string name="practice_pronounce">发音</string>
     <string name="practice_open_google_translate">在 Google 翻译中打开</string>
@@ -50,7 +48,6 @@
     <string name="practice_rating_hard">困难</string>
     <string name="practice_rating_good">良好</string>
     <string name="practice_rating_easy">简单</string>
-    <string name="practice_rating_with_interval">%1$s · %2$s</string>
     <string name="practice_interval_ten_minutes">10 分钟</string>
     <string name="practice_delete_word">删除单词</string>
     <string name="practice_delete_word_title">要删除“%1$s”吗?</string>
@@ -182,4 +179,8 @@
     <string name="word_card_more_description">这个词的更多选项</string>
     <string name="word_card_settings">单词卡设置</string>
     <string name="practice_example_plays_original">示例播放的是原句,而不是翻译后的单词。</string>
+    <plurals name="practice_session_reviewed">
+        <item quantity="other">已复习 %1$d 个词</item>
+    </plurals>
+    <string name="practice_session_remembered">记住了</string>
 </resources>

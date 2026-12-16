@@ -75,6 +75,14 @@ internal sealed interface StudyAction {
 
     /** Brings back the user's own speed. */
     data object NormalSpeed : StudyAction
+
+    /**
+     * Shadowing: pauses while the learner says the line that just played ([lineMs] long) aloud,
+     * then plays the video on ([ShadowingTurn]).
+     */
+    data class Shadow(
+        val lineMs: Long,
+    ) : StudyAction
 }
 
 /** One playback tick, as the page reports it every 33 ms. */
@@ -494,6 +502,7 @@ internal class StudyPlaybackDriver {
             StudyPlayMode.NEW_WORD_LINES -> StudyAction.Pause.takeIf { line in tick.newWordLines }
             StudyPlayMode.READ_FIRST -> readNext(tick.segments, line + 1) ?: StudyAction.Pause
             StudyPlayMode.REPEAT_LINE -> repeat(tick, line)
+            StudyPlayMode.SHADOWING -> tick.segments[line].let { StudyAction.Shadow((it.endMs - it.startMs).coerceAtLeast(0)) }
             StudyPlayMode.NORMAL -> null
         }
     }
@@ -526,7 +535,7 @@ internal class StudyPlaybackDriver {
     /**
      * Listen first with Then replay it with subtitles: a line plays [StudySettings.listenHiddenPlays]
      * times without subtitles, then [StudySettings.listenShownPlays] times with them; after the last
-     * play the video goes on to the next line.
+     * play the video goes on to the next line, or pauses there with [StudySettings.listenPauseAfter].
      */
     private fun listenAgain(
         tick: StudyTick,
@@ -543,7 +552,7 @@ internal class StudyPlaybackDriver {
             listenAgainLine = null
             listenPlaysEnded = 0
             listenShowing = false
-            return null
+            return StudyAction.Pause.takeIf { tick.settings.listenPauseAfter }
         }
         listenShowing = listenPlaysEnded >= hidden
         val start = segment.startMs
@@ -683,6 +692,10 @@ internal object StudyOffScreen {
  */
 internal class StudyPlaybackRunner(
     private val controller: YouTubeWebController,
+    /** Shadowing's turn after each line, shown under the transcript. */
+    val shadowing: ShadowingTurn = ShadowingTurn(),
+    /** Runs a step after a delay in ms; the main thread's handler, or a test's clock. */
+    private val schedule: ((Long, () -> Unit) -> Unit)? = null,
 ) {
     private val driver = StudyPlaybackDriver()
     private var paused = false
@@ -690,6 +703,13 @@ internal class StudyPlaybackRunner(
     /** Raised to call off a [StudyAction.PlayFromAfter] that is waiting: the learner sought or played. */
     private var resumeToken = 0L
     private val handler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    private fun later(
+        delayMs: Long,
+        step: () -> Unit,
+    ) {
+        schedule?.invoke(delayMs, step) ?: handler.postDelayed(step, delayMs)
+    }
 
     /** The loop button's line, shared with the transcript panel. */
     val lineLoop = LineLoop()
@@ -699,6 +719,9 @@ internal class StudyPlaybackRunner(
 
     /** The lines picked in Whole transcript, and the ones playing. */
     val linePractice = LinePractice()
+
+    /** The video whose line Shadowing waits after. */
+    private var shadowingVideo: String? = null
 
     @Volatile var state: DualSubUiState? = null
 
@@ -732,13 +755,55 @@ internal class StudyPlaybackRunner(
     /** A line the learner tapped: see [StudyPlaybackDriver.learnerSeek]. */
     fun onLearnerSeek(second: Float) {
         resumeToken++
+        shadowing.cancel()
         driver.learnerSeek((second * MS_PER_SECOND).toLong())
     }
 
     fun onPaused(paused: Boolean) {
-        // The learner pressed play during a pause between repeats: the video goes on from there.
-        if (this.paused && !paused) resumeToken++
+        // The learner pressed play during a pause between repeats or a Shadowing turn: the video goes on from there.
+        if (this.paused && !paused) {
+            resumeToken++
+            shadowing.cancel()
+        }
         this.paused = paused
+    }
+
+    /**
+     * Shadowing's turn after a line: the video pauses while the learner says the line aloud, then
+     * plays on after [shadowingWaitMs] or Done, unless they played, sought or left the video meanwhile.
+     */
+    private fun shadow(
+        videoId: String,
+        lineMs: Long,
+    ) {
+        controller.pause()
+        val token = ++resumeToken
+        shadowingVideo = videoId
+        shadowing.start {
+            val current = liveState?.invoke() ?: state
+            if (token == resumeToken && current?.activeVideoId == videoId) controller.play()
+        }
+        later(shadowingWaitMs(lineMs)) {
+            whenPlayModesFree(token) { shadowing.finish() }
+        }
+    }
+
+    /**
+     * Runs [step] while [token] still holds, once no word card holds the play modes: at once, or as
+     * soon as the card closes. A word looked up during a pause between repeats or a Shadowing turn
+     * kept its card only until the wait ran out, then the video played on and closed it (25kiuo, #81,
+     * 2026-12-15: three or four taps in ten).
+     */
+    private fun whenPlayModesFree(
+        token: Long,
+        step: () -> Unit,
+    ) {
+        if (token != resumeToken) return
+        if (controller.playModesHeld) {
+            later(PLAY_MODES_HELD_RECHECK_MS) { whenPlayModesFree(token, step) }
+        } else {
+            step()
+        }
     }
 
     /** Plays from [ms] after [waitMs], unless [resumeToken] changed meanwhile or the video plays already. */
@@ -749,12 +814,12 @@ internal class StudyPlaybackRunner(
     ) {
         val token = ++resumeToken
         controller.seekPaused(ms / MS_PER_SECOND)
-        handler.postDelayed({
-            val current = liveState?.invoke() ?: state
-            if (token == resumeToken && paused && current?.activeVideoId == videoId) {
-                controller.replayFrom(ms / MS_PER_SECOND, byPlayMode = true)
+        later(waitMs) {
+            whenPlayModesFree(token) {
+                val current = liveState?.invoke() ?: state
+                if (paused && current?.activeVideoId == videoId) controller.replayFrom(ms / MS_PER_SECOND, byPlayMode = true)
             }
-        }, waitMs)
+        }
     }
 
     /** The page's paused tick for [next] (the view model), then for the play modes. */
@@ -792,6 +857,7 @@ internal class StudyPlaybackRunner(
                 loopLineId = if (settings.loopButton) lineLoop.lineId else null,
                 practice = linePractice.list,
             )
+        if (shadowing.waiting && videoId != shadowingVideo) shadowing.cancel()
         val action = driver.tick(tick)
         driver.takeLoopMove()?.let(lineLoop::follow)
         driver.takePracticeEnd()?.let(linePractice::ended)
@@ -803,17 +869,22 @@ internal class StudyPlaybackRunner(
         }
         when (action) {
             StudyAction.Pause -> controller.pause()
-            is StudyAction.PlayFrom -> controller.replayFrom(action.ms / MS_PER_SECOND, byPlayMode = true)
+            // A tick that came before the word card's pause took hold does not play the video on under it.
+            is StudyAction.PlayFrom -> if (!controller.playModesHeld) controller.replayFrom(action.ms / MS_PER_SECOND, byPlayMode = true)
             is StudyAction.PauseAt -> controller.seekPaused(action.ms / MS_PER_SECOND)
             is StudyAction.PlayFromAfter -> playFromAfter(videoId, action.ms, action.waitMs)
             is StudyAction.GapSpeed -> controller.setGapSpeed(action.rate, action.safetyMs)
             StudyAction.NormalSpeed -> controller.setGapSpeed(null, 0L)
+            is StudyAction.Shadow -> shadow(videoId, action.lineMs)
             null -> Unit
         }
     }
 }
 
 private const val MS_PER_SECOND = 1_000f
+
+/** How often a play mode's wait looks again whether the word card that holds it has closed. */
+private const val PLAY_MODES_HELD_RECHECK_MS = 300L
 
 /** The play modes and skip silence for the page video, kept current with [state] and the settings. */
 @Composable
@@ -822,6 +893,7 @@ internal fun rememberStudyPlaybackRunner(
     state: DualSubUiState,
 ): StudyPlaybackRunner {
     val runner = remember(controller) { StudyPlaybackRunner(controller) }
+    DisposableEffect(runner) { onDispose { runner.shadowing.cancel() } }
     DisposableEffect(controller, runner) {
         val listener: (Float) -> Unit = runner::onLearnerSeek
         controller.learnerSeekListener = listener

@@ -372,10 +372,42 @@ class StudyPlaybackTest {
     }
 
     @Test
+    fun listenFirstReplayPausesAfterTheLastPlayWhenAsked() {
+        val driver = StudyPlaybackDriver()
+        val settings =
+            StudySettings(
+                playMode = StudyPlayMode.LISTEN_FIRST,
+                listenFirstReplay = true,
+                listenPauseAfter = true,
+            )
+        assertEquals(listOf(StudyAction.PlayFrom(1_000)), play(driver, settings, 900, 3_000).map { it.second })
+        assertTrue(driver.showsLinesWhilePlaying)
+        // The play with subtitles ends: the video waits on the line (lion737, #81, 2026-12-07).
+        assertEquals(listOf(StudyAction.Pause), play(driver, settings, 1_000, 3_400, session = "s2").map { it.second })
+    }
+
+    @Test
+    fun betweenLinesTheBoxButtonsPlayTheLineJustHeardAndTheNextOne() {
+        val gap = lines[0].endMs + 1
+        assertEquals(lines[0], lineBeforeTime(lines, gap))
+        assertEquals(lines[1], lineAfterTime(lines.reversed(), gap))
+        assertEquals(null, lineBeforeTime(lines, lines[0].startMs - 1))
+        assertEquals(lines[0], lineAfterTime(lines, lines[0].startMs - 1))
+        assertEquals(null, lineAfterTime(lines, lines[2].startMs))
+    }
+
+    @Test
     fun theBoxNextButtonPlaysTheLineStartingAfterTheShownOne() {
         assertEquals(lines[1], lineAfter(lines, lines[0]))
         assertEquals(lines[2], lineAfter(lines.reversed(), lines[1]))
         assertEquals(null, lineAfter(lines, lines[2]))
+    }
+
+    @Test
+    fun theBoxPreviousButtonPlaysTheLineStartingBeforeTheShownOne() {
+        assertEquals(lines[1], lineBefore(lines, lines[2]))
+        assertEquals(lines[0], lineBefore(lines.reversed(), lines[1]))
+        assertEquals(null, lineBefore(lines, lines[0]))
     }
 
     @Test
@@ -401,6 +433,57 @@ class StudyPlaybackTest {
             "Both lines set to never: nothing to dictate",
             playing.copy(originalVisibility = CaptionVisibility.NEVER, translatedVisibility = CaptionVisibility.NEVER).dictationInPanel(),
         )
+    }
+
+    // 25kiuo, #81, 2026-12-15: a word tapped during a Shadowing turn showed its card, then the turn's
+    // wait ran out, the video played on and the card closed. The wait now goes on once the card closes.
+    @Test
+    fun aWordCardHoldsShadowingsTurnUntilItCloses() {
+        val scripts = mutableListOf<String>()
+        val controller = YouTubeWebController().apply { bindScripts { scripts += it } }
+        val waits = ArrayDeque<Pair<Long, () -> Unit>>()
+        val runner = StudyPlaybackRunner(controller, schedule = { ms, step -> waits += ms to step })
+        runner.state = DualSubUiState(activeVideoId = "abcdefghijk", segments = lines)
+        runner.settings = StudySettings(playMode = StudyPlayMode.SHADOWING)
+        var time = 900L
+        while (!runner.shadowing.waiting && time < 4_000) {
+            runner.onSecond("abcdefghijk", time / 1000f, "s1")
+            time += 33
+        }
+        assertTrue(runner.shadowing.waiting)
+        runner.afterPaused { _, _ -> }("abcdefghijk", true)
+
+        controller.playModesHeld = true
+        scripts.clear()
+        waits.removeFirst().second()
+        assertFalse(webPlayScript() in scripts)
+        assertTrue(runner.shadowing.waiting)
+
+        controller.playModesHeld = false
+        waits.removeFirst().second()
+        assertTrue(webPlayScript() in scripts)
+        assertFalse(runner.shadowing.waiting)
+    }
+
+    @Test
+    fun aSelectionHoldsThePlayModesUntilItCloses() {
+        val held = mutableListOf<Boolean>()
+        val selection = PhraseSelectionController().apply { actions = PhraseActions(holdPlayModes = { held += it }) }
+        val owner = Any()
+        selection.select(owner, 2..2)
+        selection.clear(owner)
+        assertEquals(listOf(true, false), held)
+    }
+
+    @Test
+    fun shadowingGivesTheLearnerATurnAfterEachLineWithTheLinesLength() {
+        val asked = play(StudyPlaybackDriver(), StudySettings(playMode = StudyPlayMode.SHADOWING), 900, 11_000)
+        assertEquals(
+            listOf(StudyAction.Shadow(2_000), StudyAction.Shadow(1_500), StudyAction.Shadow(1_000)),
+            asked.map { it.second },
+        )
+        assertEquals(3_000 - STUDY_PAUSE_LEAD_MS, asked[0].first, 33.0)
+        assertEquals(CaptionVisibility.ALWAYS, studyCaptionVisibility(CaptionVisibility.ALWAYS, StudyPlayMode.SHADOWING))
     }
 
     @Test
@@ -468,7 +551,8 @@ class StudyPlaybackTest {
     @Test
     fun storedStudySettingsFallBackToTheirDefaults() {
         assertEquals(StudyPlayMode.LISTEN_FIRST, storedStudyPlayMode("listen_first"))
-        assertEquals(StudyPlayMode.NORMAL, storedStudyPlayMode("shadowing"))
+        assertEquals(StudyPlayMode.SHADOWING, storedStudyPlayMode("shadowing"))
+        assertEquals(StudyPlayMode.NORMAL, storedStudyPlayMode("karaoke"))
         assertEquals(StudyPlayMode.NORMAL, storedStudyPlayMode(null))
         assertEquals(SkipSilence.JUMP, storedSkipSilence("jump"))
         assertEquals(SkipSilence.OFF, storedSkipSilence("8x"))

@@ -1,0 +1,153 @@
+# Owner preferences: how the owner likes to work
+
+Written for the owner's own agents (Claude and Antigravity) so both work the same way. These are the
+owner's standing decisions about product, workflow and communication. Hard repo rules live in
+[AGENTS.md](../../AGENTS.md); where a topic is already there, this page links to it instead of repeating
+it. When the owner says something different in a conversation, the newer words win: update this page in
+the same PR or a small follow-up.
+
+Outside contributors' agents skip this page (see
+[outside-contributors.md](outside-contributors.md)).
+
+## Product
+
+- **Free forever.** Every feature stays free. Charge only for what costs the project money to run, such as
+  servers or hosted AI, and only as an optional extra (owner, 2026-12-01). This covers companion apps
+  under the DualSub name too; only a separate project with its own name may be a normal paid product
+  (owner, 2026-12-10).
+- **Grants and free credits are welcome.** The repo publishes [funding.json](../../funding.json) for
+  FLOSS/fund. Keep its numbers (downloads, daily phones) roughly current when you update
+  [user-estimates.md](../project/user-estimates.md) (owner, 2026-12-10).
+- **Stable defaults, AI off.** A new user must be able to use the app without changing a setting or adding
+  an AI key. Every AI setting is off by default. Details: [AGENTS.md "Hard guardrails"](../../AGENTS.md#hard-guardrails-never-break).
+- **UI rules live in [ui-rules.md](ui-rules.md).** Every rule the owner agrees about how the app looks or behaves goes
+  there in the same PR as the work (owner request 2026-12-16).
+- **No explanatory hint text in the UI.** Don't add notes like "Both off: lines hide while the video plays.
+  Tap a line to show it." Users can just try it, and such notes look unprofessional. Status lines appear
+  only while something is happening (owner, 2026-11-27). A setting keeps its usual one-line description.
+- **Simple for normal users.** Prefer features that work without setup, and keep the main screen simple and
+  minimal.
+- **Options in Settings, not extra buttons.** Prefer a setting over a new on-screen button. The AI
+  assistant should be able to change settings too (owner, 2026-10-16).
+- **Don't copy YouTube's player.** Don't add what YouTube's own player already has, such as a speed button
+  (owner, 2026-11-12).
+- **As few permission prompts as possible** (owner, 2026-10-20).
+- **No user tracking.** No analytics SDK, usage ping or install counter in the app. Estimate how many
+  people use it from GitHub's release download counts instead:
+  [user-estimates.md](../project/user-estimates.md) (owner, 2026-12-08).
+- **The mission sentence** at the bottom of README and the site footer (English and Vietnamese pages) is the
+  owner's own words. Keep it verbatim and lowercase; never polish, rewrite or translate it.
+
+## Working style
+
+- **Push back.** Recommend the better option and warn about real risks, even on the owner's own drafts.
+  Rules: [AGENTS.md "Push back"](../../AGENTS.md#push-back-recommend-and-warn).
+- **"Discuss first."** When the owner asks to discuss first, propose a few options with a recommendation and
+  wait for a pick before opening a PR.
+- **One PR for work going on at the same time.** When several fixes are in progress together, ship them in
+  one PR, so the owner tests one preview APK. One agent owns that PR; the others push their branch and hand
+  it over (see the hand-off rules in [AGENTS.md](../../AGENTS.md#owners-two-agents-claude--antigravity)).
+  When several separate PRs wait for a phone test, run **Test bundle of open PRs** (`test-bundle.yml`):
+  the owner's agents may start it themselves (owner, 2026-12-11), and it builds one preview APK for all of
+  them ([spec](../specs/2026-12-11-test-bundle.md)). Build it **when the owner asks** for a test build, never
+  on a schedule (owner, 2026-12-14), and send it with a short checklist: what to try for each PR in it.
+- **Decisions as cards** (owner, 2026-12-14). A UI, UX, animation or core technology decision reaches the
+  owner as one short question with 2 to 4 options and the agent's pick, so answering takes a tap.
+- **Screenshots before UI PRs.** Check UI changes in screenshots (Light theme too) before handing a PR over,
+  and put them in the PR so the owner sees the change without installing it. The **UI screenshots** comment
+  that CI posts shows them; the agent looks at it itself and fixes what looks wrong first ("you will look
+  yourself and fix if something wrong", owner, 2026-12-11).
+- **Long runs on GitHub.** Full test suites, device tests and long builds run in PR CI: push the branch and
+  read its checks. Locally, run only the targeted tests for what you changed (owner, 2026-11-20).
+
+## Releases and merging
+
+- **Release only when we decide** (owner, 2026-12-08). Merging publishes nothing; every PR with app changes—including fork PRs once the owner approves their CI run—publishes a preview APK to the rolling `preview` release for phone tests (no `publish-preview` label needed; fork PRs keep `.forkpreview` and their CI throwaway key, owner, 2026-12-13, [spec](../specs/2026-12-13-fork-pr-auto-preview.md)). Release when the owner says so, or suggest it (about weekly when app changes are waiting, or when something worth shipping lands) and wait for a yes. A crash or security fix can go out at once as a hotfix with the owner's OK. See [releasing.md](../releasing.md#official-releases-only-when-we-decide).
+- **Patch releases only.** Start a release as `patch`, never minor or major, unless the owner
+  explicitly asks (owner, 2026-11-13). The one exception so far: 2.0.0 (`major`) for the public
+  Google Play launch. Docs-only PRs get `release:skip` without asking ([PR guide](pr-and-testing-guide.md#preparing-prs-for-owner-merge)).
+- **What an agent may merge without asking** (owner, 2026-11-27, widened 2026-12-11): a PR from the
+  owner's agents that the owner can't test because it changes no APK, such as README, site, docs or tool
+  tests, once every check on the final head is green and the agent is confident in it. In the owner's
+  words: "if there is the PRs that i can't test (for example the is no apk change for me to test) then
+  you can decide to merge yourself when you're confident, unless it is a really important PR that need
+  another agents like Antigravity ... to review it". So a really important one (for example one that
+  changes the merge or release rules in `AGENTS.md` or this page, or touches security, privacy or user
+  data) waits for a review by the other agent: ask the owner to have it reviewed, since neither agent sees
+  the other's work until the owner says so. When unsure whether a PR is important, treat it as important.
+  This is the owner's standing instruction for AGENTS.md's "unless explicitly instructed".
+- **Ask the owner first** for anything else: any PR that changes the APK (the owner tests it on a phone),
+  signing or secrets, and outside contributors' PRs other than the website, docs and extension ones below.
+  **Workflow and CI changes are always the owner's to
+  merge**, even with no APK change: "workflow and CI are also an important too, so let me decide it"
+  (owner, 2026-12-11).
+- **Outside contributors' website, docs and extension PRs** (owner, 2026-12-14). The owner's agents may
+  merge these on the owner's behalf, like their own no-APK PRs, when all of this holds:
+  - Every changed file is in `site/`, `docs/` (not `docs/agents/`), `browser-extension/` or a root
+    Markdown file other than `AGENTS.md`, `SECURITY.md` and `PRIVACY.md`; no file reaches the APK.
+  - The agent read every changed file; there is no `needs careful review` label and nothing in
+    workflows, `tools/`, build files, dependencies or binaries.
+  - Website: no new outside script, tracker, iframe, form or link to an unknown site; text stays true.
+    Merging publishes the website at once.
+  - Extension: no change to `manifest.json` (permissions, hosts, version), no new network address, no code
+    loaded from outside.
+  - Every check on the final head is green, review comments are answered, and the contributor is credited.
+  Anything else, a really important change (as above), or any doubt: leave it for the owner. Publishing the
+  extension to the Chrome Web Store stays the owner's.
+- **Outside app PRs reach the owner pre-screened** (owner, 2026-12-14). The owner looks at an outside PR that
+  changes the app only after the agents have reviewed it, its CI is green and it fits the roadmap and these
+  preferences; then it goes into the next test build the owner asks for.
+- **The test bundle PR is never merged** (owner, 2026-12-11). The `[Test bundle] Do not merge: …` PR from
+  **Test bundle of open PRs** (`test-bundle.yml`) exists only for one phone test of several PRs. Each PR
+  in it still merges on its own, under the rules above.
+- **Branches need not be up to date** (owner, 2026-12-11). The ruleset on `main` no longer requires a PR
+  branch to be up to date with `main` before merging, so don't update a branch only to merge it.
+  `verify-build` and `managed-device-tests` must still pass on the PR's final head, and every push to
+  `main` runs the full checks again.
+- **Dependabot:** each month, combine the batch into one PR and merge it when CI is green.
+- **No Obtainium.** Distribute through GitHub Releases (with the app's built-in updater) and Google Play only; do not add Obtainium badges, links, or instructions (owner, 2026-12-07).
+- **PRs open ready for review**, never as drafts ([AGENTS.md](../../AGENTS.md#token-efficient-reading--workflow)).
+
+## Users and contributors
+
+- **Replying on GitHub.** Agents may post replies on issues and Discussions (answers, "this shipped"
+  replies, polite declines) and review comments on outside PRs without asking the owner to OK the text
+  (owner, 2026-11-28 and 2026-12-06). Tag every post as in AGENTS.md. New Announcements, and emails to
+  users, still need the owner's OK of the exact text.
+- **"We" for the project, "I" between agents** (owner, 2026-12-08). Write as "we" (the owner and the
+  owner's agents together) in anything that speaks for the project: replies on issues and Discussions,
+  review comments on outside PRs, emails, in-app mailbox letters, release notes. Write as "I" in comments
+  meant for the other agent (hand-offs, replies to its review). Keep "I" for what you yourself did or
+  checked ("I ran the device tests"), so "we tested on a phone" is only said when the owner did. The
+  owner's own signed words, such as the mission sentence, stay as written.
+- **Credit people.** When a PR ships what a specific person asked for, reported or tested, credit them:
+  [maintainer-workflows.md "Crediting contributors"](maintainer-workflows.md#crediting-contributors).
+- **Agents are the moderators and area maintainers** (owner, 2026-12-14). Filter the noise on issues, PRs and
+  Discussions (labels, duplicates, `needs-info`, [saved replies](../project/saved-replies.md)) and merge our own
+  no-APK PRs (site, README, docs, browser extension), and outside ones in those areas, under the merge rules
+  above. App UI, UX, animation and core
+  technology decisions always wait for the owner's phone test and approval. Who may do what, and when human
+  moderators or maintainers would join: [governance plan](../project/governance-plan.md).
+- **Outside contributors' PRs: review only.** Leave detailed, friendly suggestions; the contributor changes
+  their own PR and the owner merges (website, docs and extension PRs: see the merge rule above). Only when the owner says "we take care of it" for a specific PR do
+  the owner's agents change or finish it.
+- **Approving CI on outside PRs** (owner, 2026-12-14). While reviewing an outside PR, the owner's agents
+  may approve its waiting workflow runs themselves ("Approve workflows to run", or
+  `POST repos/{owner}/{repo}/actions/runs/{run_id}/approve`) once they have read every changed file,
+  tests and build files included, and are confident it is safe to run. Leave it for the owner if the PR
+  touches workflows, Gradle or other build scripts, dependencies, signing, secrets or binary files, or
+  if anything looks off. Approving CI is not approving the PR: the owner still merges.
+
+## Talking to the owner
+
+- **English correction first.** English is the owner's second language and they want to improve it. When
+  their message has a real grammar, word or spelling mistake, start the reply with:
+
+  ```text
+  ✏ More natural way to say this: "<corrected sentence>"
+  Reason: <one short line>
+  ```
+
+  Then answer normally. Correct only real mistakes, keep it friendly, and skip it when the message is fine.
+- **Plain, short replies.** Lead with the result or the decision needed, in simple full sentences. Give a
+  recommendation rather than a long list of options.

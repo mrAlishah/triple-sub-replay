@@ -3,9 +3,15 @@ package com.kienhoang.dualsubreplay.ui
 import android.content.SharedPreferences
 import android.os.SystemClock
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,46 +35,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Subject
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FastForward
-import androidx.compose.material.icons.filled.Fullscreen
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SettingsBackupRestore
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.SystemUpdate
-import androidx.compose.material.icons.filled.Tab
-import androidx.compose.material.icons.filled.TextFields
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.ViewDay
-import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -79,7 +63,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,8 +72,6 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.onPlaced
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -103,8 +85,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.assistant.AiConnectionTarget
 import com.kienhoang.dualsubreplay.data.AI_SUBTITLE_TRACK_ID
@@ -113,9 +93,11 @@ import com.kienhoang.dualsubreplay.data.IS_PLAY_BUILD
 import com.kienhoang.dualsubreplay.data.SONG_LYRICS_TRACK_ID
 import com.kienhoang.dualsubreplay.translation.SubtitleTranslator
 import com.kienhoang.dualsubreplay.translation.TranslationLanguages
+import com.kienhoang.dualsubreplay.ui.theme.FilterChip
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
+import com.kienhoang.dualsubreplay.ui.theme.OutlinedButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -172,6 +154,14 @@ internal enum class MoreSettingsSection(
         R.string.settings_section_word_learning_title,
         Icons.Default.School,
     ),
+
+    /** Part-of-speech colors, out of Word learning (owner pick 2026-12-07, spec 2026-12-07-better-word-colors). */
+    WORD_COLORS(
+        "word_colors",
+        SettingsGroup.STUDY,
+        R.string.settings_summary_word_colors,
+        Icons.Default.ColorLens,
+    ),
     STUDY(
         "study",
         SettingsGroup.STUDY,
@@ -197,6 +187,9 @@ internal enum class MoreSettingsSection(
 
     /** The Sleep timer, out of the gear popup unless the learner puts it back (owner pick 2026-11-16). */
     PLAYBACK("playback", SettingsGroup.VIDEO, R.string.settings_section_playback_title, Icons.Default.Bedtime),
+
+    /** What each controller button does; listed only once a controller was used or is connected (owner pick 2026-12-12). */
+    GAME_CONTROLLER("game_controller", SettingsGroup.VIDEO, R.string.settings_section_controller_title, Icons.Default.SportsEsports),
     COLORS(
         "colors",
         SettingsGroup.APP,
@@ -221,6 +214,15 @@ internal enum class MoreSettingsSection(
     /** Bilibili, Bilibili International and the TV layout (owner picks 2026-11-17): off until turned on. */
     BETA("beta", SettingsGroup.APP, R.string.settings_section_beta_title, Icons.Default.Science),
 
+    /**
+     * The interface language, out of the side menu: rarely changed but easy to find here, near the end of App
+     * (owner pick 2026-12-16). Its line shows the language in use.
+     */
+    APP_LANGUAGE("app_language", SettingsGroup.APP, R.string.navigation_app_language, Icons.Default.Public),
+
+    /** Privacy policy and open-source licences, out of the side menu (owner pick 2026-12-16). */
+    ABOUT("about", SettingsGroup.APP, R.string.settings_section_about_title, Icons.Default.Info),
+
     /** Back up, restore, and share a setup by link (owner pick 2026-11-10); last, just above Reset. */
     BACKUP(
         "backup",
@@ -231,10 +233,10 @@ internal enum class MoreSettingsSection(
 }
 
 /**
- * The sections the Google Play build leaves out ([IS_PLAY_BUILD]): it never skips ads, and Play
- * updates it, so Ads & sponsors and App updates would only hold switches that do nothing.
+ * The sections the Google Play build leaves out ([IS_PLAY_BUILD]): it never skips ads, so Ads & sponsors
+ * would only hold switches that do nothing. Updates & messages stays for Messages from us (Play updates the app).
  */
-private val SECTIONS_NOT_IN_PLAY_BUILD = setOf(MoreSettingsSection.ADS, MoreSettingsSection.UPDATES)
+private val SECTIONS_NOT_IN_PLAY_BUILD = setOf(MoreSettingsSection.ADS)
 
 /** Whether Search settings lists the setting: only in builds with its section. */
 private fun SearchableSetting.inSearch(withAiAssistant: Boolean): Boolean =
@@ -250,6 +252,7 @@ internal fun MoreSettingsSection.inBuild(playStore: Boolean = IS_PLAY_BUILD): Bo
 internal fun settingsGroupsOnPage(
     withAiAssistant: Boolean,
     playStore: Boolean = IS_PLAY_BUILD,
+    withGameController: Boolean = true,
 ): List<Pair<SettingsGroup, List<MoreSettingsSection>>> =
     SettingsGroup.entries
         .map { group ->
@@ -257,6 +260,7 @@ internal fun settingsGroupsOnPage(
                 MoreSettingsSection.entries.filter { section ->
                     section.group == group &&
                         (withAiAssistant || section != MoreSettingsSection.AI_ASSISTANT) &&
+                        (withGameController || section != MoreSettingsSection.GAME_CONTROLLER) &&
                         section.inBuild(playStore)
                 }
         }.filter { it.second.isNotEmpty() }
@@ -276,25 +280,30 @@ private val SETTINGS_CARD_CORNER = 16.dp
 /** The space between Search settings, its results and the groups. */
 internal val SETTINGS_PAGE_GAP = 12.dp
 
-/** A jump to a setting waits this long for its section to open before scrolling. */
-private const val SETTINGS_JUMP_SETTLE_MILLIS = 450L
+/** How long the slide between Settings home and a section sub-page takes. */
+private const val SETTINGS_SUBPAGE_SLIDE_MILLIS = 220
 
-/** The extra wait while a card inside the AI assistant section opens too. */
-private const val SETTINGS_NESTED_SETTLE_MILLIS = 300L
+/** A jump to a setting waits this long for its sub-page transition to settle before scrolling. */
+private const val SETTINGS_JUMP_SETTLE_MILLIS = 300L
+
+/** At most this many frames (about a second) a jump waits for its setting to be laid out. */
+private const val SETTINGS_JUMP_MAX_WAIT_FRAMES = 60
+
+/** The extra wait while a card inside the AI assistant sub-page opens too. */
+private const val SETTINGS_NESTED_SETTLE_MILLIS = 350L
 
 /** A setting a jump lands on sits this far below the top of the page. */
 private val SETTINGS_JUMP_MARGIN = 12.dp
 
 /**
- * Carries out a jump from Search settings or Often changed: opens the setting's section, scrolls
- * it to the top of the page (or the section's top while it is hidden) and lets it glow a moment.
+ * Carries out a jump from Search settings or Often changed: opens the setting's sub-page, scrolls
+ * it to the top of the page, and lets it glow a moment.
  */
 @Composable
 private fun SettingsJumpEffect(
     jump: SettingsSearchEntry?,
-    scrollState: ScrollState,
+    scrollStateFor: (MoreSettingsSection) -> ScrollState,
     anchors: SettingsAnchors,
-    sectionTops: Map<MoreSettingsSection, Int>,
     viewportTop: FloatArray,
     onOpenSection: (MoreSettingsSection) -> Unit,
     onOpenAnchor: (String?) -> Unit,
@@ -303,25 +312,28 @@ private fun SettingsJumpEffect(
     val density = LocalDensity.current
     LaunchedEffect(jump) {
         val target = jump ?: return@LaunchedEffect
-        target.section?.let(onOpenSection)
+        val section = target.section
+        if (section != null) onOpenSection(section)
         onOpenAnchor(target.setting?.anchor)
         val aiSection = target.setting?.aiSection
         anchors.aiSectionToOpen = aiSection
-        // Lets the section open (and the one that was open close) before measuring; a card inside
-        // the AI assistant section opens after its section did.
+        // Lets the sub-page enter before measuring; a card inside the AI assistant sub-page opens
+        // after its page enters.
         delay(if (aiSection == null) SETTINGS_JUMP_SETTLE_MILLIS else SETTINGS_JUMP_SETTLE_MILLIS + SETTINGS_NESTED_SETTLE_MILLIS)
         val anchor = target.setting?.anchor
+        // A slow phone may not have laid the sub-page out yet: wait a few frames for the setting's place.
+        var waitedFrames = 0
+        while (anchor != null && anchors.tops[anchor] == null && waitedFrames < SETTINGS_JUMP_MAX_WAIT_FRAMES) {
+            withFrameNanos {}
+            waitedFrames++
+        }
         val anchorTop = anchor?.let { anchors.tops[it] }
-        val offset =
-            when {
-                anchorTop != null ->
-                    scrollState.value +
-                        (anchorTop - viewportTop[0] - with(density) { SETTINGS_JUMP_MARGIN.toPx() }).roundToInt()
-                target.section != null -> sectionTops[target.section] ?: 0
-                else -> 0
-            }
-        scrollState.animateScrollTo(offset.coerceIn(0, scrollState.maxValue))
-        if (anchorTop != null) {
+        if (section != null && anchorTop != null) {
+            val scrollState = scrollStateFor(section)
+            val offset =
+                scrollState.value +
+                    (anchorTop - viewportTop[0] - with(density) { SETTINGS_JUMP_MARGIN.toPx() }).roundToInt()
+            scrollState.animateScrollTo(offset.coerceIn(0, scrollState.maxValue))
             anchors.flashing = anchor
             delay(SETTINGS_FLASH_MILLIS)
             anchors.flashing = null
@@ -345,17 +357,11 @@ private fun settingsSearchEntries(withAiAssistant: Boolean): List<SettingsSearch
             )
         }
     val sections =
-        settingsGroupsOnPage(withAiAssistant).flatMap { (group, groupSections) ->
+        settingsGroupsOnPage(withAiAssistant, withGameController = rememberGameControllerSectionShown()).flatMap { (group, groupSections) ->
             groupSections.map { SettingsSearchEntry(sectionTitles.getValue(it), groupTitles.getValue(group), section = it) }
         }
     return settings + sections
 }
-
-/** Opening a section closes the one that was open, so the page stays short. */
-internal fun toggleMoreSettingsSection(
-    open: MoreSettingsSection?,
-    tapped: MoreSettingsSection,
-): MoreSettingsSection? = if (open == tapped) null else tapped
 
 internal enum class LanguagePickerMode { SOURCE, TARGET, THIRD }
 
@@ -401,20 +407,26 @@ internal class LanguagePickerState {
 
 /**
  * [autoLabel] names the "auto" choice; then every caption track of the video, named as YouTube
- * names it, each its own choice ([trackChoiceCode]); then [songLyricsLabel]'s free song lyrics, when
- * a song is open; last [aiTranscriptLabel]'s AI transcript, when a video is open in a build with the
- * AI assistant.
+ * names it, each its own choice ([trackChoiceCode]); then [screenTextLabel]'s text read from the
+ * picture, when a YouTube video is open; then [liveAiChoices], a live stream's AI captions (GitHub
+ * build); then [songLyricsLabel]'s free song lyrics, when a song is open; last [aiTranscriptLabel]'s
+ * AI transcript, when a video is open in a build with the AI assistant.
  */
 internal fun sourceLanguageChoices(
     availableSourceLanguages: List<CaptionLanguage>,
     autoLabel: String,
     aiTranscriptLabel: String? = null,
     songLyricsLabel: String? = null,
+    screenTextLabel: String? = null,
+    liveAiChoices: List<LanguageChoice> = emptyList(),
 ): List<LanguageChoice> =
     listOf(LanguageChoice("auto", autoLabel)) +
         availableSourceLanguages
             .filter { it.trackId != AI_SUBTITLE_TRACK_ID && it.trackId != SONG_LYRICS_TRACK_ID }
             .map { LanguageChoice(trackChoiceCode(it), it.name) } +
+        listOfNotNull(
+            screenTextLabel?.let { LanguageChoice(SCREEN_TEXT_CHOICE, it) },
+        ) + liveAiChoices +
         listOfNotNull(
             songLyricsLabel?.let { LanguageChoice(SONG_LYRICS_CHOICE, it) },
             aiTranscriptLabel?.let { LanguageChoice(AI_TRANSCRIPT_CHOICE, it) },
@@ -606,7 +618,15 @@ internal fun QuickLanguageSettingsDialog(
     RecordSettingChanges(remember(context) { studyPreferences(context) }, remember(context) { SettingsUsage(context) })
     val autoLabel = stringResource(R.string.settings_source_language_auto)
     val interfaceLocale = currentInterfaceLocale()
-    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel(), songLyricsChoiceLabel())
+    val sourceChoices =
+        sourceLanguageChoices(
+            availableSourceLanguages,
+            autoLabel,
+            aiTranscriptChoiceLabel(),
+            songLyricsChoiceLabel(),
+            screenTextChoiceLabel(),
+            liveAiCaptionChoices(),
+        )
     val pickerOpen =
         showLanguagePickerIfOpen(
             picker = languagePicker,
@@ -745,12 +765,14 @@ internal fun SubtitleSettingsDialog(
     onTranscriptFollowChange: (TranscriptFollow) -> Unit = {},
     lockOverlayToVideo: Boolean = false,
     onLockOverlayToVideoChange: (Boolean) -> Unit = {},
-    preloadModelsEnabled: Boolean = true,
+    preloadModelsEnabled: Boolean = false,
     onPreloadModelsChange: (Boolean) -> Unit = {},
     naturalSubtitlesEnabled: Boolean = true,
     onNaturalSubtitlesChange: (Boolean) -> Unit = {},
-    hideSoundCues: Boolean = true,
+    hideSoundCues: Boolean = DEFAULT_HIDE_SOUND_CUES,
     onHideSoundCuesChange: (Boolean) -> Unit = {},
+    aiSentenceBreaks: Boolean = false,
+    onAiSentenceBreaksChange: (Boolean) -> Unit = {},
     onlineTranslation: OnlineTranslationSettings = OnlineTranslationSettings(),
     wordLearningEnabled: Boolean = true,
     onWordLearningChange: (Boolean) -> Unit = {},
@@ -781,9 +803,24 @@ internal fun SubtitleSettingsDialog(
     val languagePicker = remember { LanguagePickerState() }
     val restoredPlace = remember { pageMemory.placeOnOpen(jumpToSection, SystemClock.elapsedRealtime()) }
     var openSection by remember { mutableStateOf(restoredPlace.openSection) }
-    // Above the language picker's early return, so picking a language keeps the scroll position too.
-    val scrollState = rememberScrollState(restoredPlace.scrollOffset)
-    val sectionTops = remember { mutableStateMapOf<MoreSettingsSection, Int>() }
+    // Hoisted above the language picker's early return so picking a language keeps the active
+    // sub-page and both Home and sub-page scroll positions.
+    val homeScrollState = rememberScrollState(restoredPlace.initialHomeScrollOffset())
+    val subpageScrolls =
+        remember {
+            mutableMapOf<MoreSettingsSection, ScrollState>().apply {
+                restoredPlace.openSection?.let { put(it, ScrollState(restoredPlace.initialSubpageScrollOffset())) }
+            }
+        }
+    val scrollStateFor: (MoreSettingsSection) -> ScrollState = { section ->
+        subpageScrolls.getOrPut(section) { ScrollState(0) }
+    }
+    val openSubpage: (MoreSettingsSection) -> Unit = { section ->
+        if (openSection != section) {
+            subpageScrolls[section] = ScrollState(0)
+            openSection = section
+        }
+    }
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     // Search settings and Often changed (owner request 2026-11-06).
@@ -800,23 +837,28 @@ internal fun SubtitleSettingsDialog(
     var jump by remember { mutableStateOf<SettingsSearchEntry?>(null) }
     // The scrolling page's top on the screen, where a jumped-to setting lines up.
     val viewportTop = remember { FloatArray(1) }
-    SettingsJumpEffect(jump, scrollState, anchors, sectionTops, viewportTop, onOpenSection = {
-        openSection = it
-    }, onOpenAnchor = languagePicker::expandForAnchor) {
-        jump =
-            null
-    }
+    SettingsJumpEffect(
+        jump,
+        scrollStateFor,
+        anchors,
+        viewportTop,
+        onOpenSection = openSubpage,
+        onOpenAnchor = languagePicker::expandForAnchor,
+    ) { jump = null }
     val pickSetting: (SettingsSearchEntry) -> Unit = { entry ->
         focusManager.clearFocus()
         searchQuery = ""
         jump = entry
     }
     DisposableEffect(pageMemory) {
-        onDispose { pageMemory.remember(SettingsPagePlace(openSection, scrollState.value), SystemClock.elapsedRealtime()) }
-    }
-    LaunchedEffect(jumpToSection) {
-        val section = jumpToSection ?: return@LaunchedEffect
-        scrollState.scrollTo(snapshotFlow { sectionTops[section] }.filterNotNull().first())
+        onDispose {
+            val activeSection = openSection
+            val activeScroll = activeSection?.let { subpageScrolls[it]?.value } ?: homeScrollState.value
+            pageMemory.remember(
+                SettingsPagePlace(activeSection, scrollOffset = activeScroll, homeScrollOffset = homeScrollState.value),
+                SystemClock.elapsedRealtime(),
+            )
+        }
     }
     val peek = rememberSettingsPeekState()
     val pageAlpha by animateFloatAsState(peek.pageAlpha, tween(SETTINGS_PEEK_FADE_MILLIS), label = "settings_page_alpha")
@@ -830,7 +872,15 @@ internal fun SubtitleSettingsDialog(
     DismissWhenOpenTabChanges(onDismiss)
     var tabSettingsOpen by rememberSaveable { mutableStateOf(false) }
     val autoLabel = stringResource(R.string.settings_source_language_auto)
-    val sourceChoices = sourceLanguageChoices(availableSourceLanguages, autoLabel, aiTranscriptChoiceLabel(), songLyricsChoiceLabel())
+    val sourceChoices =
+        sourceLanguageChoices(
+            availableSourceLanguages,
+            autoLabel,
+            aiTranscriptChoiceLabel(),
+            songLyricsChoiceLabel(),
+            screenTextChoiceLabel(),
+            liveAiCaptionChoices(),
+        )
     val pickerOpen =
         showLanguagePickerIfOpen(
             picker = languagePicker,
@@ -858,28 +908,10 @@ internal fun SubtitleSettingsDialog(
                 translationPosition = translationPosition,
                 playerMode = playerMode,
                 wordColors = wordLearningEnabled,
+                wordColorLines = wordLearningTarget,
+                tapForDefinition = tapToLearnEnabled,
             ),
         )
-
-    @Composable
-    fun Section(
-        section: MoreSettingsSection,
-        shape: RoundedCornerShape,
-        content: @Composable ColumnScope.() -> Unit,
-    ) {
-        Box(Modifier.fillMaxWidth().onPlaced { sectionTops[section] = it.positionInParent().y.roundToInt() }) {
-            SettingsExpandableCard(
-                title = stringResource(section.titleRes),
-                summary = settingsSummaryText(settingsSectionSummary(section, summaries)),
-                icon = section.icon,
-                expanded = openSection == section,
-                onToggle = { openSection = toggleMoreSettingsSection(openSection, section) },
-                testTag = "settings_section_${section.key}",
-                shape = shape,
-                content = content,
-            )
-        }
-    }
 
     val pageSettings =
         PageSectionSettings(
@@ -894,7 +926,7 @@ internal fun SubtitleSettingsDialog(
                         onOpenAiConnection =
                             openAiConnectionWhen(aiAssistant != null) { target ->
                                 aiConnectionTarget = target
-                                openSection = MoreSettingsSection.AI_ASSISTANT
+                                openSubpage(MoreSettingsSection.AI_ASSISTANT)
                             },
                     )
                 }
@@ -904,6 +936,13 @@ internal fun SubtitleSettingsDialog(
                     checked = naturalSubtitlesEnabled,
                     onCheckedChange = onNaturalSubtitlesChange,
                     testTag = "natural_subtitles_switch",
+                )
+                SettingsSwitchRow(
+                    title = stringResource(R.string.settings_ai_sentence_breaks_title),
+                    description = stringResource(R.string.settings_ai_sentence_breaks_description),
+                    checked = aiSentenceBreaks,
+                    onCheckedChange = onAiSentenceBreaksChange,
+                    testTag = "ai_sentence_breaks_switch",
                 )
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_hide_sound_cues_title),
@@ -951,6 +990,7 @@ internal fun SubtitleSettingsDialog(
                         steps = fontScaleSteps,
                     )
                 }
+                FullscreenTextSizeSlider(fontScale, peek)
                 CaptionVisibilitySettings()
                 Column(Modifier.fillMaxWidth().settingAnchor("translation_position")) {
                     TranslationPositionSettings(
@@ -1023,21 +1063,28 @@ internal fun SubtitleSettingsDialog(
                 WordLearningSettings(
                     autoPronounce = autoPronounce,
                     onAutoPronounceChange = onAutoPronounceChange,
+                    tapToLearnEnabled = tapToLearnEnabled,
+                    onTapToLearnChange = onTapToLearnChange,
+                )
+                KnownWordsAndCharacterSettings()
+            },
+            wordColors = {
+                WordColorSettings(
                     wordLearningEnabled = wordLearningEnabled,
                     onWordLearningChange = onWordLearningChange,
                     wordLearningTarget = wordLearningTarget,
                     onWordLearningTargetChange = onWordLearningTargetChange,
-                    tapToLearnEnabled = tapToLearnEnabled,
-                    onTapToLearnChange = onTapToLearnChange,
                     wordLearningActiveOnly = wordLearningActiveOnly,
                     onWordLearningActiveOnlyChange = onWordLearningActiveOnlyChange,
                 )
-                KnownWordsAndCharacterSettings()
             },
             overlay = {
                 OverlaySettings(lockOverlayToVideo, onLockOverlayToVideoChange)
             },
             colors = {
+                // The app theme comes first: it changes the whole app (owner pick 2026-12-15).
+                AppThemeSettings()
+                SettingsSectionDivider()
                 SettingsSwitchRow(
                     title = stringResource(R.string.settings_custom_colors_title),
                     description = stringResource(R.string.settings_custom_colors_description),
@@ -1069,21 +1116,34 @@ internal fun SubtitleSettingsDialog(
                     )
                 }
                 SettingsSectionDivider()
-                AdvancedAppearanceSettings()
+                SubtitleBoxSettings()
+                SettingsSectionDivider()
+                ResetColorsSetting(
+                    subtitleColors = SubtitleColorKeys(originalColorKey, translatedColorKey, highlightColorKey),
+                    onSubtitleColorsChange = {
+                        onOriginalColorChange(it.original)
+                        onTranslatedColorChange(it.translated)
+                        onHighlightColorChange(it.highlight)
+                    },
+                )
             },
             aiConnectionTarget = aiConnectionTarget,
         )
 
-    Dialog(
-        onDismissRequest = {
-            when {
-                peek.locked -> peek.locked = false
-                searchFocused -> focusManager.clearFocus()
-                else -> onDismiss()
+    val backAction = settingsBackAction(peek.locked, searchFocused, openSection)
+    // Back closes the page (and the page shrinks with the swipe) only from the home page; otherwise it steps back.
+    FullScreenPage(
+        onDismiss = onDismiss,
+        backClosesPage = backAction == SettingsBackAction.CLOSE_DIALOG,
+        onBackStep = {
+            when (backAction) {
+                SettingsBackAction.UNPEEK -> peek.locked = false
+                SettingsBackAction.CLEAR_SEARCH_FOCUS -> focusManager.clearFocus()
+                SettingsBackAction.BACK_TO_HOME -> openSection = null
+                SettingsBackAction.CLOSE_DIALOG -> Unit
             }
         },
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    ) { close ->
         SeeThroughDialogWindow()
         Surface(
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = pageAlpha },
@@ -1091,65 +1151,55 @@ internal fun SubtitleSettingsDialog(
             contentColor = MaterialTheme.colorScheme.onBackground,
         ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                SettingsTopBar(onDismiss, peek)
+                SettingsTopBar(
+                    openSection = openSection,
+                    onBack = { openSection = null },
+                    onDismiss = close,
+                    peek = peek,
+                )
                 CompositionLocalProvider(LocalSettingsAnchors provides anchors) {
                     Box(Modifier.weight(1f).onGloballyPositioned { viewportTop[0] = it.positionInRoot().y }) {
-                        Column(
-                            modifier =
-                                Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(scrollState)
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                        ) {
-                            SettingsSearchEntry(searchQuery, searchShown, onFocusChange = { searchFocused = it }) { searchQuery = it }
-                            LocalTabSettings.current?.let { tabSettings ->
-                                SettingsExpandableCard(
-                                    title = stringResource(R.string.tab_settings_group_title),
-                                    summary = stringResource(R.string.tab_settings_group_summary),
-                                    icon = Icons.Default.Tab,
-                                    expanded = tabSettingsOpen,
-                                    onToggle = { tabSettingsOpen = !tabSettingsOpen },
-                                    testTag = "settings_group_tab_settings",
-                                ) {
-                                    TabSettingsScopeBar(tabSettingsScope) { tabSettingsScope = it }
-                                    if (tabSettingsScope == TabSettingsScope.DEFAULT) {
-                                        DefaultTabProfileEditor(tabSettings)
-                                    } else {
-                                        CurrentTabSettingsNote(tabSettings)
-                                    }
+                        AnimatedContent(
+                            targetState = openSection,
+                            transitionSpec = {
+                                val enteringSubpage = targetState != null
+                                val duration = SETTINGS_SUBPAGE_SLIDE_MILLIS
+                                if (enteringSubpage) {
+                                    (slideInHorizontally(tween(duration)) { it / 3 } + fadeIn(tween(duration))) togetherWith
+                                        (slideOutHorizontally(tween(duration)) { -it / 4 } + fadeOut(tween(duration / 2)))
+                                } else {
+                                    (slideInHorizontally(tween(duration)) { -it / 4 } + fadeIn(tween(duration))) togetherWith
+                                        (slideOutHorizontally(tween(duration)) { it / 3 } + fadeOut(tween(duration / 2)))
                                 }
-                                // The Default-tab editor takes the page: Search stays above it, the other groups wait.
-                                if (tabSettingsOpen && tabSettingsScope == TabSettingsScope.DEFAULT) return@Column
-                                Spacer(Modifier.height(SETTINGS_PAGE_GAP))
-                            }
-                            if (searchQuery.isNotBlank()) {
-                                SettingsSearchResults(searchSettings(searchEntries, searchQuery), pickSetting)
+                            },
+                            label = "settings_subpage",
+                        ) { section ->
+                            if (section == null) {
+                                SettingsHomeBody(
+                                    scrollState = homeScrollState,
+                                    searchQuery = searchQuery,
+                                    onSearchQueryChange = { searchQuery = it },
+                                    searchFocused = searchFocused,
+                                    onSearchFocusChange = { searchFocused = it },
+                                    searchShown = searchShown,
+                                    searchEntries = searchEntries,
+                                    oftenChanged = oftenChanged,
+                                    onPickSetting = pickSetting,
+                                    withAiAssistant = aiAssistant != null,
+                                    summaries = summaries,
+                                    tabSettingsOpen = tabSettingsOpen,
+                                    onTabSettingsOpenChange = { tabSettingsOpen = it },
+                                    tabSettingsScope = tabSettingsScope,
+                                    onTabSettingsScopeChange = { tabSettingsScope = it },
+                                    onOpenSection = openSubpage,
+                                    onRequestReset = { showResetConfirmation = true },
+                                )
                             } else {
-                                if (searchFocused) {
-                                    OftenChangedSettings(
-                                        oftenChanged.mapNotNull { setting -> searchEntries.firstOrNull { it.setting == setting } },
-                                        pickSetting,
-                                    )
-                                    Spacer(Modifier.height(SETTINGS_PAGE_GAP))
-                                }
-                                settingsGroupsOnPage(withAiAssistant = aiAssistant != null).forEach { (group, sections) ->
-                                    SettingsGroupHeading(group)
-                                    sections.forEachIndexed { index, section ->
-                                        if (index > 0) SettingsSectionSeparator()
-                                        Section(
-                                            section,
-                                            settingsSectionShape(index, sections.size),
-                                        ) { SectionSettings(section, pageSettings) }
-                                    }
-                                }
-
-                                OutlinedButton(
-                                    onClick = { showResetConfirmation = true },
-                                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag("reset_all_settings"),
-                                ) {
-                                    Text(stringResource(R.string.settings_reset_all_button), color = MaterialTheme.colorScheme.error)
-                                }
-                                Spacer(Modifier.height(8.dp))
+                                SettingsSubpageBody(
+                                    section = section,
+                                    scrollState = scrollStateFor(section),
+                                    pageSettings = pageSettings,
+                                )
                             }
                         }
                     }
@@ -1190,6 +1240,8 @@ internal fun SubtitleSettingsDialog(
 
 @Composable
 private fun SettingsTopBar(
+    openSection: MoreSettingsSection?,
+    onBack: () -> Unit,
     onDismiss: () -> Unit,
     peek: SettingsPeekState,
 ) {
@@ -1197,11 +1249,18 @@ private fun SettingsTopBar(
         modifier = Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (openSection != null) {
+            IconButton(onClick = onBack, modifier = Modifier.testTag("settings_back")) {
+                Icon(
+                    Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = stringResource(R.string.settings_peek_back),
+                )
+            }
+        }
         Text(
-            // The page also holds the assistant, updates, tabs and the theme, so it is plain "Settings" (owner pick 2026-11-11).
-            stringResource(R.string.navigation_settings),
-            // Lines up with the sections below.
-            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            // Settings home is plain "Settings" (owner pick 2026-11-11); a sub-page shows its section title.
+            stringResource(openSection?.titleRes ?: R.string.navigation_settings),
+            modifier = Modifier.weight(1f).padding(start = if (openSection == null) 12.dp else 4.dp),
             style = MaterialTheme.typography.titleLarge,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1213,7 +1272,7 @@ private fun SettingsTopBar(
         ) {
             Icon(Icons.Default.Visibility, contentDescription = stringResource(R.string.settings_peek))
         }
-        // In the top right corner like every dialog's X (owner request 2026-11-11); the eye sits beside it.
+        // In the top right corner like every dialog's X (owner request 2026-11-11); closes Settings from any page.
         IconButton(onClick = onDismiss, modifier = Modifier.testTag("close_settings")) {
             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.settings_close_settings))
         }
@@ -1226,6 +1285,176 @@ private fun openAiConnectionWhen(
     open: (AiConnectionTarget) -> Unit,
 ): ((AiConnectionTarget) -> Unit)? = open.takeIf { assistantOnPage }
 
+@Composable
+private fun SettingsHomeBody(
+    scrollState: ScrollState,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    searchFocused: Boolean,
+    onSearchFocusChange: (Boolean) -> Unit,
+    searchShown: Boolean,
+    searchEntries: List<SettingsSearchEntry>,
+    oftenChanged: List<SearchableSetting>,
+    onPickSetting: (SettingsSearchEntry) -> Unit,
+    withAiAssistant: Boolean,
+    summaries: SettingsSummaryState,
+    tabSettingsOpen: Boolean,
+    onTabSettingsOpenChange: (Boolean) -> Unit,
+    tabSettingsScope: TabSettingsScope,
+    onTabSettingsScopeChange: (TabSettingsScope) -> Unit,
+    onOpenSection: (MoreSettingsSection) -> Unit,
+    onRequestReset: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        SettingsSearchEntry(searchQuery, searchShown, onFocusChange = onSearchFocusChange, onQueryChange = onSearchQueryChange)
+        LocalTabSettings.current?.let { current ->
+            SettingsExpandableCard(
+                title = stringResource(R.string.tab_settings_group_title),
+                summary = stringResource(R.string.tab_settings_group_summary),
+                icon = Icons.Default.Tab,
+                expanded = tabSettingsOpen,
+                onToggle = { onTabSettingsOpenChange(!tabSettingsOpen) },
+                testTag = "settings_group_tab_settings",
+            ) {
+                TabSettingsScopeBar(tabSettingsScope, onTabSettingsScopeChange)
+                if (tabSettingsScope == TabSettingsScope.DEFAULT) {
+                    DefaultTabProfileEditor(current)
+                } else {
+                    CurrentTabSettingsNote(current)
+                }
+            }
+            // The Default-tab editor takes the page: Search stays above it, the other groups wait.
+            if (tabSettingsOpen && tabSettingsScope == TabSettingsScope.DEFAULT) return@Column
+            Spacer(Modifier.height(SETTINGS_PAGE_GAP))
+        }
+        if (searchQuery.isNotBlank()) {
+            SettingsSearchResults(searchSettings(searchEntries, searchQuery), onPickSetting)
+        } else {
+            if (searchFocused) {
+                OftenChangedSettings(
+                    oftenChanged.mapNotNull { setting -> searchEntries.firstOrNull { it.setting == setting } },
+                    onPickSetting,
+                )
+                Spacer(Modifier.height(SETTINGS_PAGE_GAP))
+            }
+            settingsGroupsOnPage(
+                withAiAssistant = withAiAssistant,
+                withGameController = rememberGameControllerSectionShown(),
+            ).forEach { (group, sections) ->
+                SettingsGroupHeading(group)
+                sections.forEachIndexed { index, section ->
+                    if (index > 0) SettingsSectionSeparator()
+                    SettingsSectionRow(
+                        title = stringResource(section.titleRes),
+                        summary = settingsSummaryText(settingsSectionSummary(section, summaries)),
+                        icon = section.icon,
+                        shape = settingsSectionShape(index, sections.size),
+                        testTag = "settings_section_${section.key}",
+                        onClick = { onOpenSection(section) },
+                    )
+                }
+            }
+            OutlinedButton(
+                onClick = onRequestReset,
+                modifier = Modifier.fillMaxWidth().padding(top = 20.dp).testTag("reset_all_settings"),
+            ) {
+                Text(stringResource(R.string.settings_reset_all_button), color = MaterialTheme.colorScheme.error)
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun SettingsSubpageBody(
+    section: MoreSettingsSection,
+    scrollState: ScrollState,
+    pageSettings: PageSectionSettings,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scrollState)
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+                .testTag("settings_subpage_${section.key}"),
+    ) {
+        // AI assistant lays out its own top-level cards (matching AiAssistantPanel), so it sits directly on background.
+        if (section == MoreSettingsSection.AI_ASSISTANT) {
+            SectionSettings(section, pageSettings)
+        } else {
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(SETTINGS_CARD_CORNER),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            ) {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    SectionSettings(section, pageSettings)
+                }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+/** A row on Settings home that opens a section's sub-page when tapped (owner pick 2026-12-06). */
+@Composable
+private fun SettingsSectionRow(
+    title: String,
+    summary: String,
+    icon: ImageVector,
+    shape: Shape,
+    testTag: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    ) {
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onClick)
+                    .testTag(testTag)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                modifier = Modifier.size(36.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.primary,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
 /** The settings an open section shows. */
 private typealias SectionSettingsContent = @Composable ColumnScope.() -> Unit
 
@@ -1236,12 +1465,13 @@ private class PageSectionSettings(
     val reading: SectionSettingsContent,
     val layout: SectionSettingsContent,
     val wordLearning: SectionSettingsContent,
+    val wordColors: SectionSettingsContent,
     val overlay: SectionSettingsContent,
     val colors: SectionSettingsContent,
     val aiConnectionTarget: AiConnectionTarget?,
 )
 
-/** What [section] shows when open. A new section does not compile until it has an entry here. */
+/** What [section] shows on its sub-page. A new section does not compile until it has an entry here. */
 @Composable
 private fun ColumnScope.SectionSettings(
     section: MoreSettingsSection,
@@ -1253,19 +1483,23 @@ private fun ColumnScope.SectionSettings(
         MoreSettingsSection.READING -> page.reading(this)
         MoreSettingsSection.LAYOUT -> page.layout(this)
         MoreSettingsSection.WORD_LEARNING -> page.wordLearning(this)
+        MoreSettingsSection.WORD_COLORS -> page.wordColors(this)
         MoreSettingsSection.STUDY -> StudyToolsSettingsSection()
         MoreSettingsSection.FLASHCARDS -> FlashcardSettingsSection()
         MoreSettingsSection.OVERLAY -> page.overlay(this)
         MoreSettingsSection.ADS -> AdSkipSettingsSection()
         MoreSettingsSection.TABS -> YouTubeTabsSettingsSection()
         MoreSettingsSection.PLAYBACK -> PlaybackSettingsSection()
+        MoreSettingsSection.GAME_CONTROLLER -> GameControllerSettingsSection()
         MoreSettingsSection.COLORS -> page.colors(this)
         MoreSettingsSection.AI_ASSISTANT ->
             LocalAiAssistant.current?.let {
-                AiAssistantSettingsSection(it, nested = true, connectionTarget = page.aiConnectionTarget)
+                AiAssistantSettingsSection(it, nested = false, connectionTarget = page.aiConnectionTarget)
             }
         MoreSettingsSection.UPDATES -> AppUpdateSettingsSection()
         MoreSettingsSection.BETA -> BetaSettingsSection()
+        MoreSettingsSection.APP_LANGUAGE -> AppLanguageSettingsSection()
+        MoreSettingsSection.ABOUT -> AboutSettingsSection()
         MoreSettingsSection.BACKUP -> BackupSharingSettingsSection()
     }
 }
@@ -1372,14 +1606,8 @@ internal fun SettingsExpandableCard(
 internal fun WordLearningSettings(
     autoPronounce: Boolean,
     onAutoPronounceChange: (Boolean) -> Unit,
-    wordLearningEnabled: Boolean,
-    onWordLearningChange: (Boolean) -> Unit,
-    wordLearningTarget: String,
-    onWordLearningTargetChange: (String) -> Unit,
     tapToLearnEnabled: Boolean,
     onTapToLearnChange: (Boolean) -> Unit,
-    wordLearningActiveOnly: Boolean,
-    onWordLearningActiveOnlyChange: (Boolean) -> Unit,
 ) {
     SettingsSwitchRow(
         title = stringResource(R.string.settings_pronounce_tapped_title),
@@ -1391,54 +1619,16 @@ internal fun WordLearningSettings(
     PronunciationVolumeSetting()
     PhoneVoiceSetting()
     TapBarReadingSetting()
+    LinkedWordsSetting()
     TapBarButtonsSetting()
     MeaningInContextSetting()
     TranslateAgainSetting()
-    SettingsSwitchRow(
-        title = stringResource(R.string.settings_word_learning_mode_title),
-        description = stringResource(R.string.settings_word_learning_mode_description),
-        checked = wordLearningEnabled,
-        onCheckedChange = onWordLearningChange,
-        testTag = "word_learning_mode_switch",
-    )
-    if (!wordLearningEnabled) return
-    Spacer(Modifier.height(8.dp))
-    Column(Modifier.fillMaxWidth().settingAnchor("colored_lines")) {
-        Text(
-            stringResource(R.string.settings_colored_lines_title),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            listOf(
-                "original" to R.string.settings_colored_lines_original,
-                "translation" to R.string.settings_colored_lines_translation,
-                "both" to R.string.settings_colored_lines_both,
-            ).forEach { (targetKey, targetLabelRes) ->
-                FilterChip(
-                    selected = wordLearningTarget == targetKey,
-                    onClick = { onWordLearningTargetChange(targetKey) },
-                    label = { Text(stringResource(targetLabelRes)) },
-                )
-            }
-        }
-    }
     SettingsSwitchRow(
         title = stringResource(R.string.settings_tap_definition_title),
         description = stringResource(R.string.settings_tap_definition_description),
         checked = tapToLearnEnabled,
         onCheckedChange = onTapToLearnChange,
         testTag = "tap_to_learn_switch",
-    )
-    SettingsSwitchRow(
-        title = stringResource(R.string.settings_active_sentence_only_title),
-        description = stringResource(R.string.settings_active_sentence_only_description),
-        checked = wordLearningActiveOnly,
-        onCheckedChange = onWordLearningActiveOnlyChange,
-        testTag = "word_learning_active_only_switch",
     )
 }
 
@@ -1637,6 +1827,8 @@ private fun OverlaySettings(
                 .putFloat(OVERLAY_HORIZONTAL_POSITION_PREFERENCE, DEFAULT_OVERLAY_HORIZONTAL_POSITION)
                 .putFloat(COLLAPSED_CC_HORIZONTAL_POSITION_PREFERENCE, DEFAULT_COLLAPSED_CC_HORIZONTAL_POSITION)
                 .putFloat(COLLAPSED_CC_VERTICAL_POSITION_PREFERENCE, DEFAULT_COLLAPSED_CC_VERTICAL_POSITION)
+                .remove(FULLSCREEN_OVERLAY_VERTICAL_POSITION_PREFERENCE)
+                .remove(FULLSCREEN_OVERLAY_HORIZONTAL_POSITION_PREFERENCE)
                 .apply()
         },
         modifier = Modifier.fillMaxWidth().testTag("reset_overlay_position"),

@@ -31,6 +31,8 @@
     <string name="settings_color_amber">Amber</string>
     <string name="settings_color_rose">Rose</string>
     <string name="settings_color_lavender">Lavender</string>
+    <string name="settings_color_ocean">Ocean</string>
+    <string name="settings_color_match_theme">Match app theme</string>
     <string name="settings_color_deep_teal">Deep teal</string>
     <string name="settings_color_black">Black</string>
     <string name="settings_color_light">Light</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">Changes switches, sliders, buttons, active borders, and other app accents.</string>
     <string name="settings_flat_subtitle_lines_title">Flat subtitle lines</string>
     <string name="settings_flat_subtitle_lines_description">Shows lines in the subtitle panel without boxes. Only the playing line gets a soft background.</string>
+    <string name="settings_bright_playing_line_title">Brighter playing line</string>
+    <string name="settings_bright_playing_line_description">Gives the playing line in the subtitle panel a brighter background, as in earlier versions.</string>
+    <string name="settings_theme_default_tag">Default</string>
+    <string name="settings_reset_colors_title">Reset colors to default</string>
+    <string name="settings_reset_colors_hint">Subtitle colors, the subtitle box background, the app theme and the accent go back to how the app came.</string>
+    <string name="settings_theme_changed">Theme changed to %1$s</string>
+    <string name="settings_colors_reset_done">Colors are back to default</string>
+    <string name="settings_colors_undo">Undo</string>
     <string name="settings_app_colors_title">App colors</string>
     <string name="settings_app_colors_hint">Changes the backgrounds, cards, menus and text of the whole app. The overlay on the video keeps its own background.</string>
     <string name="settings_section_layout_title">Screen layout</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">Languages</string>
     <string name="settings_section_reading_title">Subtitle text</string>
     <string name="settings_text_size">Text size: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">Fullscreen text size: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">Highlight spoken words</string>
     <string name="settings_highlight_spoken_words_description">Tint the word being spoken so you can follow along.</string>
     <string name="settings_group_default_view">Default view</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">Spoken-word highlight</string>
     <string name="settings_natural_flow_title">Natural subtitle flow &amp; punctuation</string>
     <string name="settings_natural_flow_description">Merge auto-generated captions along speech pauses and clauses, with proper capitalization.</string>
+    <string name="settings_ai_sentence_breaks_title">Fix sentence breaks with AI</string>
+    <string name="settings_ai_sentence_breaks_description">Your AI translation service adds punctuation to auto-generated captions that have none, so each sentence starts and ends in the right line. Words and timing stay the same. Uses your AI key.</string>
     <string name="settings_hide_sound_cues_title">Hide sound descriptions</string>
     <string name="settings_hide_sound_cues_description">Remove [Music], [Applause] and similar notes before translating. Song lyrics stay, without the ♪ marks.</string>
     <string name="settings_preload_models_title">Preload translation models in background</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">Adds Translate again to the tap bar\'s ▾ list. When a line\'s translation looks wrong, select a word in it and pick Translate again: the AI from Settings → AI assistant translates the whole sentence again, using the lines around it. Your key is used only when you pick it.</string>
     <string name="settings_tap_bar_reading_title">Pronunciation in the tap bar</string>
     <string name="settings_tap_bar_reading_description">When you tap one word, the bar above it also shows how to say it: IPA for English, kana for Japanese, pinyin for Chinese.</string>
+    <string name="settings_linked_words_title">Light up matching words</string>
+    <string name="settings_linked_words_description">When you tap a word, the words that mean the same in the other line light up too.</string>
     <string name="settings_tap_bar_buttons_title">Tap bar buttons</string>
     <string name="settings_tap_bar_buttons_description">Pick which buttons show in the bar above a word you tap. The others stay in its ▾ list. Add to Anki shows once Flashcards &amp; Anki can send cards, and its icon joins the bar after you pick it 3 times in a day from the ▾ list.</string>
-    <string name="settings_word_learning_mode_title">Word learning mode (POS colors)</string>
+    <string name="settings_word_learning_mode_title">Color words by part of speech</string>
     <string name="settings_word_learning_mode_description">Color words by grammatical role (nouns, verbs, adjectives, particles) to see sentence structure.</string>
+    <string name="settings_word_types_title">Word types</string>
+    <string name="settings_ai_word_matching_title">Match words with AI</string>
+    <string name="settings_ai_word_matching_description">While a line plays, asks the AI which words of the translation render each of its words, so they share a color. This uses your key for every line that plays.</string>
     <string name="settings_colored_lines_title">Colored subtitle lines</string>
     <string name="settings_colored_lines_original">Original</string>
     <string name="settings_colored_lines_translation">Translation</string>
@@ -210,6 +228,7 @@
     <string name="settings_often_changed">Often changed</string>
     <string name="settings_often_changed_empty">Settings you change twice in a week show up here.</string>
     <string name="settings_text_size_name">Text size</string>
+    <string name="settings_fullscreen_text_size_name">Fullscreen text size</string>
     <string name="settings_pronunciation_volume_name">Pronunciation volume</string>
     <string name="settings_original_captions_name">Original captions</string>
     <string name="settings_translated_captions_name">Translated captions</string>

@@ -13,14 +13,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -43,6 +40,8 @@ import com.kienhoang.dualsubreplay.data.DictationCheck
 import com.kienhoang.dualsubreplay.data.DictationResult
 import com.kienhoang.dualsubreplay.data.LanguageAwareTokenizer
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 
 /**
  * Settings → Study tools → Play mode → Dictation (owner pick 2026-11-09): which lines the learner
@@ -53,6 +52,7 @@ internal class DictationState {
     private val answers = mutableStateMapOf<DictationKey, String>()
     private val results = mutableStateMapOf<DictationKey, DictationResult>()
     private val revealed = mutableStateMapOf<DictationKey, Boolean>()
+    private val hinted = mutableStateMapOf<DictationKey, Boolean>()
 
     fun answer(key: DictationKey): String = answers[key].orEmpty()
 
@@ -69,6 +69,13 @@ internal class DictationState {
 
     fun reveal(key: DictationKey) {
         revealed[key] = true
+    }
+
+    /** True once Hint showed the first letters of the line (z2846852 fork's graduated hints, 2026-12-08). */
+    fun isHinted(key: DictationKey): Boolean = hinted[key] == true
+
+    fun hint(key: DictationKey) {
+        hinted[key] = true
     }
 
     fun check(
@@ -107,7 +114,7 @@ internal fun DualSubUiState.dictationInPanel(): Boolean =
 @Composable
 internal fun rememberDictationLine(state: DualSubUiState): SubtitleSegment? {
     val last = remember(state.activeVideoId) { Remembered() }
-    val playing = state.segments.getOrNull(state.currentIndex)
+    val playing = state.segments.getOrNull(currentPlaybackIndex(state))
     if (playing != null) last.lineId = playing.id
     return playing ?: last.lineId?.let { id -> state.segments.firstOrNull { it.id == id } }
 }
@@ -118,7 +125,8 @@ private class Remembered {
 
 /**
  * The box under the transcript: type what you heard, then Check (or Show, to write on paper).
- * Replay plays the line again; after Check, Next plays the next line.
+ * Hint turns the hidden row's dots into each word's first letter. Replay plays the line again; after
+ * Check, Next plays the next line.
  */
 @Composable
 internal fun DictationBox(
@@ -182,6 +190,11 @@ internal fun DictationBox(
                         Text(stringResource(R.string.dictation_next))
                     }
                 } else {
+                    if (key != null && !dictation.isHinted(key)) {
+                        TextButton(onClick = { dictation.hint(key) }, modifier = Modifier.testTag("dictation_hint")) {
+                            Text(stringResource(R.string.dictation_hint))
+                        }
+                    }
                     TextButton(
                         onClick = { key?.let(dictation::reveal) },
                         enabled = key != null,

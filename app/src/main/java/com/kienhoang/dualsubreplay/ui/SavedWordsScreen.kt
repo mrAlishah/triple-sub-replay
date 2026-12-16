@@ -5,10 +5,13 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -24,8 +27,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kienhoang.dualsubreplay.R
 import com.kienhoang.dualsubreplay.data.*
@@ -37,6 +38,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 
 @Composable
 internal fun intervalLabel(interval: Long): String {
@@ -54,13 +57,6 @@ private fun ratingLabel(rating: ReviewRating): Int =
         ReviewRating.EASY -> R.string.practice_rating_easy
     }
 
-/** A review button's label: the rating and the wait until the word comes back. */
-@Composable
-private fun ratingText(
-    rating: ReviewRating,
-    interval: Long,
-): String = stringResource(R.string.practice_rating_with_interval, stringResource(ratingLabel(rating)), intervalLabel(interval))
-
 @Composable
 internal fun SavedWordsScreen(
     repository: VocabularyRepository,
@@ -77,6 +73,7 @@ internal fun SavedWordsScreen(
     var selectedId by remember { mutableStateOf<String?>(null) }
     var practice by remember { mutableStateOf(false) }
     var queue by remember { mutableStateOf<List<String>>(emptyList()) }
+    var tally by remember { mutableStateOf(PracticeTally()) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Int?>(null) }
@@ -103,6 +100,9 @@ internal fun SavedWordsScreen(
     val activeSource = sourceFilter?.takeIf { key -> sources.any { it.key == key } }
     val sourceWords = deckWords.filter { matchesSource(it, activeSource) }
     val due = dueWordsForSource(deckWords, activeSource, now).sortedBy { it.dueAt }
+    // Held here, outside the list, so opening a word and closing it again comes back to the same place (#313).
+    val listStates = remember { mutableMapOf<Pair<PracticeDeck?, String?>, LazyListState>() }
+    val listState = listStates.getOrPut(currentDeck to activeSource) { LazyListState() }
     val locale = currentInterfaceLocale()
     val titleEditor = LocalVideoTitleEditor.current
     val searchLabel = stringResource(R.string.practice_search_label)
@@ -147,12 +147,37 @@ internal fun SavedWordsScreen(
 
     if (onlinePreview) {
         BackHandler { returnFromVideo() }
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            Surface(tonalElevation = 8.dp, modifier = Modifier.padding(16.dp)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(stringResource(R.string.practice_example_video_title))
-                    Text(stringResource(R.string.practice_example_video_unavailable_hint), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = ::returnFromVideo, modifier = Modifier.testTag("return_to_words")) {
+        // A small floating pill above the gesture bar, so the video and most subtitle rows stay visible.
+        Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.BottomCenter) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 6.dp,
+                modifier = Modifier.padding(16.dp).testTag("online_example_bar"),
+            ) {
+                Row(
+                    Modifier.padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.practice_example_video_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Button(
+                        onClick = ::returnFromVideo,
+                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                        modifier = Modifier.testTag("return_to_words"),
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            modifier = Modifier.size(ButtonDefaults.IconSize),
+                        )
+                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                         Text(stringResource(R.string.practice_return_to_practice))
                     }
                 }
@@ -161,19 +186,26 @@ internal fun SavedWordsScreen(
         return
     }
 
-    Dialog(onDismissRequest = {
+    FullScreenPage(onDismiss = {
         keepNotes()
         onDismiss()
-    }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxWidth(0.96f).fillMaxHeight(0.9f), shape = MaterialTheme.shapes.large) {
+    }) { close ->
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
             BackHandler(enabled = currentDeck != null && selected == null && !practice) { openDeck = null }
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BackHandler(enabled = practice && selected == null) { practice = false }
+            // Back from a word or a session goes back to the list, as the Back button does.
+            BackHandler(enabled = selected != null) {
+                keepNotes()
+                selectedId = null; practice = false; pronouncer.stop()
+            }
+            Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.practice_title), style = MaterialTheme.typography.titleLarge)
-                    CloseIconButton({
-                        keepNotes()
-                        onDismiss()
-                    }, tag = "practice_close")
+                    if (practice && selected != null) {
+                        PracticeProgress(answered = tally.total - queue.size, total = tally.total, modifier = Modifier.weight(1f))
+                    } else {
+                        Text(stringResource(R.string.practice_title), style = MaterialTheme.typography.titleLarge)
+                    }
+                    CloseIconButton(close, tag = "practice_close")
                 }
                 error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
                 if (malformed > 0) {
@@ -185,9 +217,7 @@ internal fun SavedWordsScreen(
                 }
                 if (selected == null) {
                     if (practice) {
-                        Text(stringResource(R.string.practice_session_complete), modifier = Modifier.testTag("practice_complete"))
-                        Text(stringResource(R.string.practice_session_complete_body))
-                        TextButton(onClick = { practice = false }) { Text(backLabel) }
+                        PracticeSessionDone(tally, backLabel, onBack = { practice = false }, modifier = Modifier.weight(1f))
                     } else {
                         if (currentDeck == null) {
                             PracticeTransferControls(repository, words)
@@ -199,6 +229,7 @@ internal fun SavedWordsScreen(
                                 onDelete = { deletingDeck = currentDeck.name },
                             )
                         }
+                        if (words.isEmpty()) return@Column
                         Text(
                             stringResource(
                                 R.string.practice_word_summary,
@@ -207,7 +238,7 @@ internal fun SavedWordsScreen(
                             ),
                         )
                         Button(enabled = due.isNotEmpty(), modifier = Modifier.testTag("practice_words"), onClick = {
-                            queue = due.map { it.id }; practice = true
+                            queue = due.map { it.id }; tally = PracticeTally(total = queue.size); practice = true
                         }) { Text(stringResource(R.string.practice_due_words_button)) }
                         if (sources.isNotEmpty()) SourceFilterPicker(sources, activeSource) { sourceFilter = it }
                         OutlinedTextField(
@@ -216,15 +247,14 @@ internal fun SavedWordsScreen(
                             label = { Text(searchLabel) },
                             modifier = Modifier.tvArrowsLeave().fillMaxWidth(),
                         )
-                        if (words.isEmpty()) Text(stringResource(R.string.practice_empty_hint))
-                        else if (due.isEmpty()) sourceWords.minOfOrNull { it.dueAt }?.let {
+                        if (due.isEmpty()) sourceWords.minOfOrNull { it.dueAt }?.let {
                             val next = DateFormat.getDateTimeInstance(DateFormat.DEFAULT, DateFormat.DEFAULT, locale).format(Date(it))
                             Text(stringResource(R.string.practice_next_review, next), style = MaterialTheme.typography.bodySmall)
                         }
                         if (showDeckList && search.isBlank() && activeSource == null) {
                             DeckList(decks, { openDeck = it }, Modifier.weight(1f))
                         } else {
-                            LazyColumn(Modifier.weight(1f)) {
+                            LazyColumn(Modifier.weight(1f).testTag("saved_words_list"), state = listState) {
                                 items(filterSavedWords(deckWords, activeSource) { it.matchesSearch(search) }, key = { it.id }) { word ->
                                     ListItem(headlineContent = { Text(word.word) }, supportingContent = { MeaningWithSource(word) },
                                         modifier = Modifier.clickable { selectedId = word.id }.testTag("saved_word_${word.id}"))
@@ -242,7 +272,10 @@ internal fun SavedWordsScreen(
                         onPause()
                         pronouncer.speak(text, language)
                     }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).practiceCardEnter(selected.id, revealed, enabled = practice),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         PracticeWordTitle(selected) {
                             onPause()
                             pronouncer.speak(spokenWord(selected.word, selected.reading), selected.wordLanguage)
@@ -262,7 +295,6 @@ internal fun SavedWordsScreen(
                             // The front of the card, as on the Anki card: the word's own line as a hint, translations hidden.
                             PracticeExample(selected, revealed = false, onPlayLine = playLine)
                             PracticePicture(selected, studySettings.cardPicture, revealed = false)
-                            Button(onClick = { revealed = true }, modifier = Modifier.testTag("reveal_meaning")) { Text(showMeaningLabel) }
                         } else {
                             WithSpeaker(practiceMeaningText(selected), selected.meaningLanguage, speak) {
                                 if (practice) {
@@ -317,24 +349,35 @@ internal fun SavedWordsScreen(
                             if (selected.online) TextButton(onClick = {
                                 pronouncer.stop(); onlinePreview = true; onOnline(selected)
                             }, modifier = Modifier.testTag("play_online_clip")) { Text(playOnlineLabel) }
-                            if (practice) {
-                                ReviewRating.entries.forEach { rating ->
-                                    OutlinedButton(enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("review_${rating.name.lowercase()}"), onClick = {
-                                        action {
-                                            repository.update(selected.id) {
-                                                reviewWord(it.copy(personalNotes = editedNotes), rating, System.currentTimeMillis())
-                                            }
-                                            queue = queue.drop(1); pronouncer.stop()
-                                        }
-                                    }) { Text(ratingText(rating, reviewInterval(selected.intervalMs, rating))) }
-                                }
-                            } else if (validClipRange(selected.videoId, selected.startMs, selected.endMs)) {
+                            if (!practice && validClipRange(selected.videoId, selected.startMs, selected.endMs)) {
                                 ClipChoice(onlineExampleLabel, selected.online, { enabled -> action { repository.update(selected.id) { it.copy(online = enabled) } } }, "saved_online_choice")
                             }
                         }
                     }
+                    // The answers stay in the same place under every card, where the thumb is.
+                    if (practice && !revealed) {
+                        Button(
+                            onClick = { revealed = true },
+                            modifier = Modifier.fillMaxWidth().height(52.dp).testTag("reveal_meaning"),
+                        ) { Text(showMeaningLabel) }
+                    } else if (practice) {
+                        PracticeAnswerButtons(
+                            enabled = !busy,
+                            label = { stringResource(ratingLabel(it)) },
+                            interval = { intervalLabel(reviewWord(selected, it, now).intervalMs) },
+                        ) { rating ->
+                            action {
+                                repository.update(selected.id) {
+                                    reviewWord(it.copy(personalNotes = editedNotes), rating, System.currentTimeMillis())
+                                }
+                                tally = tally.answered(rating)
+                                queue = queue.drop(1)
+                                pronouncer.stop()
+                            }
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = {
+                        TextButton(modifier = Modifier.testTag("saved_word_back"), onClick = {
                             keepNotes()
                             selectedId = null
                             practice = false

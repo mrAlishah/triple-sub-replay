@@ -1,20 +1,145 @@
-// Saved words in chrome.storage.local ("words") and their review schedule.
-// Port of the Android app's data/SavedWord.kt (reviewInterval) and VocabularyRepository.kt.
+// Saved words in chrome.storage.local ("words") and their FSRS-5 review schedule.
+// Port of the Android app's data/FsrsScheduler.kt, data/SavedWord.kt, and VocabularyRepository.kt.
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const RATINGS = ['again', 'hard', 'good', 'easy'];
 
-// Next review interval after [rating], as Android's reviewInterval.
+const FSRS_WEIGHTS = [
+  0.40255, 1.18385, 3.173, 15.69105, 7.1949, 0.5345, 1.4604, 0.0046, 1.54575, 0.1192,
+  1.01925, 1.9395, 0.11, 0.29605, 2.2698, 0.2315, 2.9898, 0.51655, 0.6621,
+];
+const FSRS_DESIRED_RETENTION = 0.9;
+const FSRS_DECAY = -0.5;
+const FSRS_FACTOR = 19 / 81;
+const FSRS_MIN_DIFFICULTY = 1;
+const FSRS_MAX_DIFFICULTY = 10;
+const FSRS_MIN_STABILITY = 0.1;
+const FSRS_LEGACY_DIFFICULTY = 5;
+const FSRS_AGAIN_MS = 10 * MINUTE_MS;
+const FSRS_MAX_INTERVAL_DAYS = 3650;
+
+const fsrsClamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+const fsrsGrade = (rating) => ({ again: 1, hard: 2, good: 3, easy: 4 }[rating] || 3);
+const fsrsInitialStability = (grade) => Math.max(FSRS_MIN_STABILITY, FSRS_WEIGHTS[grade - 1]);
+const fsrsInitialDifficulty = (grade) => fsrsClamp(FSRS_WEIGHTS[4] - Math.exp(FSRS_WEIGHTS[5] * (grade - 1)) + 1, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY);
+const fsrsForgettingCurve = (elapsedDays, stability) => Math.pow(1 + FSRS_FACTOR * elapsedDays / stability, FSRS_DECAY);
+
+function fsrsNextDifficulty(difficulty, grade) {
+  const delta = -FSRS_WEIGHTS[6] * (grade - 3);
+  const damped = difficulty + delta * (10 - difficulty) / 9;
+  const meanReverted = FSRS_WEIGHTS[7] * fsrsInitialDifficulty(4) + (1 - FSRS_WEIGHTS[7]) * damped;
+  return fsrsClamp(meanReverted, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY);
+}
+
+const fsrsShortTermStability = (stability, grade) =>
+  Math.max(FSRS_MIN_STABILITY, stability * Math.exp(FSRS_WEIGHTS[17] * (grade - 3 + FSRS_WEIGHTS[18])));
+
+function fsrsNextRecallStability(difficulty, stability, retrievability, grade) {
+  const hardPenalty = grade === 2 ? FSRS_WEIGHTS[15] : 1;
+  const easyBonus = grade === 4 ? FSRS_WEIGHTS[16] : 1;
+  const growth = Math.exp(FSRS_WEIGHTS[8]) * (11 - difficulty) * Math.pow(stability, -FSRS_WEIGHTS[9]) *
+    (Math.exp(FSRS_WEIGHTS[10] * (1 - retrievability)) - 1) * hardPenalty * easyBonus;
+  return Math.max(FSRS_MIN_STABILITY, stability * (1 + growth));
+}
+
+function fsrsNextForgetStability(difficulty, stability, retrievability) {
+  const computed = FSRS_WEIGHTS[11] * Math.pow(difficulty, -FSRS_WEIGHTS[12]) *
+    (Math.pow(stability + 1, FSRS_WEIGHTS[13]) - 1) * Math.exp(FSRS_WEIGHTS[14] * (1 - retrievability));
+  return Math.max(FSRS_MIN_STABILITY, Math.min(stability, computed));
+}
+
+function fsrsNextIntervalDays(stability) {
+  const raw = (stability / FSRS_FACTOR) * (Math.pow(FSRS_DESIRED_RETENTION, 1 / FSRS_DECAY) - 1);
+  return fsrsClamp(Math.round(raw), 1, FSRS_MAX_INTERVAL_DAYS);
+}
+
+function fsrsExistingState(word) {
+  if (Number.isFinite(word.fsrsStability) && word.fsrsStability > 0 && Number.isFinite(word.fsrsDifficulty)) {
+    return {
+      stability: Math.max(FSRS_MIN_STABILITY, word.fsrsStability),
+      difficulty: fsrsClamp(word.fsrsDifficulty, FSRS_MIN_DIFFICULTY, FSRS_MAX_DIFFICULTY),
+      reps: Math.max(0, Math.trunc(word.fsrsReps || 0)),
+      lapses: Math.max(0, Math.trunc(word.fsrsLapses || 0)),
+      lastReviewAt: Math.max(0, Math.trunc(word.fsrsLastReviewAt || 0)),
+    };
+  }
+  const intervalMs = Number.isFinite(word.intervalMs) ? word.intervalMs : 0;
+  if (intervalMs >= DAY_MS) {
+    const dueAt = Number.isFinite(word.dueAt) ? word.dueAt : 0;
+    return {
+      stability: fsrsClamp(intervalMs / DAY_MS, FSRS_MIN_STABILITY, FSRS_MAX_INTERVAL_DAYS),
+      difficulty: FSRS_LEGACY_DIFFICULTY,
+      reps: 1,
+      lapses: 0,
+      lastReviewAt: dueAt > intervalMs ? dueAt - intervalMs : 0,
+    };
+  }
+  return null;
+}
+
+// Schedule [word] for [rating] at [now] ms, matching Android's FsrsScheduler.review.
+function reviewWord(word, rating, now = Date.now()) {
+  const grade = fsrsGrade(rating);
+  const existing = fsrsExistingState(word || {});
+  let stability;
+  let difficulty;
+  let reps;
+  let lapses;
+  if (!existing) {
+    stability = fsrsInitialStability(grade);
+    difficulty = fsrsInitialDifficulty(grade);
+    reps = 1;
+    lapses = grade === 1 ? 1 : 0;
+  } else {
+    const elapsedDays = existing.lastReviewAt > 0
+      ? Math.max(0, (now - existing.lastReviewAt) / DAY_MS)
+      : Math.max(0, (word.intervalMs || 0) / DAY_MS);
+    const retrievability = fsrsForgettingCurve(elapsedDays, existing.stability);
+    difficulty = fsrsNextDifficulty(existing.difficulty, grade);
+    if (elapsedDays < 1) stability = fsrsShortTermStability(existing.stability, grade);
+    else if (grade === 1) stability = fsrsNextForgetStability(existing.difficulty, existing.stability, retrievability);
+    else stability = fsrsNextRecallStability(existing.difficulty, existing.stability, retrievability, grade);
+    reps = existing.reps + 1;
+    lapses = grade === 1 ? existing.lapses + 1 : existing.lapses;
+  }
+  const intervalMs = grade === 1 ? FSRS_AGAIN_MS : fsrsNextIntervalDays(stability) * DAY_MS;
+  return {
+    ...word,
+    dueAt: now + intervalMs,
+    intervalMs,
+    fsrsStability: stability,
+    fsrsDifficulty: difficulty,
+    fsrsReps: reps,
+    fsrsLapses: lapses,
+    fsrsLastReviewAt: now,
+  };
+}
+
+// Next review interval after [rating] for a word with [previous] ms interval, as Android's reviewInterval.
 function reviewInterval(previous, rating) {
-  const firstTime = previous < DAY_MS;
-  const next = {
-    again: 10 * MINUTE_MS,
-    hard: firstTime ? DAY_MS : previous * 1.2,
-    good: firstTime ? 3 * DAY_MS : previous * 2,
-    easy: firstTime ? 7 * DAY_MS : previous * 3,
-  }[rating];
-  return Math.round(Math.min(Math.max(next, 10 * MINUTE_MS), 3650 * DAY_MS));
+  return reviewWord({ dueAt: 0, intervalMs: Math.max(0, previous || 0) }, rating, 0).intervalMs;
+}
+
+// The FSRS state of [w] as a backup holds it: only valid values, so a word never reviewed carries none.
+function fsrsOut(w) {
+  return {
+    ...(Number.isFinite(w.fsrsStability) && w.fsrsStability > 0 && { fsrsStability: w.fsrsStability }),
+    ...(Number.isFinite(w.fsrsDifficulty) && w.fsrsDifficulty >= FSRS_MIN_DIFFICULTY && w.fsrsDifficulty <= FSRS_MAX_DIFFICULTY && { fsrsDifficulty: w.fsrsDifficulty }),
+    ...(w.fsrsReps > 0 && { fsrsReps: Math.trunc(w.fsrsReps) }),
+    ...(w.fsrsLapses > 0 && { fsrsLapses: Math.trunc(w.fsrsLapses) }),
+    ...(w.fsrsLastReviewAt > 0 && { fsrsLastReviewAt: Math.trunc(w.fsrsLastReviewAt) }),
+  };
+}
+
+// The same state from a backup record [j], with the defaults a saved word carries.
+function fsrsIn(j) {
+  const count = (n) => (Number.isFinite(n) && n > 0 ? Math.trunc(n) : 0);
+  return {
+    fsrsStability: Number.isFinite(j.fsrsStability) && j.fsrsStability > 0 ? j.fsrsStability : null,
+    fsrsDifficulty: Number.isFinite(j.fsrsDifficulty) && j.fsrsDifficulty >= FSRS_MIN_DIFFICULTY && j.fsrsDifficulty <= FSRS_MAX_DIFFICULTY ? j.fsrsDifficulty : null,
+    fsrsReps: count(j.fsrsReps), fsrsLapses: count(j.fsrsLapses), fsrsLastReviewAt: count(j.fsrsLastReviewAt),
+  };
 }
 
 // The id this extension gave a word before Android-style ids: the word and its sentence. Kept so a word saved earlier is found again.
@@ -38,7 +163,7 @@ const secondsToMs = (seconds) => Math.round((seconds || 0) * 1000);
 // Every saved word, newest first. Words saved before ids and review data existed get them here.
 async function savedWords() {
   const { words = [] } = await chrome.storage.local.get('words');
-  return words.map((w) => ({ dueAt: 0, intervalMs: 0, pos: 'other', ...w, id: w.id || legacyWordId(w.word, w.sentence) }));
+  return words.map((w) => ({ dueAt: 0, intervalMs: 0, pos: 'other', ...fsrsIn({}), ...w, id: w.id || legacyWordId(w.word, w.sentence) }));
 }
 
 // Android's mergeResaved: saving a word again keeps its review schedule and everything already stored; new languages are added.
@@ -50,6 +175,7 @@ function mergeResaved(old, entry) {
     added: old.added,
     dueAt: old.dueAt,
     intervalMs: old.intervalMs,
+    ...fsrsIn(old),
     sentenceTranslations: { ...filled(entry.sentenceTranslations), ...filled(old.sentenceTranslations) },
     meaningTexts: { ...filled(old.meaningTexts), ...filled(entry.meaningTexts) },
     notes: entry.notes || old.notes || '',
@@ -212,6 +338,7 @@ function androidWord(w) {
     online: w.online ?? validClip(w.videoId, startMs, endMs),
     dueAt: w.dueAt || 0,
     intervalMs: w.intervalMs || 0,
+    ...fsrsOut(w),
     ...(Object.keys(sentenceTranslations).length && { sentenceTranslations }),
     ...(Object.keys(meanings).length && { meanings }),
     ...(w.notes && { personalNotes: w.notes }),
@@ -248,7 +375,7 @@ function fromAndroidWord(a, partOfSpeech) {
   const word = {
     id: a.id, word: a.word, pos: partOfSpeech(a.word, a.wordLanguage), translation: a.meaning, meanings: [], sentence: a.sentence,
     sentenceTr: a.translatedSentence || '', lang: a.wordLanguage, target: a.meaningLanguage, videoId: a.videoId || null,
-    title: a.sourceTitle || '', time: a.startMs / 1000, end: a.endMs / 1000, added: Date.now(), dueAt: a.dueAt || 0, intervalMs: a.intervalMs || 0,
+    title: a.sourceTitle || '', time: a.startMs / 1000, end: a.endMs / 1000, added: Date.now(), dueAt: a.dueAt || 0, intervalMs: a.intervalMs || 0, ...fsrsIn(a),
     notes: String(a.personalNotes || '').slice(0, MAX_NOTES), translated: !!a.translated, online: !!a.online,
   };
   if (a.reading) word.reading = a.reading;
@@ -276,7 +403,7 @@ function parseBackup(text, partOfSpeech) {
         id: j.id, word: j.word, reading: typeof j.reading === 'string' ? j.reading : null, wordLanguage: j.wordLanguage, meaningLanguage: j.meaningLanguage,
         meaning: j.meaning, sentence: j.sentence, translatedSentence: typeof j.translatedSentence === 'string' ? j.translatedSentence : null,
         videoId: typeof j.videoId === 'string' && j.videoId.trim() ? j.videoId : null, startMs: j.startMs, endMs: j.endMs, translated: j.translated === true,
-        online: j.online === true, dueAt: j.dueAt ?? 0, intervalMs: j.intervalMs ?? 0,
+        online: j.online === true, dueAt: j.dueAt ?? 0, intervalMs: j.intervalMs ?? 0, ...fsrsIn(j),
         sentenceTranslations: { ...third, ...decodeJsonMap(j.sentenceTranslations) }, meaningTexts: decodeJsonMap(j.meanings),
         personalNotes: typeof j.personalNotes === 'string' && j.personalNotes ? j.personalNotes : typeof j.notes === 'string' ? j.notes : '',
         sourceTitle: cleanSourceTitle(j.sourceTitle), deck: typeof j.deck === 'string' ? cleanDeckName(j.deck) : null,
@@ -455,6 +582,6 @@ const filterSourceOptions = (options, query) => {
 const sourceMatches = (w, selected) => selected == null || sourceKeyOf(w) === selected;
 
 globalThis.DualSub = Object.assign(globalThis.DualSub || {}, {
-  DAY_MS, RATINGS, reviewInterval, savedWords, saveWord, updateWord, deleteWord, normalizePersian, androidWordId, mergeResaved, androidWord,
+  DAY_MS, RATINGS, reviewInterval, reviewWord, savedWords, saveWord, updateWord, deleteWord, normalizePersian, androidWordId, mergeResaved, androidWord,
   encodeLanguageMap, decodeLanguageMap, sourceTitleFromPage, videoTitles, setVideoTitle, resetVideoTitle, applyVideoTitles, sourceKeyOf, sourceOptionsOf, filterSourceOptions, sourceMatches, SOURCE_UNKNOWN, exportBackup, exportAnkiTsv, parseBackup, parseTsv, parseTsvTransfer, mergeImport, importBackup, TSV_COLUMNS,
 });

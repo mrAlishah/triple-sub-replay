@@ -2,6 +2,9 @@ package com.kienhoang.dualsubreplay.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
-import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -33,6 +28,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -43,7 +39,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,6 +60,7 @@ import com.kienhoang.dualsubreplay.data.LearningWordSelection
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.knownWordKey
 import com.kienhoang.dualsubreplay.data.knownWordLanguage
+import com.kienhoang.dualsubreplay.ui.theme.Button
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -119,6 +119,19 @@ private fun SaveToPracticeButton(
     modifier: Modifier,
 ) {
     val saved = state == SaveToPracticeState.SAVED
+    // Saving lands with a light tick and the bookmark pops, only right after a save, not for a word saved before.
+    val haptics = LocalHapticFeedback.current
+    val pop = remember { Animatable(1f) }
+    val wasSaving = remember { booleanArrayOf(false) }
+    LaunchedEffect(state) {
+        val justSaved = saved && wasSaving[0]
+        wasSaving[0] = state == SaveToPracticeState.SAVING
+        if (justSaved) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            pop.snapTo(SAVE_POP_FROM)
+            pop.animateTo(1f, spring(dampingRatio = SAVE_POP_DAMPING, stiffness = Spring.StiffnessMedium))
+        }
+    }
     // A saved word's button stays in the accent's quieter shade instead of the grey of a disabled button.
     val colors =
         if (saved) {
@@ -139,7 +152,11 @@ private fun SaveToPracticeButton(
         Icon(
             if (saved) Icons.Default.BookmarkAdded else Icons.Default.BookmarkAdd,
             contentDescription = null,
-            modifier = Modifier.size(20.dp),
+            modifier =
+                Modifier.size(20.dp).graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                },
         )
         Spacer(Modifier.width(6.dp))
         Text(
@@ -220,6 +237,17 @@ private fun WordCardMore(
                     },
                     modifier = Modifier.testTag("known_word_toggle"),
                 )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.study_ignore_word_toggle)) },
+                    onClick = {
+                        open = false
+                        word.toggleIgnored()
+                    },
+                    leadingIcon = {
+                        Icon(if (word.ignored) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank, contentDescription = null)
+                    },
+                    modifier = Modifier.testTag("ignore_word_toggle"),
+                )
             }
             onOpenSettings?.let { openSettings ->
                 DropdownMenuItem(
@@ -236,7 +264,7 @@ private fun WordCardMore(
     }
 }
 
-/** The word card's "I know this word": only while Known words is on, for one word in the video's language. */
+/** The word card's "I know this word" and "Ignore this word": only while Known words is on, for one word in the video's language. */
 @Immutable
 internal class KnownWordToggle(
     val known: Boolean,
@@ -244,9 +272,11 @@ internal class KnownWordToggle(
     val seen: Int,
     val after: Int,
     val toggle: () -> Unit,
+    val ignored: Boolean = false,
+    val toggleIgnored: () -> Unit = {},
 )
 
-/** "I know this word" for [selection], or null while Known words is off (the default) or it does not apply. */
+/** "I know this word" / "Ignore this word" for [selection], or null while Known words is off (the default) or it does not apply. */
 @Composable
 internal fun knownWordToggle(selection: LearningWordSelection): KnownWordToggle? {
     val tools = LocalStudyTools.current ?: return null
@@ -254,8 +284,16 @@ internal fun knownWordToggle(selection: LearningWordSelection): KnownWordToggle?
     val language = knownWordLanguage(selection.wordLanguage)?.takeIf { it == tools.wordsLanguage } ?: return null
     val key = selection.token.takeIf { !selection.isPhrase && !selection.translated }?.let(::knownWordKey) ?: return null
     val known = key in tools.known
-    val seen = if (!known && tools.settings.knownWordsMode == KnownWordsMode.AUTO) tools.seen[key] ?: 0 else 0
-    return KnownWordToggle(known, seen, tools.settings.knownWordsAfter) { tools.setKnown(language, key, !known) }
+    val ignored = key in tools.ignored
+    val seen = if (!known && !ignored && tools.settings.knownWordsMode == KnownWordsMode.AUTO) tools.seen[key] ?: 0 else 0
+    return KnownWordToggle(
+        known = known,
+        seen = seen,
+        after = tools.settings.knownWordsAfter,
+        toggle = { tools.setKnown(language, key, !known) },
+        ignored = ignored,
+        toggleIgnored = { tools.setIgnored(language, key, !ignored) },
+    )
 }
 
 /**
@@ -426,3 +464,6 @@ internal fun WordCardStatus(
         )
     }
 }
+
+private const val SAVE_POP_FROM = 0.5f
+private const val SAVE_POP_DAMPING = 0.45f

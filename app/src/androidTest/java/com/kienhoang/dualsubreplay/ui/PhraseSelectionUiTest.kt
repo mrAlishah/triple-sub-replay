@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
@@ -23,13 +24,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kienhoang.dualsubreplay.data.AnkiConnectNotes
 import com.kienhoang.dualsubreplay.data.AnkiDroidNotes
 import com.kienhoang.dualsubreplay.data.EnglishIpa
 import com.kienhoang.dualsubreplay.data.KnownWordsRepository
+import com.kienhoang.dualsubreplay.data.LearnerData
 import com.kienhoang.dualsubreplay.data.SavedWord
 import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.data.WordTap
@@ -52,6 +57,7 @@ class PhraseSelectionUiTest {
     private val taps = mutableListOf<WordTap>()
     private val spoken = mutableListOf<Pair<String, Boolean>>()
     private val googleOpened = mutableListOf<String>()
+    private val dictionaryLookups = mutableListOf<Triple<String, Boolean, String?>>()
     private var pauses = 0
     private var replays = 0
     private val translatedTexts = mutableListOf<Pair<String, Boolean>>()
@@ -66,7 +72,7 @@ class PhraseSelectionUiTest {
         readingInBar: Boolean = false,
         buttons: Set<TapBarButton> = TapBarButton.entries.filterTo(LinkedHashSet()) { it.inBarByDefault },
         anki: Boolean = false,
-        ankiPickedFromList: () -> Boolean = { false },
+        pickedFromList: (TapBarButton) -> Boolean = { false },
         translateAgain: ((SubtitleSegment) -> Unit)? = null,
     ) {
         val controller = PhraseSelectionController()
@@ -75,6 +81,9 @@ class PhraseSelectionUiTest {
                 pause = { pauses++ },
                 pronounce = { text, isTranslated -> spoken += text to isTranslated },
                 openGoogleTranslate = { text -> googleOpened += text },
+                openDictionaries = { text, isTranslated, lineLanguage ->
+                    dictionaryLookups += Triple(text, isTranslated, lineLanguage)
+                },
                 translate = { text, isTranslated ->
                     translatedTexts += text to isTranslated
                     "nghĩa của $text"
@@ -89,7 +98,7 @@ class PhraseSelectionUiTest {
                 meaningInSentenceFirst = inSentenceFirst,
                 readingInBar = readingInBar,
                 buttons = buttons,
-                ankiPickedFromList = ankiPickedFromList,
+                pickedFromList = pickedFromList,
                 translateAgain = translateAgain,
                 ankiCard =
                     if (anki) {
@@ -218,10 +227,19 @@ class PhraseSelectionUiTest {
         saveUiEvidence("phrase-action-bar-dictionary-first")
     }
 
+    /**
+     * Attaches the app's assets first: without them the IPA table can't load, so these tests passed only after another
+     * test in the same run had attached them, and failed when run alone (PR 431's device test retry, 2026-12-15).
+     */
+    private fun englishIpaReady(): Boolean {
+        LearnerData.useAssets(InstrumentationRegistry.getInstrumentation().targetContext.assets)
+        return EnglishIpa.awaitReady()
+    }
+
     /** 25kiuo (Discussion #81, 2026-11-17): the word's IPA in the bar, while Pronunciation in the tap bar is on. */
     @Test
     fun theBarShowsTheWordsIpaOnlyWhenTheSettingIsOn() {
-        assertTrue("English IPA did not load", EnglishIpa.awaitReady())
+        assertTrue("English IPA did not load", englishIpaReady())
         showCard(readingInBar = true)
         tapWord(original, "looking")
         compose.onNodeWithTag("phrase_reading").assertIsDisplayed()
@@ -234,11 +252,47 @@ class PhraseSelectionUiTest {
 
     @Test
     fun theBarShowsNoReadingWhileTheSettingIsOff() {
-        assertTrue("English IPA did not load", EnglishIpa.awaitReady())
+        assertTrue("English IPA did not load", englishIpaReady())
         showCard()
         tapWord(original, "looking")
         compose.onNodeWithTag("phrase_quick_translation").assertIsDisplayed()
         compose.onNodeWithTag("phrase_reading").assertDoesNotExist()
+    }
+
+    @Test
+    fun aControllersWordButtonsPickOneWordAtATime() {
+        val controller = PhraseSelectionController()
+        compose.setContent {
+            DualSubTheme {
+                CompositionLocalProvider(LocalPhraseSelection provides controller) {
+                    SelectableSubtitleText(
+                        text = "I go to school.",
+                        annotated = AnnotatedString("I go to school."),
+                        style = TextStyle(fontSize = 20.sp),
+                        languageCode = "en",
+                        segment = null,
+                        translated = false,
+                        highlightColor = Color.Yellow,
+                        onWordClick = {},
+                        onBlankTap = {},
+                        controllerWords = true,
+                    )
+                }
+            }
+        }
+        compose.runOnIdle { controller.stepWord(1) }
+        compose.runOnIdle { assertEquals(0..0, controller.selection?.words) }
+        compose.runOnIdle {
+            controller.stepWord(1)
+            controller.stepWord(1)
+            controller.stepWord(1)
+            controller.stepWord(1)
+        }
+        // "school" is the last word: the full stop is skipped and the selection stays there.
+        compose.runOnIdle { assertEquals(3..3, controller.selection?.words) }
+        compose.runOnIdle { controller.stepWord(-1) }
+        compose.runOnIdle { assertEquals(2..2, controller.selection?.words) }
+        compose.onNodeWithTag("phrase_action_bar").assertIsDisplayed()
     }
 
     @Test
@@ -404,6 +458,34 @@ class PhraseSelectionUiTest {
         }
     }
 
+    /** jhonecard (#81, 2026-12-11): Dictionaries waits in the ▾ list and gets the word and its line. */
+    @Test
+    fun dictionariesInTheMenuLookUpTheSelectedWordInItsLine() {
+        showCard()
+        tapWord(translated, "mong")
+        compose.onNodeWithTag("phrase_dictionaries").assertDoesNotExist()
+        compose.onNodeWithTag("phrase_all_actions").performClick()
+        compose.onNodeWithTag("phrase_menu_dictionaries").assertIsDisplayed()
+        saveUiEvidence("phrase-action-bar-menu-dictionaries")
+        compose.onNodeWithTag("phrase_menu_dictionaries").performClick()
+        compose.runOnIdle { assertEquals(listOf(Triple("mong", true, null)), dictionaryLookups) }
+    }
+
+    @Test
+    fun dictionariesJoinTheBarAfterThreePicksFromTheList() {
+        var picks = 0
+        showCard(pickedFromList = { button -> button == TapBarButton.DICTIONARIES && ++picks >= PICKS_FOR_THE_BAR })
+        tapWord(translated, "mong")
+        repeat(PICKS_FOR_THE_BAR) {
+            compose.onNodeWithTag("phrase_dictionaries").assertDoesNotExist()
+            compose.onNodeWithTag("phrase_all_actions").performClick()
+            compose.onNodeWithTag("phrase_menu_dictionaries").performClick()
+        }
+        compose.onNodeWithTag("phrase_dictionaries").assertIsDisplayed()
+        saveUiEvidence("phrase-action-bar-dictionaries-joined")
+        compose.runOnIdle { assertEquals(PICKS_FOR_THE_BAR, dictionaryLookups.size) }
+    }
+
     @Test
     fun translatedLineSelectsItsOwnWords() {
         showCard()
@@ -473,7 +555,7 @@ class PhraseSelectionUiTest {
     @Test
     fun addToAnkiJoinsTheBarAfterThreePicksFromTheList() {
         var picks = 0
-        showCard(anki = true, ankiPickedFromList = { ++picks >= ANKI_PICKS_FOR_THE_BAR })
+        showCard(anki = true, pickedFromList = { button -> button == TapBarButton.ANKI && ++picks >= PICKS_FOR_THE_BAR })
         tapWord(original, "looking")
         // Off at first (owner pick 2026-11-20): only the ▾ list has Add to Anki.
         compose.onNodeWithTag("phrase_anki").assertDoesNotExist()

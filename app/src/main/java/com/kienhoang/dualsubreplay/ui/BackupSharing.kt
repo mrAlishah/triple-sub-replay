@@ -19,15 +19,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -68,6 +65,9 @@ import com.kienhoang.dualsubreplay.data.planProgressRestore
 import com.kienhoang.dualsubreplay.data.planWordRestore
 import com.kienhoang.dualsubreplay.data.readBackupText
 import com.kienhoang.dualsubreplay.data.setupCodeIn
+import com.kienhoang.dualsubreplay.ui.theme.Button
+import com.kienhoang.dualsubreplay.ui.theme.OutlinedButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -204,6 +204,7 @@ private class BackupController(
                                 },
                             words = words,
                             knownWords = if (chosen.words) KnownWordsRepository.get(context).allKnown() else emptyMap(),
+                            ignoredWords = if (chosen.words) KnownWordsRepository.get(context).allIgnored() else emptyMap(),
                             stories =
                                 if (chosen.words) {
                                     mapOf(
@@ -272,6 +273,7 @@ private class BackupController(
                 plan.words?.let { VocabularyRepository.get(context).importWords(it.words, replace = true) }
                 val known = KnownWordsRepository.get(context)
                 plan.contents.knownWords.forEach { (language, keys) -> known.setKnown(language, keys, known = true) }
+                plan.contents.ignoredWords.forEach { (language, keys) -> known.setIgnored(language, keys, ignored = true) }
                 withContext(Dispatchers.IO) {
                     plan.contents.stories["ja"]?.let { restoreStories(MyKanjiStories.inDirectory(context.filesDir), it) }
                     plan.contents.stories["zh"]?.let { restoreStories(myHanziStories(context.filesDir), it) }

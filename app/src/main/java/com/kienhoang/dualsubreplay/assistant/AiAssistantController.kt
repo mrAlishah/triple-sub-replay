@@ -222,6 +222,8 @@ internal data class AiAssistantUiState(
     val draft: String = "",
     /** Where the last question that got no answer (failed, stopped, cut short) was sent and how it ended; cleared by the next one. */
     val lastAttempt: AiResponseSource? = null,
+    /** What the answer on its way has done so far, shown while [sending]. */
+    val progress: List<AiStep> = emptyList(),
 ) {
     /** ChatGPT Subscription is the chat service and its account can answer: connected, plan usage allowed, a model set. */
     val chatGptChatReady: Boolean get() = chatGpt.status == ChatGptStatus.READY && chatGpt.model.isNotBlank()
@@ -280,6 +282,8 @@ internal class AiAssistantController(
     private val poster: AiHttpPoster? = null,
     /** The phone's country, for YouTube's results. */
     private val country: () -> String = { Locale.getDefault().country },
+    /** The guide's topics the model reads on demand; null sends the system prompt as it is. */
+    private val guide: () -> AiGuide? = { null },
 ) : AiMemoryKeeper {
     private val _state = MutableStateFlow(AiAssistantUiState())
     val state: StateFlow<AiAssistantUiState> = _state.asStateFlow()
@@ -833,14 +837,25 @@ internal class AiAssistantController(
         val webSearch = route == AiWebSearchRoute.IN_REQUEST && setup !in noToolSetups && setup !in noWebSearchSetups
         val prompt =
             systemPrompt + aiMemoryPrompt(current.memory.instructions, memories, memoryUse) +
-                (if (settings.fullAccess) aiFullAccessPrompt(current) else "")
+                aiFullAccessPrompt(current)
         val searches = poster?.let { Searches(settings, route, it) }
         val selectedId = if (settings.chatGptService) CHATGPT_ACCESS_ID else settings.provider.key
         val wantedModel = if (settings.chatGptService) current.chatGpt.model else settings.modelFor(settings.provider)
         // What the transports say about each request this answer needed; the source is built from it, not from the setting.
         val trace = AiRunTrace()
         val run =
-            AiAnswerRun(appActions, history, tools, memories, newId, settings.fullAccess, searches, webSearch) { messages, offered ->
+            AiAnswerRun(
+                appActions,
+                history,
+                tools,
+                memories,
+                newId,
+                settings.fullAccess,
+                searches,
+                webSearch,
+                guide = guide(),
+                onProgress = { steps -> _state.update { it.copy(progress = steps) } },
+            ) { messages, offered ->
                 try {
                     answer(settings, messages, offered, webSearch = this.webSearch).also(trace::answered)
                 } catch (error: AiChatException) {
@@ -848,7 +863,7 @@ internal class AiAssistantController(
                     throw error
                 }
             }
-        _state.update { it.copy(sending = true, failure = null, stopped = false, lastAttempt = null) }
+        _state.update { it.copy(sending = true, failure = null, stopped = false, lastAttempt = null, progress = emptyList()) }
         sendJob =
             scope.launch {
                 try {

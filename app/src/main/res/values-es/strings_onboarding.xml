@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">Continuar</string>
     <string name="onboarding_language_skip_for_now">Omitir por ahora</string>
     <string name="onboarding_goal_setup_title">Fija una meta diaria</string>
-    <string name="onboarding_goal_setup_body">¿Cuántos minutos quieres ver cada día en tu nuevo idioma? Consulta tu tiempo y tu racha en Progreso, en el menú, y cambia la meta allí cuando quieras.</string>
+    <string name="onboarding_goal_setup_body">Cámbialo cuando quieras en Progreso.</string>
+    <string name="onboarding_goal_per_day">min al día</string>
     <string name="onboarding_goal_set">Fijar meta</string>
     <string name="onboarding_goal_off">Ninguna</string>
     <string name="onboarding_goal_dialog_title">Meta diaria</string>

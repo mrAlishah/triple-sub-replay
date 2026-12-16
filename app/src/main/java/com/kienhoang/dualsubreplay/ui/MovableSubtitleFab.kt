@@ -303,6 +303,7 @@ internal fun MovableSubtitleFab(
             }
         }
 
+        val holiday = rememberHolidayLogoLayers(withSnowflakes = false)
         SmallFloatingActionButton(
             onClick = {
                 noteInteraction()
@@ -315,6 +316,7 @@ internal fun MovableSubtitleFab(
                     translationY = offsetYPx
                     alpha = if (positionReady) animatedAlpha else 0f
                 }
+                .holidayLogo(holiday, markSize = SUBTITLE_BUBBLE_MARK_SIZE)
                 .blur(animatedBlur)
                 .onSizeChanged {
                     controlWidthPx = it.width
@@ -367,9 +369,13 @@ private fun BubbleLogo() {
         Icon(
             painterResource(R.drawable.ic_app_logo_mark),
             contentDescription = stringResource(R.string.player_show_dual_subtitles),
+            modifier = Modifier.size(SUBTITLE_BUBBLE_MARK_SIZE),
         )
     }
 }
 
 /** Material's small floating action button size, so the gradient fills the whole bubble. */
 private val SUBTITLE_BUBBLE_SIZE = 40.dp
+
+/** The logo mark inside the bubble (an Icon's default size); the holiday hat and snow are drawn to match it. */
+private val SUBTITLE_BUBBLE_MARK_SIZE = 24.dp

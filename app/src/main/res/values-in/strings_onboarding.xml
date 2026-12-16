@@ -21,7 +21,8 @@
     <string name="onboarding_language_continue">Lanjutkan</string>
     <string name="onboarding_language_skip_for_now">Lewati dulu</string>
     <string name="onboarding_goal_setup_title">Tetapkan target harian</string>
-    <string name="onboarding_goal_setup_body">Berapa menit Anda ingin menonton dalam bahasa baru setiap hari? Pantau waktu dan runtutan Anda di Kemajuan pada menu, dan ubah target di sana kapan saja.</string>
+    <string name="onboarding_goal_setup_body">Ubah kapan saja di Kemajuan.</string>
+    <string name="onboarding_goal_per_day">mnt per hari</string>
     <string name="onboarding_goal_set">Tetapkan target</string>
     <string name="onboarding_goal_off">Nonaktif</string>
     <string name="onboarding_goal_dialog_title">Target harian</string>

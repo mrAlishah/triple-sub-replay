@@ -6,15 +6,13 @@
     <string name="practice_load_failed">Could not load saved words. Check storage and reopen this screen to retry.</string>
     <string name="practice_update_failed">Could not update saved words. Check storage and try again.</string>
     <string name="practice_example_video_title">Example video · internet required</string>
-    <string name="practice_example_video_unavailable_hint">If the video is unavailable, return to keep practicing.</string>
     <string name="practice_return_to_practice">Return to Practice</string>
-    <string name="practice_session_complete">Session complete</string>
-    <string name="practice_session_complete_body">Your reviews are saved. Come back when more words are due.</string>
     <string name="practice_back_to_saved_words">Back to saved words</string>
     <string name="practice_word_summary">%1$s · %2$s</string>
     <string name="practice_due_words_button">Practice due words</string>
     <string name="practice_search_label">Search words or meanings</string>
-    <string name="practice_empty_hint">Tap subtitle words, choose Translate, then Save to vocabulary to start your collection.</string>
+    <string name="practice_empty_title">No saved words yet</string>
+    <string name="practice_empty_hint">Tap a word in the subtitles, choose “%1$s”, then tap “%2$s”.</string>
     <string name="practice_next_review">Next review: %1$s</string>
     <string name="practice_pronounce">Pronounce</string>
     <string name="practice_open_google_translate">Open in Google Translate</string>
@@ -50,7 +48,6 @@
     <string name="practice_rating_hard">Hard</string>
     <string name="practice_rating_good">Good</string>
     <string name="practice_rating_easy">Easy</string>
-    <string name="practice_rating_with_interval">%1$s · %2$s</string>
     <string name="practice_interval_ten_minutes">10 min</string>
     <string name="practice_delete_word">Delete word</string>
     <string name="practice_delete_word_title">Delete %1$s?</string>
@@ -192,4 +189,10 @@
     <string name="word_card_more_description">More for this word</string>
     <string name="word_card_settings">Word card settings</string>
     <string name="practice_example_plays_original">The example plays the original sentence, not the translated word.</string>
+    <string name="practice_progress_count" translatable="false">%1$d / %2$d</string>
+    <plurals name="practice_session_reviewed">
+        <item quantity="one">%1$d word reviewed</item>
+        <item quantity="other">%1$d words reviewed</item>
+    </plurals>
+    <string name="practice_session_remembered">Remembered</string>
 </resources>

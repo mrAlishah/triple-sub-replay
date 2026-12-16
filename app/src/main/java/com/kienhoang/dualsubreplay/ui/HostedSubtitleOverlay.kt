@@ -139,35 +139,18 @@ private fun DualSubUiState.readyForOverlay(): Boolean =
  */
 @Composable
 internal fun CinemaSubtitleOverlay(
-    host: OverlayHost,
-    content: LearningOverlayContent?,
-    scales: OverlayFontScales,
+    state: DualSubUiState,
+    verticalPosition: Float,
     cinemaOn: Boolean,
     dialogOpen: Boolean,
     drawerOpen: Boolean,
+    layer: @Composable (modifier: Modifier, panelHeightDp: Int) -> Unit,
 ) {
-    val state = host.state
-    if (!cinemaOn || content == null || dialogOpen || drawerOpen || !state.readyForOverlay()) return
-    if (state.subtitlesClosedByUser || state.overlayHidden || content.isEmpty()) {
-        MovableSubtitleFab(
-            onClick = { host.viewModel.reopenSubtitles(showPanel = state.subtitlePanelVisible) },
-            modifier = Modifier.fillMaxSize(),
-        )
-        return
-    }
+    if (!cinemaOn || dialogOpen || drawerOpen || !state.readyForOverlay()) return
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val panelHeightDp = maxHeight.value.toInt()
-        val bottom = overlayBottomPaddingDp(host.verticalPosition).coerceAtMost((panelHeightDp - CINEMA_BOX_RESERVE_DP).coerceAtLeast(0))
-        HostedSubtitleOverlay(
-            host = host,
-            content = content,
-            fontScale = scales.box,
-            position = host.verticalPosition,
-            orientation = Configuration.ORIENTATION_LANDSCAPE,
-            onFontScaleChange = scales::setBox,
-            modifier = Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = bottom.dp),
-            viewportHeightDp = panelHeightDp,
-        )
+        val bottom = overlayBottomPaddingDp(verticalPosition).coerceAtMost((panelHeightDp - CINEMA_BOX_RESERVE_DP).coerceAtLeast(0))
+        layer(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = bottom.dp), panelHeightDp)
     }
 }
 

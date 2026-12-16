@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">Dengar dulu</string>
     <string name="study_play_mode_listen_first_description">Menyembunyikan subtitle saat video diputar, lalu berhenti setelah setiap baris dan menampilkannya.</string>
     <string name="study_listen_first_replay_title">Lalu putar ulang dengan subtitle</string>
-    <string name="study_listen_first_replay_description">Setiap baris diputar tanpa subtitle, lalu dengan subtitle, sebanyak yang Anda pilih di sini, dan video berlanjut.</string>
+    <string name="study_listen_first_replay_description">Setiap baris diputar tanpa subtitle, lalu dengan subtitle, sebanyak yang Anda pilih di sini.</string>
     <string name="study_listen_hidden_plays">Tanpa subtitle</string>
     <string name="study_listen_shown_plays">Dengan subtitle</string>
-    <string name="study_overlay_line_buttons_title">Tombol Ulangi dan Berikutnya di kotak subtitle</string>
-    <string name="study_overlay_line_buttons_description">↻ sebelum baris memutarnya lagi; ▶ sesudahnya memutar baris berikutnya.</string>
-    <string name="study_overlay_replay_line">Putar baris ini lagi</string>
+    <string name="study_listen_pause_after_title">Jeda setelah putaran terakhir</string>
+    <string name="study_listen_pause_after_description">Berhenti di baris itu sampai Anda menekan putar.</string>
+    <string name="study_overlay_line_buttons_title">Tombol Sebelumnya dan Berikutnya di kotak subtitle</string>
+    <string name="study_overlay_line_buttons_description">⏮ sebelum baris memutar baris sebelumnya; ⏭ sesudahnya memutar baris berikutnya.</string>
+    <string name="study_overlay_previous_line">Putar baris sebelumnya</string>
     <string name="study_overlay_next_line">Putar baris berikutnya</string>
     <string name="study_play_mode_dictation">Dikte</string>
     <string name="study_play_mode_dictation_description">Menyembunyikan setiap baris sampai kamu mengetik apa yang kamu dengar. Video berhenti setelah setiap baris; ketuk Periksa untuk melihat yang terlewat. Paling baik dengan subtitle buatan manusia: subtitle otomatis bisa berisi kesalahan.</string>
@@ -169,6 +171,11 @@
     <string name="dictation_type_what_you_heard">Ketik apa yang kamu dengar</string>
     <string name="dictation_replay">Putar ulang</string>
     <string name="dictation_show">Tampilkan</string>
+    <string name="dictation_hint">Petunjuk</string>
+    <string name="study_play_mode_shadowing">Shadowing (ucapkan ulang)</string>
+    <string name="study_play_mode_shadowing_description">Setelah setiap baris, video menunggu selagi kamu mengucapkan baris itu, lalu lanjut.</string>
+    <string name="shadowing_your_turn">Giliranmu: ucapkan barisnya</string>
+    <string name="shadowing_done">Selesai</string>
     <string name="dictation_check">Periksa</string>
     <string name="dictation_next">Berikutnya</string>
     <string name="dictation_perfect">Sempurna!</string>
@@ -200,4 +207,12 @@
     <string name="study_card_front_meaning_description">Sisi depan menampilkan arti kata dan terjemahan kalimat dalam bahasa Anda: ucapkan katanya, lalu balik kartu untuk melihatnya dalam kalimat.</string>
     <string name="study_card_front_fill_gap">Isi bagian kosong</string>
     <string name="study_card_front_fill_gap_description">Sisi depan menampilkan kalimat dengan kata yang disembunyikan; sisi belakang menampilkan kata di tempatnya, beserta artinya.</string>
+    <string name="study_ignore_word_toggle">Abaikan kata ini</string>
+    <string name="study_mark_learning_words_title">Tandai kata tersimpan di subtitle</string>
+    <string name="study_mark_learning_words_description">Memberi sorotan warna hangat pada subtitle untuk kata yang tersimpan di Latihan.</string>
+    <string name="study_mark_looked_up_words_title">Tandai kata yang dicari</string>
+    <string name="study_mark_looked_up_words_description">Kata yang Anda cari di bilah ketuk diberi tanda kuning di subtitel, dan bilah menampilkan berapa kali Anda mencari setiap kata.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="other">Dicari %1$d kali</item>
+    </plurals>
 </resources>

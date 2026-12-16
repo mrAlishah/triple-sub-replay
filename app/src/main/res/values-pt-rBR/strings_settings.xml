@@ -31,6 +31,8 @@
     <string name="settings_color_amber">Âmbar</string>
     <string name="settings_color_rose">Rosa</string>
     <string name="settings_color_lavender">Lavanda</string>
+    <string name="settings_color_ocean">Oceano</string>
+    <string name="settings_color_match_theme">Igual ao tema do app</string>
     <string name="settings_color_deep_teal">Azul-petróleo escuro</string>
     <string name="settings_color_black">Preto</string>
     <string name="settings_color_light">Claro</string>
@@ -49,6 +51,14 @@
     <string name="settings_accent_color_hint">Muda as chaves, controles deslizantes, botões, bordas ativas e outros destaques do app.</string>
     <string name="settings_flat_subtitle_lines_title">Linhas de legenda sem caixas</string>
     <string name="settings_flat_subtitle_lines_description">Mostra as linhas do painel de legendas sem caixas. Só a linha em reprodução tem um fundo suave.</string>
+    <string name="settings_bright_playing_line_title">Linha em reprodução mais clara</string>
+    <string name="settings_bright_playing_line_description">Dá à linha em reprodução no painel de legendas um fundo mais claro, como nas versões anteriores.</string>
+    <string name="settings_theme_default_tag">Padrão</string>
+    <string name="settings_reset_colors_title">Redefinir cores</string>
+    <string name="settings_reset_colors_hint">As cores das legendas, o fundo da caixa, o tema e a cor de destaque voltam ao padrão do app.</string>
+    <string name="settings_theme_changed">Tema alterado para %1$s</string>
+    <string name="settings_colors_reset_done">As cores voltaram ao padrão</string>
+    <string name="settings_colors_undo">Desfazer</string>
     <string name="settings_app_colors_title">Cores do app</string>
     <string name="settings_app_colors_hint">Muda os fundos, cartões, menus e textos de todo o app. A sobreposição no vídeo mantém o próprio fundo.</string>
     <string name="settings_section_layout_title">Layout da tela</string>
@@ -80,6 +90,7 @@
     <string name="settings_group_languages">Idiomas</string>
     <string name="settings_section_reading_title">Texto das legendas</string>
     <string name="settings_text_size">Tamanho do texto: %1$d%%</string>
+    <string name="settings_fullscreen_text_size">Tamanho do texto em tela cheia: %1$d%%</string>
     <string name="settings_highlight_spoken_words_title">Destacar palavras faladas</string>
     <string name="settings_highlight_spoken_words_description">Colore a palavra que está sendo falada para você acompanhar.</string>
     <string name="settings_group_default_view">Visualização padrão</string>
@@ -105,6 +116,8 @@
     <string name="settings_highlight_color_title">Destaque da palavra falada</string>
     <string name="settings_natural_flow_title">Fluxo natural e pontuação das legendas</string>
     <string name="settings_natural_flow_description">Junta legendas geradas automaticamente de acordo com as pausas e orações da fala, com maiúsculas corretas.</string>
+    <string name="settings_ai_sentence_breaks_title">Corrigir quebras de frase com IA</string>
+    <string name="settings_ai_sentence_breaks_description">Seu serviço de tradução com IA adiciona pontuação às legendas automáticas que não têm, para que cada frase comece e termine na linha certa. As palavras e o tempo continuam iguais. Usa sua chave de IA.</string>
     <string name="settings_hide_sound_cues_title">Ocultar descrições de som</string>
     <string name="settings_hide_sound_cues_description">Remove [Music], [Applause] e notas parecidas antes de traduzir. A letra das músicas fica, sem as marcas ♪.</string>
     <string name="settings_preload_models_title">Pré-carregar modelos de tradução em segundo plano</string>
@@ -132,10 +145,15 @@
     <string name="settings_translate_again_description">Adiciona Traduzir de novo à lista ▾ da barra ao tocar. Quando a tradução de uma linha parecer errada, selecione uma palavra dela e escolha Traduzir de novo: a IA de Configurações → Assistente de IA traduz a frase inteira de novo, usando as linhas ao redor. Sua chave só é usada quando você escolhe isso.</string>
     <string name="settings_tap_bar_reading_title">Pronúncia na barra ao tocar</string>
     <string name="settings_tap_bar_reading_description">Ao tocar uma palavra, a barra acima também mostra como se fala: AFI para inglês, kana para japonês e pinyin para chinês.</string>
+    <string name="settings_linked_words_title">Destacar palavras correspondentes</string>
+    <string name="settings_linked_words_description">Ao tocar em uma palavra, as palavras com o mesmo sentido na outra linha também se destacam.</string>
     <string name="settings_tap_bar_buttons_title">Botões da barra ao tocar</string>
     <string name="settings_tap_bar_buttons_description">Escolha quais botões aparecem na barra acima da palavra que você toca. Os outros ficam na lista ▾. Adicionar ao Anki aparece quando Flashcards e Anki pode enviar cartões, e o ícone passa para a barra depois que você o escolhe 3 vezes em um dia na lista ▾.</string>
-    <string name="settings_word_learning_mode_title">Modo de aprendizado de palavras (cores por classe gramatical)</string>
+    <string name="settings_word_learning_mode_title">Colorir palavras por classe gramatical</string>
     <string name="settings_word_learning_mode_description">Colore as palavras pela função gramatical (substantivos, verbos, adjetivos, partículas) para ver a estrutura da frase.</string>
+    <string name="settings_word_types_title">Classes de palavras</string>
+    <string name="settings_ai_word_matching_title">Combinar palavras com IA</string>
+    <string name="settings_ai_word_matching_description">Enquanto uma linha toca, pergunta à IA quais palavras da tradução correspondem a cada palavra dela, para que tenham a mesma cor. Isso usa sua chave em cada linha que toca.</string>
     <string name="settings_colored_lines_title">Linhas de legenda coloridas</string>
     <string name="settings_colored_lines_original">Original</string>
     <string name="settings_colored_lines_translation">Tradução</string>
@@ -210,6 +228,7 @@
     <string name="settings_often_changed">Alteradas com frequência</string>
     <string name="settings_often_changed_empty">As configurações que você muda duas vezes em uma semana aparecem aqui.</string>
     <string name="settings_text_size_name">Tamanho do texto</string>
+    <string name="settings_fullscreen_text_size_name">Tamanho do texto em tela cheia</string>
     <string name="settings_pronunciation_volume_name">Volume da pronúncia</string>
     <string name="settings_original_captions_name">Legendas originais</string>
     <string name="settings_translated_captions_name">Legendas traduzidas</string>

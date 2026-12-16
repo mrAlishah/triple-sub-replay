@@ -17,17 +17,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -53,6 +49,9 @@ import com.kienhoang.dualsubreplay.data.KnownWordsRepository
 import com.kienhoang.dualsubreplay.data.PageTokenMode
 import com.kienhoang.dualsubreplay.data.TRIPLE_DECK_NAME
 import com.kienhoang.dualsubreplay.data.usualWordSoundPlace
+import com.kienhoang.dualsubreplay.ui.theme.FilterChip
+import com.kienhoang.dualsubreplay.ui.theme.IconButton
+import com.kienhoang.dualsubreplay.ui.theme.TextButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -90,6 +89,13 @@ internal fun StudyToolsSettingsSection() {
                 range = LISTEN_SHOWN_PLAYS_RANGE,
                 tag = "listen_shown_plays",
             ) { preferences.edit().putInt(STUDY_LISTEN_SHOWN_PLAYS_PREFERENCE, it).apply() }
+            SettingsSwitchRow(
+                title = stringResource(R.string.study_listen_pause_after_title),
+                description = stringResource(R.string.study_listen_pause_after_description),
+                checked = settings.listenPauseAfter,
+                onCheckedChange = { preferences.edit().putBoolean(STUDY_LISTEN_PAUSE_AFTER_PREFERENCE, it).apply() },
+                testTag = "listen_first_pause_after_switch",
+            )
         }
     }
     if (settings.playMode == StudyPlayMode.NEW_WORD_LINES && !settings.knownWords) {
@@ -175,6 +181,20 @@ internal fun KnownWordsAndCharacterSettings() {
         )
         AnkiKnownWordsButton()
     }
+    SettingsSwitchRow(
+        title = stringResource(R.string.study_mark_learning_words_title),
+        description = stringResource(R.string.study_mark_learning_words_description),
+        checked = settings.markLearningWords,
+        onCheckedChange = { preferences.edit().putBoolean(MARK_LEARNING_WORDS_PREFERENCE, it).apply() },
+        testTag = "mark_learning_words_switch",
+    )
+    SettingsSwitchRow(
+        title = stringResource(R.string.study_mark_looked_up_words_title),
+        description = stringResource(R.string.study_mark_looked_up_words_description),
+        checked = settings.markLookedUpWords,
+        onCheckedChange = { preferences.edit().putBoolean(MARK_LOOKED_UP_WORDS_PREFERENCE, it).apply() },
+        testTag = "mark_looked_up_words_switch",
+    )
     KnownWordsCountRow()
     SettingsSwitchRow(
         title = stringResource(R.string.study_kanji_details_title),

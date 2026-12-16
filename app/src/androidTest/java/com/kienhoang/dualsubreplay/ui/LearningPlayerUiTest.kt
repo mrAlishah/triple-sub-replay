@@ -2,6 +2,7 @@ package com.kienhoang.dualsubreplay.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.kienhoang.dualsubreplay.data.CaptionLanguage
+import com.kienhoang.dualsubreplay.data.SubtitleSegment
 import com.kienhoang.dualsubreplay.ui.theme.DualSubTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -99,16 +101,21 @@ class LearningPlayerUiTest {
         composeRule.onNodeWithTag("reset_all_settings").performScrollTo()
         saveUiEvidence("settings-app-group")
 
-        // Subtitle text: what the words look like.
+        // Subtitle text: what the words look like (opens as its own sub-page).
         composeRule.onNodeWithTag("settings_section_reading").performScrollTo().performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("settings_back").assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_subpage_reading").assertIsDisplayed()
+        composeRule.onNodeWithText("Subtitle text").assertIsDisplayed()
         saveUiEvidence("settings-reading-open")
         composeRule.onNodeWithTag("word_highlight_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("caption_format_short_phrases").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("third_line_switch").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("player_mode_transcript_panel").assertDoesNotExist()
+        composeRule.onNodeWithTag("settings_section_layout").assertDoesNotExist()
 
-        // Screen layout: where things sit.
+        // Back returns to Settings home, then Screen layout opens as its own sub-page.
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("portrait_panel_position_slider").assertDoesNotExist()
         composeRule.onNodeWithTag("settings_section_layout").performScrollTo().performClick()
         composeRule.onNodeWithTag("third_line_switch").assertDoesNotExist()
@@ -145,7 +152,8 @@ class LearningPlayerUiTest {
         composeRule.onNodeWithTag("karaoke_mode_transcript").assertDoesNotExist()
         composeRule.onNodeWithTag("landscape_split_switch").performScrollTo().assertIsDisplayed()
 
-        // Opening another section closes the one that was open.
+        // Navigate back to Settings home to open other sub-pages.
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("settings_section_colors").performScrollTo().performClick()
         composeRule.onNodeWithTag("portrait_panel_position_slider").assertDoesNotExist()
         composeRule.onNodeWithTag("custom_colors_switch").performScrollTo().assertIsDisplayed()
@@ -157,8 +165,14 @@ class LearningPlayerUiTest {
             .onNodeWithTag("color_option_theme_accent_cyan")
             .performScrollTo()
             .assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("settings_section_word_learning").performScrollTo().performClick()
+        composeRule.onNodeWithTag("tap_to_learn_switch").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
+        // Word colors have their own section (owner pick 2026-12-07).
+        composeRule.onNodeWithTag("settings_section_word_colors").performScrollTo().performClick()
         composeRule.onNodeWithTag("word_learning_mode_switch").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("settings_section_overlay").performScrollTo().performClick()
         composeRule
             .onNodeWithTag("auto_overlay_fullscreen_switch")
@@ -177,8 +191,10 @@ class LearningPlayerUiTest {
             .performScrollTo()
             .assertIsDisplayed()
         composeRule.onNodeWithTag("reset_overlay_position").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("settings_section_translation").performScrollTo().performClick()
         composeRule.onNodeWithTag("preload_models_switch").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("settings_back").performClick()
         composeRule.onNodeWithTag("reset_all_settings").performScrollTo().performClick()
         composeRule.onNodeWithTag("confirm_reset_settings").performClick()
         composeRule.runOnIdle {
@@ -269,6 +285,8 @@ class LearningPlayerUiTest {
                             statusText = null,
                         ),
                     fontScale = 1f,
+                    // With Tap word for definition on, a tap on a word opens it; this test taps the line itself.
+                    tapToLearnEnabled = false,
                     onSettings = {},
                     onClose = {},
                 )
@@ -284,6 +302,55 @@ class LearningPlayerUiTest {
         composeRule.onNodeWithTag("learning_subtitle_overlay").performTouchInput { longClick(centerLeft.copy(x = 6f)) }
         composeRule.onNodeWithContentDescription("Dual-subtitle settings").assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Hide dual subtitles").assertIsDisplayed()
+    }
+
+    @Test
+    fun showingOverlayToolsKeepsCaptionsAndLineButtonsStill() {
+        val line = "We still have time to catch the last train."
+        val translation = "我们现在出发还来得及赶上最后一班火车。"
+        val calls = mutableListOf<String>()
+        composeRule.setContent {
+            DualSubTheme {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    LearningSubtitleOverlay(
+                        content =
+                            LearningOverlayContent(
+                                line,
+                                translation,
+                                statusText = null,
+                                segment = SubtitleSegment(id = 1, startMs = 0, endMs = 3000, originalText = line),
+                            ),
+                        modifier = Modifier.width(320.dp),
+                        fontScale = 1.2f,
+                        tapToLearnEnabled = false,
+                        lineButtons = OverlayLineButtons({ calls.add("previous") }, { calls.add("next") }),
+                        onSettings = { calls.add("settings") },
+                        onClose = { calls.add("hide") },
+                    )
+                }
+            }
+        }
+        val overlay = composeRule.onNodeWithTag("learning_subtitle_overlay")
+        val next = composeRule.onNodeWithTag("overlay_next_line")
+        val original = composeRule.onNodeWithText(line, useUnmergedTree = true)
+        val translated = composeRule.onNodeWithText(translation, useUnmergedTree = true)
+
+        fun bounds() = listOf(original, translated, next).map { it.getBoundsInRoot() }
+
+        val before = bounds()
+        overlay.performClick()
+        val settings = composeRule.onNodeWithContentDescription("Dual-subtitle settings")
+        settings.assertIsDisplayed()
+        assertEquals(before, bounds())
+        with(next.getBoundsInRoot()) { assertTrue(right - left >= 43.dp) }
+        saveUiEvidence("overlay-tools")
+        next.performClick()
+        settings.performClick()
+        composeRule.onNodeWithContentDescription("Hide dual subtitles").performClick()
+        composeRule.runOnIdle { assertEquals(listOf("next", "settings", "hide"), calls) }
+        composeRule.mainClock.advanceTimeBy(3_000)
+        settings.assertDoesNotExist()
+        assertEquals(before, bounds())
     }
 
     @Test

@@ -340,4 +340,10 @@ internal fun validateTransferWord(word: SavedWord) {
     require(!word.online || validClipRange(word.videoId, word.startMs, word.endMs))
     require(word.deck == null || word.deck == cleanDeckName(word.deck))
     require(word.sourceTitle == null || word.sourceTitle == normalizeSourceTitle(word.sourceTitle))
+    require(word.fsrsStability == null || (word.fsrsStability.isFinite() && word.fsrsStability > 0.0))
+    require(
+        word.fsrsDifficulty == null ||
+            (word.fsrsDifficulty.isFinite() && word.fsrsDifficulty in FsrsScheduler.MIN_DIFFICULTY..FsrsScheduler.MAX_DIFFICULTY),
+    )
+    require(word.fsrsReps >= 0 && word.fsrsLapses >= 0 && word.fsrsLastReviewAt >= 0L)
 }

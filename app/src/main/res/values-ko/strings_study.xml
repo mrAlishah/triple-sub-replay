@@ -13,12 +13,14 @@
     <string name="study_play_mode_listen_first">먼저 듣기</string>
     <string name="study_play_mode_listen_first_description">재생 중에는 자막을 숨기고, 각 줄 뒤에 일시정지하며 자막을 보여 줍니다.</string>
     <string name="study_listen_first_replay_title">그다음 자막과 함께 다시 재생</string>
-    <string name="study_listen_first_replay_description">각 줄을 자막 없이, 그다음 자막과 함께 여기서 고른 횟수만큼 재생하고 영상이 이어집니다.</string>
+    <string name="study_listen_first_replay_description">각 줄을 자막 없이, 그다음 자막과 함께 여기서 고른 횟수만큼 재생합니다.</string>
     <string name="study_listen_hidden_plays">자막 없이</string>
     <string name="study_listen_shown_plays">자막과 함께</string>
-    <string name="study_overlay_line_buttons_title">자막 상자에 다시 재생·다음 버튼</string>
-    <string name="study_overlay_line_buttons_description">줄 앞의 ↻는 다시 재생하고, 뒤의 ▶는 다음 줄을 재생합니다.</string>
-    <string name="study_overlay_replay_line">이 줄 다시 재생</string>
+    <string name="study_listen_pause_after_title">마지막 재생 후 일시정지</string>
+    <string name="study_listen_pause_after_description">재생을 누를 때까지 그 줄에서 멈춥니다.</string>
+    <string name="study_overlay_line_buttons_title">자막 상자에 이전·다음 버튼</string>
+    <string name="study_overlay_line_buttons_description">줄 앞의 ⏮는 이전 줄을, 뒤의 ⏭는 다음 줄을 재생합니다.</string>
+    <string name="study_overlay_previous_line">이전 줄 재생</string>
     <string name="study_overlay_next_line">다음 줄 재생</string>
     <string name="study_play_mode_dictation">받아쓰기</string>
     <string name="study_play_mode_dictation_description">들은 내용을 입력할 때까지 각 줄을 숨깁니다. 각 줄 뒤에 동영상이 일시정지되고, 확인을 누르면 놓친 부분을 볼 수 있습니다. 사람이 만든 자막에서 가장 잘 작동합니다. 자동 자막에는 오류가 있을 수 있습니다.</string>
@@ -169,6 +171,11 @@
     <string name="dictation_type_what_you_heard">들은 내용을 입력하세요</string>
     <string name="dictation_replay">다시 듣기</string>
     <string name="dictation_show">보기</string>
+    <string name="dictation_hint">힌트</string>
+    <string name="study_play_mode_shadowing">섀도잉</string>
+    <string name="study_play_mode_shadowing_description">각 줄 뒤에 그 줄을 소리 내어 말하는 동안 동영상이 기다렸다가 이어서 재생됩니다.</string>
+    <string name="shadowing_your_turn">내 차례: 이 줄을 말해 보세요</string>
+    <string name="shadowing_done">완료</string>
     <string name="dictation_check">확인</string>
     <string name="dictation_next">다음</string>
     <string name="dictation_perfect">완벽해요!</string>
@@ -200,4 +207,12 @@
     <string name="study_card_front_meaning_description">앞면에 단어의 뜻과 문장 번역(내 언어)을 보여 줍니다. 단어를 말해 본 뒤 카드를 뒤집어 문장 속에서 확인하세요.</string>
     <string name="study_card_front_fill_gap">빈칸 채우기</string>
     <string name="study_card_front_fill_gap_description">앞면에는 단어를 가린 문장을, 뒷면에는 그 자리에 단어와 뜻을 보여 줍니다.</string>
+    <string name="study_ignore_word_toggle">이 단어 무시</string>
+    <string name="study_mark_learning_words_title">자막에서 저장한 단어 표시</string>
+    <string name="study_mark_learning_words_description">연습에 저장한 단어에 자막에서 따뜻한 색 배경을 넣습니다.</string>
+    <string name="study_mark_looked_up_words_title">찾아본 단어 표시</string>
+    <string name="study_mark_looked_up_words_description">탭 바에서 찾아본 단어를 자막에서 노란색으로 표시하고, 바에 각 단어를 찾아본 횟수를 보여 줍니다.</string>
+    <plurals name="study_looked_up_count">
+        <item quantity="other">%1$d번 찾아봄</item>
+    </plurals>
 </resources>

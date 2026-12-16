@@ -383,12 +383,15 @@ private fun DefaultLearningAndSpeedRows(
     WordLearningSettings(
         autoPronounce = view.autoPronounce,
         onAutoPronounceChange = { on -> edit { it.with("auto_pronounce", on) } },
+        tapToLearnEnabled = view.tapToLearnEnabled,
+        onTapToLearnChange = { on -> edit { it.with(TAP_TO_LEARN_PREFERENCE, on) } },
+    )
+    // Word colors have their own section now (spec 2026-12-07-better-word-colors); the Default profile keeps them on this page.
+    WordColorSettings(
         wordLearningEnabled = view.wordLearningEnabled,
         onWordLearningChange = { on -> edit { it.with(WORD_LEARNING_ENABLED_PREFERENCE, on) } },
         wordLearningTarget = view.wordLearningTarget,
         onWordLearningTargetChange = { target -> edit { it.with(WORD_LEARNING_TARGET_PREFERENCE, target) } },
-        tapToLearnEnabled = view.tapToLearnEnabled,
-        onTapToLearnChange = { on -> edit { it.with(TAP_TO_LEARN_PREFERENCE, on) } },
         wordLearningActiveOnly = view.wordLearningActiveOnly,
         onWordLearningActiveOnlyChange = { on -> edit { it.with(WORD_LEARNING_ACTIVE_ONLY_PREFERENCE, on) } },
     )

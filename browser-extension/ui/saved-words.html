@@ -24,8 +24,13 @@
       <button id="export-tsv" title="Anki text file (tab-separated), as the Android app writes it">Export for Anki</button>
       <button id="import" title="A JSON backup, or an Anki text file (tab-separated), from this page or from the Android app">Import backup or Anki file</button>
       <input id="import-file" type="file" accept=".json,.txt,.tsv,.csv,application/json,text/plain,text/tab-separated-values" hidden>
+      <button id="export-full" title="Words plus settings, the translator, source titles and what was sent to Anki. Your AI key is left out unless you tick the box.">Export full backup</button>
+      <button id="import-full" title="Restores a full backup: adds its words and replaces your settings with the file's. Older backup files work too (words only).">Restore full backup</button>
+      <input id="import-full-file" type="file" accept=".json,application/json" hidden>
+      <label class="note"><input type="checkbox" id="full-include-key"> Put my AI key in the backup (sensitive)</label>
       <button id="send-anki" title="Adds the words shown to Anki in the TripleSub Replay note type, through AnkiConnect. Words already sent are skipped.">Send to Anki</button>
     </div>
+    <p id="full-key-warning" class="note" role="alert" hidden><strong>Warning:</strong> with this box ticked the backup file contains your AI API key as plain text. Anyone who gets the file can use your key and spend your quota. Keep the file private, never share or upload it, and delete it once you have restored it. Leave the box unticked if you only need your words and settings.</p>
     <p id="transfer-note" class="note"></p>
     <p id="empty" hidden>No saved words yet. Click a word under a YouTube video and press Save.</p>
     <ul id="words"></ul>
@@ -39,8 +44,10 @@
 <script src="../data/words.js"></script>
 <script src="../data/vocabulary.js"></script>
 <script src="../data/anki.js"></script>
+<script src="../data/full-backup.js"></script>
 <script src="../data/slots.js"></script>
 <script src="../data/nav.js"></script>
 <script src="nav.js"></script>
 <script src="saved-words.js"></script>
+<script src="full-backup.js"></script>
 </html>

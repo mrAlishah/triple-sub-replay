@@ -10,6 +10,8 @@ captures/
 app/build/
 *.jks
 *.keystore
+*.pem
+*.crx
 keystore.properties
 tools/promo-video/node_modules/
 tools/promo-video/.cache/

@@ -35,18 +35,18 @@ No account, no server, no key.
 
 ## Install (developer mode)
 
-This fork publishes no ready-made extension download yet, so you install it from the source files. It takes about two minutes in Chrome on a computer (other Chromium browsers are not tested).
+This is the TripleSub Replay extension of this fork. It is loaded from a folder ("Load unpacked"); it is not in the Chrome Web Store. It takes about two minutes in Chrome on a computer (other Chromium browsers are not tested).
 
 ### 1. Get the files
 
-Either:
-
-- **Download the ZIP.** Open [`mydevelop.zip`](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip). It holds the whole project (tens of MB), of which the extension is about 6 MB.
+- **Download the source:** [`mydevelop.zip`](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip). It holds the whole project (tens of MB); the extension is its `browser-extension` folder.
 - **Or clone it:** `git clone --branch mydevelop https://github.com/mrAlishah/triple-sub-replay.git`.
 
-### 2. Extract the ZIP
+A smaller zip with only the extension is not published yet. This guide will link to it when it is.
 
-Extract it to a folder you will keep, such as your Documents. Chrome reads the extension from there every time it starts, so do not delete or move the folder afterwards. You get `triple-sub-replay-mydevelop`, with the extension inside it as `browser-extension`.
+### 2. Extract
+
+Extract the zip into a folder you will keep, such as your Documents. Chrome reads the extension from there every time it starts, so do not delete or move the folder afterwards. You get `triple-sub-replay-mydevelop`, with the extension inside it as `browser-extension`.
 
 ### 3. Turn on Developer mode
 
@@ -57,13 +57,9 @@ Open `chrome://extensions` (paste it in the address bar). Turn on **Developer mo
 1. Click **Load unpacked**.
 2. Choose `triple-sub-replay-mydevelop/browser-extension`.
 
-Choose the folder that **directly contains `manifest.json`**. Open it in the file picker first: you should see `manifest.json`, `background.js`, `ui` and `icons` inside. If you only see `app`, `docs` and `README.md`, you are one level too high. If Chrome says "Manifest file is missing or unreadable", that is the cause.
+Choose the folder that **directly contains `manifest.json`**. Open it in the file picker first: you should see `manifest.json`, `background.js`, `ui` and `icons` inside. If you see `app`, `docs` and `README.md`, you are one level too high. Chrome's message "Manifest file is missing or unreadable" means the wrong folder.
 
-The card **TripleSub Replay: Triple Subtitles for YouTube** now appears. Click the puzzle icon in Chrome's toolbar and pin it.
-
-### 5. Update later
-
-First open **Saved words & practice** and use **Export backup**. Then replace the files **in the same folder** (extract the new ZIP over it, or `git pull`), press the circular arrow on the extension's card in `chrome://extensions` and reload the YouTube tab. Chrome ties an unpacked extension's saved words and settings to the folder's path, so loading it from a different folder starts empty; **Import backup** restores them.
+The card **TripleSub Replay: Triple Subtitles for YouTube** appears, with the ID **`libkabhcpghajchppipacbdpdplkijci`**. This ID is fixed for TripleSub Replay: it is the same wherever you put the folder. A different ID means this is another build (for example DualSub Replay's extension, or a TripleSub build from before 0.9.0, which had no fixed ID). Click the puzzle icon in Chrome's toolbar and pin the extension.
 
 ## Start using it
 
@@ -80,9 +76,48 @@ For AI translation, open **AI connection** in the menu or the guide (**Guide & h
 
 If nothing appears on a video, reload the YouTube tab, check that the video has captions, and see **Troubleshooting** in the guide.
 
+## Back up and restore
+
+Chrome keeps the extension's data under its ID, so **make a backup before you remove the extension, move to a new build or change browser profile**. On the **Saved words** page:
+
+- **Export full backup** saves one `.json` file with your saved words, your settings (languages, slots, look, shortcuts), the translator choice, your source titles and which words were sent to Anki. **Your AI key is not in it.**
+- **Restore full backup** reads that file. Its words are added (words you already have are kept as they are). Its settings **replace** the current ones. Source titles, the Anki-sent marks, the Anki deck and the AI service are added only where you have none. Reload your YouTube tabs afterwards.
+- **It is all or nothing.** Restore checks the whole file before it changes anything. A file that is damaged, not a backup, or made by a different version of the extension is refused and nothing is changed; if saving fails part-way, what was changed is put back.
+- **Export backup** and **Import backup or Anki file** are the Android-format buttons: words only, and they work with the Android app. A full backup also opens as words-only in older builds and in the Android app, and **Restore full backup** accepts an older words-only backup (it restores the words and leaves your settings alone).
+
+**Warning about the AI key.** If you tick **Put my AI key in the backup**, the file contains your API key **as plain text** (its name ends with `-CONTAINS-AI-KEY`). Anyone who gets the file can use your key and spend your quota. Keep it private, do not share it, upload it or leave it in a synced or shared folder, and delete it once you have restored it. Leave the box unticked if you can: after a restore you then enter the key again in **AI connection**.
+
+## Update
+
+1. **Export full backup** (above).
+2. Download the new source and copy its `browser-extension` files **over the same folder** (replace the files), or `git pull`. Keep the `"key"` line in `manifest.json`.
+3. In `chrome://extensions`, press the circular arrow on the extension's card, then reload the YouTube tabs.
+
+The ID is fixed and the folder is the same, so your words and settings stay. If you load the files from a different folder, the ID is still `libkabhcpghajchppipacbdpdplkijci` and the data is still there.
+
+## Moving from an earlier build (one time)
+
+Builds before 0.9.0 had no fixed ID: Chrome gave them an ID from the folder path, so the new ID cannot open their data. Move it in this order, and **remove the old extension only at the end**. This was tried in Chrome with a test profile; it has not been tried on your computer.
+
+**Part A: get everything out of the old extension (keeps your settings)**
+
+1. Download the new source. Copy the new `browser-extension` files **over the old extension's folder** (replace the files). Do not move or rename that folder.
+2. In that same folder open `manifest.json` in a text editor and **delete the one line that starts with `"key":`** (a very long line just under `"version"`). Save it. Now this folder behaves like the old build: same folder, no key, same old ID, your old data.
+3. In `chrome://extensions` press the circular arrow on the old extension's card. Open **Saved words** and press **Export full backup**. Keep the file. (Only tick the AI key box if you accept the warning above.)
+
+If you would rather not edit the file: in the old extension use **Export backup** (words only), and plan to enter your settings and AI key again by hand.
+
+**Part B: install the new extension, restore, check, then remove the old one**
+
+4. **Disable the old extension** with the switch on its card. Do not remove it yet: a disabled extension keeps its data, and two copies of the extension on one YouTube page can get in each other's way.
+5. Extract a **fresh copy** of the new files to a **different folder**, with the `"key"` line in place, and **Load unpacked** it (steps above). Check that the ID is `libkabhcpghajchppipacbdpdplkijci`.
+6. Open **Saved words** and press **Restore full backup** (or **Import backup or Anki file** for a words-only file). Enter your AI key again if it was not in the file. Reload your YouTube tabs. Anki asks once more to allow the extension.
+7. **Check your data:** the number and meanings of your saved words, your languages and translator in the toolbar menu and in **Languages & appearance**, your source titles, your AI connection, and that **Send to Anki** skips words you already sent.
+8. **Only when everything is there,** remove the old extension (**Remove** on its card) and delete its old folder. If something is missing, switch the old extension back on: its data is untouched, so you can export again.
+
 ## Credits
 
-TripleSub Replay for Chrome is built on the DualSub Replay extension by Hoang Trung Kien and its contributors ([original repository](https://github.com/hoangkien1703/dual-sub-replay)). The original project's own extension build and install guide are separate from this fork: <a href="https://hoangkien1703.github.io/dual-sub-replay/chrome-extension/">original install guide</a>.
+TripleSub Replay for Chrome is built on the DualSub Replay extension by Hoang Trung Kien and its contributors ([original repository](https://github.com/hoangkien1703/dual-sub-replay)); the project's MIT licence and the third-party notices are in the project's `LICENSE` and `THIRD_PARTY_NOTICES.md`. The original project's own extension build and install guide are separate from this fork: <a href="https://hoangkien1703.github.io/dual-sub-replay/chrome-extension/">original install guide</a>.
 
 ## For contributors
 

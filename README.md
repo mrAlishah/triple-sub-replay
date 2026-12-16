@@ -86,15 +86,15 @@ The `mydevelop` branch may contain **newer, unreleased customizations** such as 
 
 **TripleSub Replay for Chrome** is this fork's customized browser extension: three subtitle lines over YouTube on a computer, a clickable transcript, word cards, saved words and practice. It is the TripleSub Replay version of the DualSub Replay extension by Hoang Trung Kien. Its source and its own guide are in the [`browser-extension/` folder on `mydevelop`](https://github.com/mrAlishah/triple-sub-replay/tree/mydevelop/browser-extension) and its [README](https://github.com/mrAlishah/triple-sub-replay/blob/mydevelop/browser-extension/README.md).
 
-No download of it is published yet, so you install it from the source files (about 2 minutes, Chrome on a computer):
+Install it from the source files (about 2 minutes, Chrome on a computer):
 
-1. **Download** the fork: open the [`mydevelop` ZIP](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip) (the whole project, tens of MB; the extension itself is about 6 MB).
-2. **Extract** it. You get a folder named `triple-sub-replay-mydevelop`.
+1. **Download** the [`mydevelop` ZIP](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip) of the project (a smaller zip with only the extension is not published yet).
+2. **Extract** it into a folder you will keep. You get `triple-sub-replay-mydevelop`.
 3. In Chrome open `chrome://extensions` and turn on **Developer mode** (top right).
-4. Click **Load unpacked** and choose the folder `triple-sub-replay-mydevelop/browser-extension`. It is the folder that directly contains `manifest.json`; the project folder above it does not work.
+4. Click **Load unpacked** and choose `triple-sub-replay-mydevelop/browser-extension`. It is the folder that directly contains `manifest.json`; the project folder above it does not work. The card shows the fixed ID `libkabhcpghajchppipacbdpdplkijci`.
 5. Open a YouTube video with captions. Click the puzzle icon in Chrome's toolbar and pin **TripleSub Replay**; its menu sets Subtitle 1's language and opens saved words and the guide.
 
-Keep the extracted folder where it is: Chrome reads the extension from it. The [extension README](browser-extension/README.md) has the full steps, the first-use guide and the fixes for common problems.
+Keep the extracted folder where it is: Chrome reads the extension from it. **Before updating or moving to a new build, use Export full backup** on the Saved words page: it saves your words, settings and Anki state, and not your AI key unless you tick a box that puts the key in the file as plain text. The [extension README](browser-extension/README.md) has the full steps, the first-use guide, backup, update, and the one-time, ordered move from builds before 0.9.0.
 
 The original project describes its own, different extension in its <a href="https://hoangkien1703.github.io/dual-sub-replay/chrome-extension/">Chrome extension</a> install guide. Use it only for that project's build, not for this fork's.
 

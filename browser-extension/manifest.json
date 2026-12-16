@@ -2,7 +2,8 @@
   "manifest_version": 3,
   "name": "TripleSub Replay: Triple Subtitles for YouTube",
   "short_name": "TripleSub Replay",
-  "version": "0.8.1",
+  "version": "0.9.0",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArp5j+VxB7oLg59UDUN096JYqTA6HP4mwonLaKw6XDtfn1LQSpWe5b9YLDeVapIuQORK8stbNqr5Lz6JTgwmRThfhgXq5fnmrAB6AV7i0zGf2XyLh8EAQLPuxc4Qe9gtmaIl5WdQIpyoHhTE3nyPVI3rEsBbtOYTJFqksmk73F7fs4DtvDBd0WyDjPTBn4vcDffEBK4eilQRD3QdBVyfsEYjfyJ+kT8JuZTbC5/a+XStIB/ersuRmeyNwfGuSgULbryhjfH/cBum63fvV42fYpBlTSQAMa6o/XV3gopTUx/bMUiKknqW9l+OIGAC+vBUdUV5quv2ic4ZPSaLr4Gq3OwIDAQAB",
   "description": "Subtitles on YouTube: the original and up to two translations, click a line to hear it again, click a word to learn it.",
   "icons": {
     "16": "icons/icon16.png",

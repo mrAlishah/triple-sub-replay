@@ -39,14 +39,12 @@ This is the TripleSub Replay extension of this fork. It is loaded from a folder 
 
 ### 1. Get the files
 
-- **Download the source:** [`mydevelop.zip`](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip). It holds the whole project (tens of MB); the extension is its `browser-extension` folder.
-- **Or clone it:** `git clone --branch mydevelop https://github.com/mrAlishah/triple-sub-replay.git`.
-
-A smaller zip with only the extension is not published yet. This guide will link to it when it is.
+- **Download the extension zip (recommended):** [TripleSub-Chrome-extension.zip](https://github.com/mrAlishah/triple-sub-replay/releases/download/triplesub-extension-preview/TripleSub-Chrome-extension.zip) from the [release page](https://github.com/mrAlishah/triple-sub-replay/releases/tag/triplesub-extension-preview). It holds only the extension (a few MB) and the licence files. The release page shows the version, the source commit and the SHA-256 of the zip it holds; to check your download run `shasum -a 256 TripleSub-Chrome-extension.zip` and compare ([checksum file](https://github.com/mrAlishah/triple-sub-replay/releases/download/triplesub-extension-preview/TripleSub-Chrome-extension.zip.sha256)).
+- **Or download the source:** [`mydevelop.zip`](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip), the whole project (tens of MB); the extension is its `browser-extension` folder. Or `git clone --branch mydevelop https://github.com/mrAlishah/triple-sub-replay.git`.
 
 ### 2. Extract
 
-Extract the zip into a folder you will keep, such as your Documents. Chrome reads the extension from there every time it starts, so do not delete or move the folder afterwards. You get `triple-sub-replay-mydevelop`, with the extension inside it as `browser-extension`.
+Extract the zip into a folder you will keep, such as your Documents. Chrome reads the extension from there every time it starts, so do not delete or move the folder afterwards. The extension zip gives you one folder, `TripleSub-Chrome-extension`. The source zip gives you `triple-sub-replay-mydevelop`, with the extension inside it as `browser-extension`.
 
 ### 3. Turn on Developer mode
 
@@ -55,7 +53,7 @@ Open `chrome://extensions` (paste it in the address bar). Turn on **Developer mo
 ### 4. Load the extension
 
 1. Click **Load unpacked**.
-2. Choose `triple-sub-replay-mydevelop/browser-extension`.
+2. Choose the `TripleSub-Chrome-extension` folder (from the source zip: `triple-sub-replay-mydevelop/browser-extension`).
 
 Choose the folder that **directly contains `manifest.json`**. Open it in the file picker first: you should see `manifest.json`, `background.js`, `ui` and `icons` inside. If you see `app`, `docs` and `README.md`, you are one level too high. Chrome's message "Manifest file is missing or unreadable" means the wrong folder.
 

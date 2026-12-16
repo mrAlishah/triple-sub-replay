@@ -4,7 +4,7 @@ Owner request 2026-12-16 (decisions 1-6 and the final checks in the same request
 
 ## Status
 
-Implemented and committed locally for owner review. Nothing is pushed, published or deleted. Release intent: `release:skip` (no Android source changes; the extension has its own release).
+Implemented, pushed to `mydevelop` and published once on 2026-12-16 (release `triplesub-extension-preview`, version 0.9.0, source commit `55a04c8518ed47e00aae885a0a7768ee89a865aa`, 3,459,899 bytes, SHA-256 `0f9cb36db31e3071993a8a0ee213101fea7eef57e01929a2912b023059068b67`). The old `extension-preview` release is untouched. Release intent: `release:skip` (no Android source changes; the extension has its own release).
 
 ## Problem
 
@@ -84,7 +84,7 @@ Limits: a build older than this one cannot export settings by itself, which is w
 - `manifest.json` is an upstream-owned file with one more line (`key`) and a different `name`, `short_name`, `description` and `version`: a merge conflict on those lines is expected and resolved fork-wins.
 - The tag `triplesub-extension-preview` stays on the commit of its first publish; the notes' commit link is the build's source.
 - Editing the `"key"` line out of `manifest.json` by hand (Part A) can go wrong for a non-technical user; the fallback is the words-only backup.
-- Not tested: the `triplesub-extension.yml` run itself, real YouTube pages with the new buttons clicked by hand, the disable switch on a card, other browsers, a profile signed in to Chrome Sync.
+- Not tested: real YouTube pages with the new buttons clicked by hand, the disable switch on a card, other browsers, a profile signed in to Chrome Sync. (The owner ran the manual Chrome checks before the first release.)
 
 ## Manual Chrome checklist (the owner runs it; the automated Chrome run below covered the logic, not the clicking)
 
@@ -106,4 +106,5 @@ Run 2026-12-16 on the committed tree:
 - **Real Chrome, headless, temporary profiles (not the owner's), with a script outside the repository:**
   - The same ID `libkabhcpghajchppipacbdpdplkijci` from four folders (the extracted zip, a renamed folder, a path with spaces, the source folder); Chrome accepted the key and loaded the zip-built extension.
   - Migration: the 0.8.1 build (no key, path ID) was given words, settings, a title, Anki state and a key; its files were replaced in the same folder with the key line removed; the old ID and the old data came back and **Export full backup** produced the file; with no key it held no AI key, with the box it held it; the new keyed build (a different ID, empty) refused a damaged copy with nothing changed, restored the good file (words, settings, translator, title, Anki state, AI service and model, no key), restored it twice with no duplicates, and the old extension still held all its data.
-- Not run: the workflow on GitHub, any AI request, real YouTube pages.
+- **First release (2026-12-16):** the push ran `build` green on GitHub (152 Node tests; the zip's SHA-256 equals the local build's); the manual dispatch ran `build` and `publish` green; the release is a pre-release, not latest; the asset's GitHub digest, the `.sha256` file, the release notes, the downloaded file and the local build all give the same SHA-256; the downloaded zip passes the builder's check and loads in headless Chrome with the ID `libkabhcpghajchppipacbdpdplkijci`; the Android latest release (v2.9.44) and the old `extension-preview` are unchanged.
+- Not run: any AI request, real YouTube pages.

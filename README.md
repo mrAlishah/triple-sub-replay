@@ -88,10 +88,10 @@ The `mydevelop` branch may contain **newer, unreleased customizations** such as 
 
 Install it from the source files (about 2 minutes, Chrome on a computer):
 
-1. **Download** the [`mydevelop` ZIP](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip) of the project (a smaller zip with only the extension is not published yet).
-2. **Extract** it into a folder you will keep. You get `triple-sub-replay-mydevelop`.
+1. **Download** [TripleSub-Chrome-extension.zip](https://github.com/mrAlishah/triple-sub-replay/releases/download/triplesub-extension-preview/TripleSub-Chrome-extension.zip) from the [extension release](https://github.com/mrAlishah/triple-sub-replay/releases/tag/triplesub-extension-preview); it holds only the extension. (Or download the [`mydevelop` ZIP](https://github.com/mrAlishah/triple-sub-replay/archive/refs/heads/mydevelop.zip) of the whole project and use its `browser-extension` folder.)
+2. **Extract** it into a folder you will keep. You get a folder named `TripleSub-Chrome-extension` (from the project zip: `triple-sub-replay-mydevelop`).
 3. In Chrome open `chrome://extensions` and turn on **Developer mode** (top right).
-4. Click **Load unpacked** and choose `triple-sub-replay-mydevelop/browser-extension`. It is the folder that directly contains `manifest.json`; the project folder above it does not work. The card shows the fixed ID `libkabhcpghajchppipacbdpdplkijci`.
+4. Click **Load unpacked** and choose `TripleSub-Chrome-extension` (from the project zip: `triple-sub-replay-mydevelop/browser-extension`). It is the folder that directly contains `manifest.json`; the project folder above it does not work. The card shows the fixed ID `libkabhcpghajchppipacbdpdplkijci`.
 5. Open a YouTube video with captions. Click the puzzle icon in Chrome's toolbar and pin **TripleSub Replay**; its menu sets Subtitle 1's language and opens saved words and the guide.
 
 Keep the extracted folder where it is: Chrome reads the extension from it. **Before updating or moving to a new build, use Export full backup** on the Saved words page: it saves your words, settings and Anki state, and not your AI key unless you tick a box that puts the key in the file as plain text. The [extension README](browser-extension/README.md) has the full steps, the first-use guide, backup, update, and the one-time, ordered move from builds before 0.9.0.
